@@ -2,8 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { RolePreview, RoleSummary, StaffRoleRow } from '../src/api/staffRoles.ts'
 import {
+  DRIFT_CODE,
+  DRIFT_MESSAGE,
+  INVALID_DESCRIPTION_FALLBACK,
+  INVALID_NAME_FALLBACK,
   ROLES_DISABLED_CODE,
   SELF_DISABLED_REASON,
+  fieldErrorFromServer,
+  hasUnsafeChars,
+  isDriftError,
+  saveFailedWarning,
   asFlag,
   assignableRoles,
   deleteConfirmText,
@@ -89,7 +97,7 @@ test('kiểm tên vai trò: bắt buộc, độ dài, ký tự; chấp nhận ch
   assert.equal(hasDraftErrors(validateRoleDraft({ name: 'Thu ngân ca đêm_2', description: '' })), false)
   assert.match(validateRoleDraft({ name: '   ', description: '' }).name ?? '', /Nhập tên/)
   assert.match(validateRoleDraft({ name: 'a'.repeat(101), description: '' }).name ?? '', /100/)
-  assert.match(validateRoleDraft({ name: "Tên'; DROP", description: '' }).name ?? '', /chỉ gồm/)
+  assert.match(validateRoleDraft({ name: "Tên'; DROP", description: '' }).name ?? '', /không được chứa/)
   assert.match(validateRoleDraft({ name: 'a<b', description: '' }).name ?? '', /chỉ gồm/)
 })
 
@@ -100,6 +108,71 @@ test('kiểm mô tả: ≤255, chặn nháy đơn, gạch chéo ngược, ký t�
   assert.match(validateRoleDraft({ ...ok, description: "it's" }).description ?? '', /nháy đơn/)
   assert.match(validateRoleDraft({ ...ok, description: 'a\\b' }).description ?? '', /gạch chéo/)
   assert.match(validateRoleDraft({ ...ok, description: 'a\nb' }).description ?? '', /điều khiển/)
+})
+
+test('kiểm ký tự: tên và mô tả đều chặn \' \\ " ` và ký tự điều khiển, thông báo nêu rõ ký tự', () => {
+  for (const bad of ["a'b", 'a\\b', 'a"b', 'a`b', 'a\tb', 'a\u0001b', 'a\u007fb']) {
+    assert.equal(hasUnsafeChars(bad), true, JSON.stringify(bad))
+    const e = validateRoleDraft({ name: bad, description: bad })
+    assert.match(e.name ?? '', /Tên vai trò không được chứa .*nháy đơn.*gạch chéo ngược.*nháy kép.*dấu huyền.*điều khiển/, JSON.stringify(bad))
+    assert.match(e.description ?? '', /Mô tả không được chứa .*nháy kép.*dấu huyền/, JSON.stringify(bad))
+  }
+  assert.equal(hasUnsafeChars('Thu ngân ca đêm - 2, in phiếu (lẻ).'), false)
+  assert.equal(hasDraftErrors(validateRoleDraft({ name: 'Thu ngân', description: 'In phiếu, thu tiền (ca đêm).' })), false)
+})
+
+test('INVALID_NAME / INVALID_DESCRIPTION: gắn đúng ô; dùng message máy chủ nếu có nghĩa, không thì câu cố định', () => {
+  const nameFixed = fieldErrorFromServer(new CodedError('invalid_name', 'INVALID_NAME'))
+  assert.deepEqual(nameFixed, { field: 'name', message: INVALID_NAME_FALLBACK })
+  assert.equal(fieldErrorFromServer(new CodedError('INVALID_NAME', 'INVALID_NAME'))?.message, INVALID_NAME_FALLBACK)
+  assert.equal(fieldErrorFromServer(new CodedError('', 'INVALID_NAME'))?.message, INVALID_NAME_FALLBACK)
+  assert.deepEqual(fieldErrorFromServer(new CodedError('Tên có ký tự " không được dùng', 'INVALID_NAME')), {
+    field: 'name',
+    message: 'Tên có ký tự " không được dùng',
+  })
+  assert.deepEqual(fieldErrorFromServer(new CodedError('Mô tả có ký tự ` không được dùng', 'INVALID_DESCRIPTION')), {
+    field: 'description',
+    message: 'Mô tả có ký tự ` không được dùng',
+  })
+  assert.equal(fieldErrorFromServer(new CodedError('invalid description', 'INVALID_DESCRIPTION'))?.message, INVALID_DESCRIPTION_FALLBACK)
+  // Mã khác / không phải lỗi ⇒ null (đi đường toast như cũ).
+  assert.equal(fieldErrorFromServer(new CodedError('x', 'SAVE_FAILED')), null)
+  assert.equal(fieldErrorFromServer(new CodedError('x')), null)
+  assert.equal(fieldErrorFromServer('INVALID_NAME'), null)
+})
+
+test('DRIFT: nhận biết bằng mã; describeRolesError ra đúng câu tiếng Việt; không nhầm với lỗi khác', () => {
+  assert.equal(isDriftError(new CodedError('drift', DRIFT_CODE)), true)
+  assert.equal(isDriftError(new CodedError('drift')), false)
+  assert.equal(isDriftError(new CodedError('x', 'ROLES_DISABLED')), false)
+  assert.equal(isDriftError('DRIFT'), false)
+  assert.equal(describeRolesError(new CodedError('drift', DRIFT_CODE)), DRIFT_MESSAGE)
+  assert.equal(
+    DRIFT_MESSAGE,
+    'Quyền của nhân viên đã lệch so với vai trò vì có thay đổi từ nơi khác. Hãy Áp lại vai trò hoặc Gán lại vai trò (giữ quyền hiện có) trước khi sửa quyền thêm.',
+  )
+  // Tính năng tắt vẫn ưu tiên: không có thông báo nào.
+  assert.equal(describeRolesError(new CodedError('x', ROLES_DISABLED_CODE)), null)
+})
+
+test('roles/save có failed: cảnh báo kèm tên nếu tra được, không thì mã; rỗng / máy chủ cũ (undefined) ⇒ null', () => {
+  const names = new Map([[11, 'thungan1'], [12, 'kho']])
+  assert.equal(saveFailedWarning(undefined, names), null)
+  assert.equal(saveFailedWarning([], names), null)
+  assert.equal(
+    saveFailedWarning([11], names),
+    'Đã lưu vai trò nhưng chưa áp được cho 1 nhân viên: thungan1. Hãy bấm Áp lại cho từng người.',
+  )
+  assert.equal(
+    saveFailedWarning([11, 99, 12], names),
+    'Đã lưu vai trò nhưng chưa áp được cho 3 nhân viên: thungan1, mã 99, kho. Hãy bấm Áp lại cho từng người.',
+  )
+  assert.equal(
+    saveFailedWarning([5], new Map()),
+    'Đã lưu vai trò nhưng chưa áp được cho 1 nhân viên: mã 5. Hãy bấm Áp lại cho từng người.',
+  )
+  // Toast lưu thường không đổi khi có failed (cảnh báo là thông báo riêng).
+  assert.equal(saveResultMessage({ affected: 2, skippedDrift: 0 }), 'Đã lưu vai trò. Đã cập nhật 2 nhân viên.')
 })
 
 test('bản nháp thay đổi: tên/mô tả (cắt khoảng trắng) và tập mã (không phân biệt thứ tự)', () => {

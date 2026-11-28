@@ -14,9 +14,11 @@ import { pushToast } from '../../store/toast'
 import { RightsTree } from './RightsTree'
 import { buildRightsTree, extrasToSend, grantedCodes, sameCodeSet } from './rightsTreeModel'
 import {
+  DRIFT_MESSAGE,
   assignResultMessage,
   describeRolesError,
   extrasResultMessage,
+  isDriftError,
   summarizePreview,
 } from './staffRolesModel'
 import { STAFF_ROLES_KEY, useInvalidateRoleData, useRoleDetailQuery } from './useStaffRolesQueries'
@@ -207,10 +209,39 @@ function PreviewBlocks({
 type ExtrasDialogProps = {
   staff: StaffRoleRow
   onClose: () => void
+  /** Từ thông báo "đã lệch": đóng hộp này rồi mở hộp Áp lại vai trò. */
+  onReapply: () => void
+  /** Từ thông báo "đã lệch": đóng hộp này rồi mở hộp Chuyển vai trò (vai trò hiện tại chọn sẵn, giữ quyền hiện có). */
+  onAssign: () => void
+}
+
+/**
+ * Thông báo nhân viên đã lệch vai trò + 2 lối đi sẵn có. `/staff/role/extras` từ chối nhân viên `drift` (code DRIFT, không ghi gì)
+ * nên KHÔNG có nút lưu ở đây. Trạng thái `drift` luôn lấy từ `state` do máy chủ trả — FE không tự suy.
+ */
+function DriftNotice({ onReapply, onAssign }: { onReapply: () => void; onAssign: () => void }) {
+  return (
+    <div className="role-dialog__stack">
+      <InlineAlert tone="warning">{DRIFT_MESSAGE}</InlineAlert>
+      <div className="role-editor__actions">
+        <Button type="button" variant="warning-outline" onClick={onReapply}>
+          Áp lại vai trò
+        </Button>
+        <Button type="button" variant="primary" onClick={onAssign}>
+          Gán lại vai trò (giữ quyền hiện có)
+        </Button>
+      </div>
+    </div>
+  )
 }
 
 /** Cây quyền của nhân viên: mã do vai trò cung cấp luôn tick + khoá; tick thêm = quyền thêm. */
-export function ExtrasDialog({ staff, onClose }: ExtrasDialogProps) {
+export function ExtrasDialog({ staff, onClose, onReapply, onAssign }: ExtrasDialogProps) {
+  const invalidate = useInvalidateRoleData()
+  // Máy chủ trả DRIFT khi FE còn tưởng "role" (danh sách cũ) ⇒ chuyển sang cùng thông báo + tải lại danh sách nhân viên.
+  const [driftSeen, setDriftSeen] = useState(false)
+  const isDrift = staff.state === 'drift' || driftSeen
+
   const rightsQuery = useQuery({
     queryKey: [...STAFF_ROLES_KEY, 'extras', staff.staffId],
     queryFn: async () => {
@@ -218,18 +249,21 @@ export function ExtrasDialog({ staff, onClose }: ExtrasDialogProps) {
       const functions: RightsFunction[] = response.functions || []
       return functions
     },
+    enabled: !isDrift,
     retry: false,
     staleTime: 0,
     gcTime: 0,
   })
-  const roleQuery = useRoleDetailQuery(staff.roleId ?? null)
+  const roleQuery = useRoleDetailQuery(isDrift ? null : (staff.roleId ?? null))
 
   const loading = rightsQuery.isLoading || roleQuery.isLoading
   const failed = rightsQuery.isError || roleQuery.isError || (!loading && (!rightsQuery.data || !roleQuery.data))
 
   return (
     <Dialog open size="lg" title={`Quyền thêm cho ${staff.username}`} description={staff.roleName ? `Vai trò: ${staff.roleName}` : undefined} onClose={onClose}>
-      {loading ? (
+      {isDrift ? (
+        <DriftNotice onReapply={onReapply} onAssign={onAssign} />
+      ) : loading ? (
         <p role="status" className="staff-roles__muted">Đang tải quyền hạn…</p>
       ) : failed || !rightsQuery.data || !roleQuery.data ? (
         <InlineAlert tone="danger">
@@ -246,7 +280,16 @@ export function ExtrasDialog({ staff, onClose }: ExtrasDialogProps) {
           </Button>
         </InlineAlert>
       ) : (
-        <ExtrasForm staff={staff} functions={rightsQuery.data} role={roleQuery.data} onClose={onClose} />
+        <ExtrasForm
+          staff={staff}
+          functions={rightsQuery.data}
+          role={roleQuery.data}
+          onClose={onClose}
+          onDrift={() => {
+            setDriftSeen(true)
+            void invalidate() // làm mới danh sách nhân viên để chip đổi sang "đã chỉnh tay"
+          }}
+        />
       )}
     </Dialog>
   )
@@ -257,11 +300,13 @@ function ExtrasForm({
   functions,
   role,
   onClose,
+  onDrift,
 }: {
   staff: StaffRoleRow
   functions: RightsFunction[]
   role: RoleDetail
   onClose: () => void
+  onDrift: () => void
 }) {
   const invalidate = useInvalidateRoleData()
   const roleCodes = useMemo(() => grantedCodes(role.functions), [role.functions])
@@ -283,7 +328,8 @@ function ExtrasForm({
       void invalidate()
       onClose()
     },
-    onError: (error) => reportError(error, invalidate),
+    // DRIFT: không toast đỏ trần — chuyển sang thông báo "đã lệch" kèm 2 nút hành động (xem ExtrasDialog).
+    onError: (error) => (isDriftError(error) ? onDrift() : reportError(error, invalidate)),
   })
 
   return (
@@ -291,11 +337,6 @@ function ExtrasForm({
       <p className="staff-roles__muted">
         Quyền có biểu tượng khoá do vai trò cung cấp, không gỡ được ở đây. Tick thêm quyền khác để làm quyền thêm cho nhân viên này.
       </p>
-      {staff.state === 'drift' ? (
-        <InlineAlert tone="warning">
-          Nhân viên đang ở trạng thái đã chỉnh tay. Lưu quyền thêm sẽ áp lại vai trò kèm các quyền thêm này.
-        </InlineAlert>
-      ) : null}
       {hiddenCodes ? (
         <InlineAlert tone="warning">
           Nhân viên đang có mã quyền ngoài danh mục (không hiện trong cây). Lưu quyền thêm có thể gỡ các mã này.

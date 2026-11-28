@@ -54,6 +54,8 @@ export interface RoleSaveResult {
   roleId: number
   affected: number
   skippedDrift: number
+  /** staffId áp quyền lỗi (rỗng ở ca thường). Máy chủ cũ không có trường này ⇒ undefined = rỗng. */
+  failed?: number[]
 }
 
 export interface RoleSuggest {

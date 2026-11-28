@@ -1,7 +1,7 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Lock, Plus } from '@phosphor-icons/react'
 import { useEffect, useId, useMemo, useState } from 'react'
-import { staffRolesApi, type RoleDetail, type RoleSummary } from '../../api/staffRoles'
+import { staffRolesApi, type RoleDetail, type RoleSummary, type StaffRoleRow } from '../../api/staffRoles'
 import { Button, ConfirmAction, InlineAlert, StateView } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { RightsTree } from './RightsTree'
@@ -13,16 +13,18 @@ import {
   deleteConfirmText,
   deleteResultMessage,
   describeRolesError,
+  fieldErrorFromServer,
   hasDraftErrors,
   isRoleDraftDirty,
   roleEditorFlags,
   roleListMeta,
   saveConfirmText,
+  saveFailedWarning,
   saveResultMessage,
   validateRoleDraft,
   type RoleDraftErrors,
 } from './staffRolesModel'
-import { useInvalidateRoleData, useRoleDetailQuery, useRolesQuery } from './useStaffRolesQueries'
+import { STAFF_ROLES_KEY, useInvalidateRoleData, useRoleDetailQuery, useRolesQuery } from './useStaffRolesQueries'
 import './staff-roles.css'
 
 /** Tab "Vai trò": danh sách bên trái, soạn thảo bên phải (tên, mô tả, cây quyền). `selectedId`: 0 = đang tạo mới. */
@@ -174,6 +176,7 @@ type RoleEditorFormProps = {
 }
 
 function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, onDeleted }: RoleEditorFormProps) {
+  const queryClient = useQueryClient()
   const invalidate = useInvalidateRoleData()
   const nameId = useId()
   const descId = useId()
@@ -197,7 +200,15 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
   const [confirmSave, setConfirmSave] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const errors: RoleDraftErrors = showErrors ? validateRoleDraft({ name, description }) : {}
+  // Lỗi do máy chủ trả (INVALID_NAME / INVALID_DESCRIPTION) hiện đúng ô; sửa ô đó là xoá lỗi.
+  const [serverErrors, setServerErrors] = useState<RoleDraftErrors>({})
+  // Lưu được nhưng áp quyền lỗi cho một số nhân viên (`failed`): cảnh báo vàng, KHÔNG phải lỗi đỏ.
+  const [applyWarning, setApplyWarning] = useState<string | null>(null)
+  const draftErrors: RoleDraftErrors = showErrors ? validateRoleDraft({ name, description }) : {}
+  const errors: RoleDraftErrors = {
+    name: draftErrors.name ?? serverErrors.name,
+    description: draftErrors.description ?? serverErrors.description,
+  }
   const dirty = isRoleDraftDirty(baseline, { name, description, codes: checked })
 
   useEffect(() => {
@@ -223,14 +234,36 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
       pushToast(saveResultMessage(result), 'success')
       setBaseline({ name, description, codes: new Set(checked) })
       setConfirmSave(false)
+      setServerErrors({})
       void invalidate()
+      if (result.failed && result.failed.length > 0) void warnApplyFailed(result.failed)
+      else setApplyWarning(null)
       if (isNew) onSaved(result.roleId)
     },
     onError: (error) => {
       setConfirmSave(false)
-      reportError(error)
+      const fieldError = fieldErrorFromServer(error)
+      if (fieldError) setServerErrors({ [fieldError.field]: fieldError.message })
+      else reportError(error)
     },
   })
+
+  // Tên nhân viên lấy từ danh sách đã có trong cache; chưa có thì tải một lần; vẫn không được ⇒ hiện mã.
+  const warnApplyFailed = async (failed: number[]) => {
+    const names = new Map<number, string>()
+    const collect = (rows: StaffRoleRow[] | undefined) => rows?.forEach((r) => names.set(r.staffId, r.username))
+    collect(queryClient.getQueryData<StaffRoleRow[]>(STAFF_ROLES_KEY))
+    if (failed.some((id) => !names.has(id))) {
+      try {
+        collect(await queryClient.fetchQuery({ queryKey: STAFF_ROLES_KEY, queryFn: () => staffRolesApi.listStaff(), staleTime: 0 }))
+      } catch {
+        // Không tra được tên: giữ mã.
+      }
+    }
+    const message = saveFailedWarning(failed, names)
+    setApplyWarning(message)
+    if (message) pushToast(message, 'info')
+  }
 
   const deleteMutation = useMutation({
     mutationFn: () => staffRolesApi.deleteRole(roleId),
@@ -256,6 +289,7 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
   return (
     <>
       <div className="role-editor__fields">
+        {applyWarning ? <InlineAlert tone="warning">{applyWarning}</InlineAlert> : null}
         {flags.readOnly ? (
           <InlineAlert tone="info">
             <strong>Toàn quyền (thuộc nhóm Quản lý).</strong> Vai trò này luôn có mọi quyền và không sửa hay xoá được.
@@ -271,7 +305,10 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
             readOnly={flags.readOnly}
             aria-invalid={errors.name ? true : undefined}
             aria-describedby={errors.name ? `${nameId}-error` : undefined}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              if (serverErrors.name) setServerErrors((cur) => ({ ...cur, name: undefined }))
+            }}
           />
           {errors.name ? (
             <span id={`${nameId}-error`} role="alert" className="staff-roles__field-error">
@@ -289,7 +326,10 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
             readOnly={flags.readOnly}
             aria-invalid={errors.description ? true : undefined}
             aria-describedby={errors.description ? `${descId}-error` : undefined}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value)
+              if (serverErrors.description) setServerErrors((cur) => ({ ...cur, description: undefined }))
+            }}
           />
           {errors.description ? (
             <span id={`${descId}-error`} role="alert" className="staff-roles__field-error">

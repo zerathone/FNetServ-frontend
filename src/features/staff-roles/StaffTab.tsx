@@ -198,7 +198,14 @@ export function StaffTab() {
       {action?.kind === 'assign' ? (
         <AssignRoleDialog staff={action.staff} roles={roles} initialRoleId={action.roleId} onClose={() => setAction(null)} />
       ) : null}
-      {action?.kind === 'extras' ? <ExtrasDialog staff={action.staff} onClose={() => setAction(null)} /> : null}
+      {action?.kind === 'extras' ? (
+        <ExtrasDialog
+          staff={action.staff}
+          onClose={() => setAction(null)}
+          onReapply={() => setAction({ kind: 'reapply', staff: action.staff })}
+          onAssign={() => setAction({ kind: 'assign', staff: action.staff, roleId: action.staff.roleId ?? undefined })}
+        />
+      ) : null}
       {action?.kind === 'reapply' ? <ReapplyDialog staff={action.staff} onClose={() => setAction(null)} /> : null}
       {action?.kind === 'detach' ? <DetachDialog staff={action.staff} onClose={() => setAction(null)} /> : null}
     </section>

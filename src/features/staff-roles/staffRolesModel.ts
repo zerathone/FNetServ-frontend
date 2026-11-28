@@ -11,9 +11,21 @@ export function isRolesDisabled(error: unknown): boolean {
   return error instanceof Error && (error as { code?: unknown }).code === ROLES_DISABLED_CODE
 }
 
+/** Mã lỗi `/staff/role/extras` với nhân viên đang `drift` (máy chủ từ chối, không ghi gì). */
+export const DRIFT_CODE = 'DRIFT'
+
+export function isDriftError(error: unknown): boolean {
+  return error instanceof Error && (error as { code?: unknown }).code === DRIFT_CODE
+}
+
+/** Nhân viên đã lệch vai trò: hiện cùng một câu ở hộp Quyền thêm (trạng thái cũ hay máy chủ vừa báo). */
+export const DRIFT_MESSAGE =
+  'Quyền của nhân viên đã lệch so với vai trò vì có thay đổi từ nơi khác. Hãy Áp lại vai trò hoặc Gán lại vai trò (giữ quyền hiện có) trước khi sửa quyền thêm.'
+
 /** Thông báo lỗi để toast; tính năng tắt ⇒ null (KHÔNG toast đỏ — trang tự hiện trạng thái trống). */
 export function describeRolesError(error: unknown): string | null {
   if (isRolesDisabled(error)) return null
+  if (isDriftError(error)) return DRIFT_MESSAGE
   if (error instanceof Error && error.message) return error.message
   return 'Không thực hiện được thao tác. Vui lòng thử lại.'
 }
@@ -57,9 +69,14 @@ export const ROLE_NAME_MAX = 100
 export const ROLE_DESCRIPTION_MAX = 255
 // Cùng quy tắc máy chủ (BE §4.1): `^[0-9A-Za-zÀ-ỹ _-]{1,100}$`. FE kiểm sớm cho dễ sửa; máy chủ vẫn là lớp chặn thật.
 const ROLE_NAME_PATTERN = /^[0-9A-Za-zÀ-ỹ _-]+$/
-// Mô tả: máy chủ chặn `'`, `\` và ký tự điều khiển (isSqlSafeText).
+// Tên và mô tả: máy chủ chặn `'` `\` `"` `` ` `` và ký tự điều khiển (INVALID_NAME / INVALID_DESCRIPTION) — chặn sớm cùng bộ ký tự.
 // eslint-disable-next-line no-control-regex
-const DESCRIPTION_FORBIDDEN = /['\\\u0000-\u001f\u007f]/
+const UNSAFE_CHARS = /['\\"`\u0000-\u001f\u007f]/
+export const UNSAFE_CHARS_HINT = `dấu nháy đơn ('), gạch chéo ngược (\\), nháy kép ("), dấu huyền (\`) hoặc ký tự điều khiển (xuống dòng, tab…)`
+
+export function hasUnsafeChars(text: string): boolean {
+  return UNSAFE_CHARS.test(text)
+}
 
 export interface RoleDraft {
   name: string
@@ -76,11 +93,29 @@ export function validateRoleDraft(draft: RoleDraft): RoleDraftErrors {
   const name = draft.name.trim()
   if (name === '') errors.name = 'Nhập tên vai trò.'
   else if (name.length > ROLE_NAME_MAX) errors.name = `Tên vai trò tối đa ${ROLE_NAME_MAX} ký tự.`
+  else if (hasUnsafeChars(name)) errors.name = `Tên vai trò không được chứa ${UNSAFE_CHARS_HINT}.`
   else if (!ROLE_NAME_PATTERN.test(name)) errors.name = 'Tên vai trò chỉ gồm chữ, số, khoảng trắng, dấu gạch ngang và gạch dưới.'
   const description = draft.description.trim()
   if (description.length > ROLE_DESCRIPTION_MAX) errors.description = `Mô tả tối đa ${ROLE_DESCRIPTION_MAX} ký tự.`
-  else if (DESCRIPTION_FORBIDDEN.test(description)) errors.description = 'Mô tả không được chứa dấu nháy đơn, dấu gạch chéo ngược hoặc ký tự điều khiển.'
+  else if (hasUnsafeChars(description)) errors.description = `Mô tả không được chứa ${UNSAFE_CHARS_HINT}.`
   return errors
+}
+
+export const INVALID_NAME_FALLBACK = `Tên vai trò không hợp lệ. Không dùng ${UNSAFE_CHARS_HINT}.`
+export const INVALID_DESCRIPTION_FALLBACK = `Mô tả không hợp lệ. Không dùng ${UNSAFE_CHARS_HINT}.`
+
+/**
+ * Lỗi ghi `/roles/save` gắn với một ô (INVALID_NAME → Tên, INVALID_DESCRIPTION → Mô tả): hiện NGAY ở ô đó.
+ * Dùng message máy chủ nếu có chữ nghĩa (không phải mã thô kiểu `invalid_name`); không thì câu cố định tiếng Việt.
+ */
+export function fieldErrorFromServer(error: unknown): { field: 'name' | 'description'; message: string } | null {
+  if (!(error instanceof Error)) return null
+  const code = (error as { code?: unknown }).code
+  if (code !== 'INVALID_NAME' && code !== 'INVALID_DESCRIPTION') return null
+  const raw = error.message.trim()
+  const usable = raw !== '' && !/^invalid[\s_]/i.test(raw) && !/^[A-Z_]+$/.test(raw)
+  if (code === 'INVALID_NAME') return { field: 'name', message: usable ? raw : INVALID_NAME_FALLBACK }
+  return { field: 'description', message: usable ? raw : INVALID_DESCRIPTION_FALLBACK }
 }
 
 export function hasDraftErrors(errors: RoleDraftErrors): boolean {
@@ -114,6 +149,16 @@ export function saveResultMessage(result: Pick<RoleSaveResult, 'affected' | 'ski
   if (result.affected > 0 || result.skippedDrift > 0) parts.push(`Đã cập nhật ${result.affected} nhân viên.`)
   if (result.skippedDrift > 0) parts.push(`${result.skippedDrift} nhân viên đã chỉnh tay, không bị ghi đè.`)
   return parts.join(' ')
+}
+
+/**
+ * Cảnh báo (KHÔNG phải lỗi đỏ) khi `/roles/save` lưu được nhưng áp quyền lỗi cho một số nhân viên (`failed` = staffId).
+ * Máy chủ cũ không có `failed` ⇒ rỗng ⇒ null. `names`: staffId → tên đăng nhập (tra được thì dùng, không thì hiện mã).
+ */
+export function saveFailedWarning(failed: readonly number[] | undefined, names: ReadonlyMap<number, string>): string | null {
+  if (!failed || failed.length === 0) return null
+  const list = failed.map((id) => names.get(id) ?? `mã ${id}`).join(', ')
+  return `Đã lưu vai trò nhưng chưa áp được cho ${failed.length} nhân viên: ${list}. Hãy bấm Áp lại cho từng người.`
 }
 
 export function deleteConfirmText(roleName: string, staffCount: number): string {
