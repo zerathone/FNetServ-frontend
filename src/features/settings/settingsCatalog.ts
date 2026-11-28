@@ -62,7 +62,10 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'general', anchor: 'refund-online', label: 'Hoàn tiền khi ngừng sử dụng', keywords: ['trả lại tiền', 'hoàn tiền', 'kết thúc phiên', 'ngừng chơi'] },
   { section: 'general', anchor: 'refund-offline', label: 'Hoàn tiền khi mất kết nối', keywords: ['trả lại tiền', 'hoàn tiền', 'mất điện', 'mất mạng', 'rớt mạng'] },
   { section: 'general', anchor: 'charge-warning', label: 'Tiếp tục tính tiền khi mất kết nối', keywords: ['tính tiền', 'cảnh báo mất kết nối', 'hội viên', 'mất điện', 'rớt mạng'] },
-  { section: 'general', anchor: 'refund-timeout', label: 'Thời hạn hoàn tiền (số phút)', keywords: ['hoàn tiền', 'trả lại tiền', 'hết hạn hoàn tiền', 'quá hạn hoàn tiền', 'số phút hoàn tiền', 'phiếu thu', 'refund', 'thoi han hoan tien', 'hoan tien'] },
+  // Vai trò nhân viên (task staff-roles SR-3): công tắc bật/tắt tính năng, khối riêng ở tab Thiết lập chung.
+  { section: 'general', anchor: 'roles-feature', label: 'Bật / tắt tính năng vai trò nhân viên', keywords: ['vai trò nhân viên', 'vai tro nhan vien', 'vai trò', 'phân quyền', 'phân quyền theo vai trò', 'thu ngân', 'quyền nhân viên', 'quyền thu ngân', 'bật vai trò', 'tắt vai trò', 'role'] },
+  // Thời hạn hoàn tiền: đã chuyển sang tab Phương thức thanh toán (anchor + từ khoá giữ nguyên để deep-link cũ vẫn chạy).
+  { section: 'payment', anchor: 'refund-timeout', label: 'Thời hạn hoàn tiền (số phút)', keywords: ['hoàn tiền', 'trả lại tiền', 'hết hạn hoàn tiền', 'quá hạn hoàn tiền', 'số phút hoàn tiền', 'phiếu thu', 'refund', 'thoi han hoan tien', 'hoan tien'] },
 
   // Máy trạm
   { section: 'workstation', anchor: 'sys-functions', label: 'Chức năng hệ thống trên máy trạm', keywords: ['chức năng hệ thống', 'task manager', 'registry', 'cmd', 'chặn chức năng', 'client'] },

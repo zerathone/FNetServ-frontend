@@ -50,6 +50,7 @@ import { PaymentMethodsSection } from '../features/settings/PaymentMethodsSectio
 import { QrFlagsSection } from '../features/settings/QrFlagsSection'
 import { RefundSection } from '../features/settings/RefundSection'
 import { RemoteControlSection } from '../features/settings/RemoteControlSection'
+import { RolesFeatureSection } from '../features/settings/RolesFeatureSection'
 import { WebBlockAutoSection } from '../features/settings/WebBlockAutoSection'
 import { OrderSettingsSection } from '../features/orders/OrderSettingsSection'
 import { ShopCounterSection } from '../features/settings/ShopCounterSection'
@@ -557,8 +558,8 @@ export function SettingsPage() {
             </form>
           ) : null}
 
-          {/* Thời hạn hoàn tiền (task settings-opts): form riêng, PUT /settings/refund (chỉ admin). */}
-          {section === 'general' ? <RefundSection isAdmin={isAdmin} /> : null}
+          {/* Công tắc Vai trò nhân viên (task staff-roles SR-3): form riêng, POST /settings/roles (chỉ admin). */}
+          {section === 'general' ? <RolesFeatureSection isAdmin={isAdmin} /> : null}
 
           {section === 'workstation' && wsGeneralQuery.data && wsShutdownQuery.data && wsCloseAppQuery.data ? (
             <form className="settings-section" onSubmit={saveWorkstation}>
@@ -655,6 +656,11 @@ export function SettingsPage() {
 
           {/* Cờ thanh toán QR (task settings-opts): ghi sổ đơn QR + xác nhận thủ công, PUT /settings/qr-flags (chỉ admin). */}
           {section === 'payment' ? <QrFlagsSection isAdmin={isAdmin} /> : null}
+
+          {/* Thời hạn hoàn tiền (task settings-opts; chuyển từ tab Thiết lập chung sang đây theo yêu cầu user 2026-11-28):
+              form riêng, PUT /settings/refund (chỉ admin). Hai công tắc hoàn tiền online/offline vẫn nằm trong khối
+              "Quy tắc hệ thống" ở tab Thiết lập chung (cùng form với làm tròn + mức nạp tối thiểu, lưu chung). */}
+          {section === 'payment' ? <RefundSection isAdmin={isAdmin} /> : null}
 
           {/* Đơn hàng (task topping-kho W1): object cấu hình order dùng chung -- mỗi nhóm một khối (đầu tiên: Hàng đơn chờ). */}
           {/* Bán kèm + kho nguyên liệu (option -2003 dùng chung với iCafe/FFood quầy): GET|PUT /settings/shop-counter (PUT chỉ admin). */}

@@ -208,6 +208,24 @@ export const getWebBlockAuto = () => apiGet<WebBlockAutoSettings>('/settings/web
 export const updateWebBlockAuto = (data: WebBlockAutoSettings) =>
   apiPut<WebBlockAutoSettings, WebBlockAutoSettings>('/settings/webblock-auto', data)
 
+/**
+ * `/settings/roles` (task staff-roles, hợp đồng do BE giao song song — SR-2): công tắc tính năng Vai trò nhân viên.
+ * GET trả cả số quyền của vai trò Thu ngân (`cashierRightsCount`) để cảnh báo bật khi Thu ngân còn rỗng; POST chỉ nhận
+ * `enabled` và chỉ trả `enabled`. Chỉ ADMIN gọi được. Máy chủ cũ chưa có route ⇒ lỗi (404): khối báo "Cần cập nhật Server".
+ */
+export interface RolesFeatureSettings {
+  enabled: boolean
+  cashierRightsCount: number
+}
+
+export interface RolesFeatureUpdate {
+  enabled: boolean
+}
+
+export const getRolesFeature = () => apiGet<RolesFeatureSettings>('/settings/roles')
+export const updateRolesFeature = (data: RolesFeatureUpdate) =>
+  apiPost<Pick<RolesFeatureSettings, 'enabled'>, RolesFeatureUpdate>('/settings/roles', data)
+
 /** `/settings/refund`: thời hạn hoàn tiền (phút). GET trả đúng giá trị đang lưu kể cả ngoài 5..1440; PUT chỉ nhận 5..1440. */
 export interface RefundSettings {
   timeoutMinutes: number

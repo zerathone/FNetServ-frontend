@@ -10,7 +10,7 @@ import { isRefundInDomain, REFUND_MAX_MINUTES, REFUND_MIN_MINUTES, validateRefun
 const QUERY_KEY = ['settings', 'refund'] as const
 
 /**
- * Cài đặt → Thiết lập chung → "Thời hạn hoàn tiền" (GET|PUT /settings/refund, PUT chỉ ADMIN). Cùng giá trị MFC đang đọc
+ * Cài đặt → Phương thức thanh toán → "Thời hạn hoàn tiền" (GET|PUT /settings/refund, PUT chỉ ADMIN; trước đây ở Thiết lập chung). Cùng giá trị MFC đang đọc
  * ⇒ đổi ở đây có hiệu lực cho cả hai giao diện. Liên quan tiền: đổi phải xác nhận.
  */
 export function RefundSection({ isAdmin }: { isAdmin: boolean }) {
