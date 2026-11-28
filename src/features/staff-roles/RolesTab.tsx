@@ -200,7 +200,7 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
   const [confirmSave, setConfirmSave] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  // Lỗi do máy chủ trả (INVALID_NAME / INVALID_DESCRIPTION) hiện đúng ô; sửa ô đó là xoá lỗi.
+  // Lỗi do máy chủ trả (INVALID_NAME / INVALID_DESCRIPTION) hiện đúng ô; sửa ô đó là xóa lỗi.
   const [serverErrors, setServerErrors] = useState<RoleDraftErrors>({})
   // Lưu được nhưng áp quyền lỗi cho một số nhân viên (`failed`): cảnh báo vàng, KHÔNG phải lỗi đỏ.
   const [applyWarning, setApplyWarning] = useState<string | null>(null)
@@ -217,9 +217,10 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
 
   const reportError = (error: unknown) => {
     const message = describeRolesError(error)
-    // Tính năng tắt: không toast đỏ; làm mới danh sách để trang chuyển sang trạng thái "chưa được bật".
-    if (message === null) void invalidate()
-    else pushToast(message, 'error')
+    // Tính năng tắt: không toast đỏ. Mọi lỗi ghi đều làm mới dữ liệu (máy chủ có thể đã ghi một phần, vd APPLY_FAILED) để danh sách
+    // hiện trạng thái thật — xem StaffRoleDialogs.reportError.
+    void invalidate()
+    if (message !== null) pushToast(message, 'error')
   }
 
   const saveMutation = useMutation({
@@ -235,6 +236,9 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
       setBaseline({ name, description, codes: new Set(checked) })
       setConfirmSave(false)
       setServerErrors({})
+      // Tạo mới: form này unmount ngay khi `onSaved` đổi vai trò chọn nên hiệu ứng báo dirty không kịp chạy ⇒ báo thẳng, nếu
+      // không cờ dirty của danh sách kẹt `true` và bấm vai trò khác hiện nhầm hộp "Bỏ thay đổi chưa lưu?".
+      onDirtyChange(false)
       void invalidate()
       if (result.failed && result.failed.length > 0) void warnApplyFailed(result.failed)
       else setApplyWarning(null)
@@ -292,7 +296,7 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
         {applyWarning ? <InlineAlert tone="warning">{applyWarning}</InlineAlert> : null}
         {flags.readOnly ? (
           <InlineAlert tone="info">
-            <strong>Toàn quyền (thuộc nhóm Quản lý).</strong> Vai trò này luôn có mọi quyền và không sửa hay xoá được.
+            <strong>Toàn quyền (thuộc nhóm Quản lý).</strong> Vai trò này luôn có mọi quyền và không sửa hay xóa được.
           </InlineAlert>
         ) : null}
         <label className="field compact-field" htmlFor={nameId}>
@@ -347,7 +351,7 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
           <div className="role-editor__actions">
             {flags.canDelete ? (
               <Button type="button" variant="danger-outline" disabled={saveMutation.isPending} onClick={() => setConfirmDelete(true)}>
-                Xoá vai trò
+                Xóa vai trò
               </Button>
             ) : null}
             <Button
@@ -375,9 +379,9 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
       />
       <ConfirmAction
         open={confirmDelete}
-        title="Xoá vai trò?"
+        title="Xóa vai trò?"
         description={deleteConfirmText(detail.name, staffCount)}
-        confirmLabel="Xoá vai trò"
+        confirmLabel="Xóa vai trò"
         danger
         pending={deleteMutation.isPending}
         onCancel={() => setConfirmDelete(false)}

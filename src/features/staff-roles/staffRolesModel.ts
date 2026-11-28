@@ -51,10 +51,10 @@ export function assignableRoles(roles: readonly RoleSummary[]): RoleSummary[] {
 }
 
 export interface RoleEditorFlags {
-  /** Quản lý: chỉ đọc "Toàn quyền", ẩn Lưu/Xoá. */
+  /** Quản lý: chỉ đọc "Toàn quyền", ẩn Lưu/Xóa. */
   readOnly: boolean
   canSave: boolean
-  /** Vai trò hệ thống (kể cả Thu ngân) không xoá được. */
+  /** Vai trò hệ thống (kể cả Thu ngân) không xóa được. */
   canDelete: boolean
 }
 
@@ -166,11 +166,11 @@ export function deleteConfirmText(roleName: string, staffCount: number): string 
     staffCount > 0
       ? `${staffCount} nhân viên đang giữ vai trò này sẽ chuyển sang Tuỳ chỉnh và giữ nguyên quyền hiện có.`
       : 'Chưa có nhân viên nào giữ vai trò này.'
-  return `Xoá vai trò «${roleName}»? ${holders}`
+  return `Xóa vai trò «${roleName}»? ${holders}`
 }
 
 export function deleteResultMessage(detached: number): string {
-  return detached > 0 ? `Đã xoá vai trò. ${detached} nhân viên chuyển sang Tuỳ chỉnh.` : 'Đã xoá vai trò.'
+  return detached > 0 ? `Đã xóa vai trò. ${detached} nhân viên chuyển sang Tuỳ chỉnh.` : 'Đã xóa vai trò.'
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -273,6 +273,24 @@ export function hasNextPage(total: number, page: number, size: number = STAFF_PA
 /** Nhân viên thuộc vai trò (role/drift) ⇒ trang /staff-rights khoá nút Lưu và dẫn sang trang Vai trò (spec §4.4). */
 export function isRoleBound(state: StaffRoleState | undefined): boolean {
   return state === 'role' || state === 'drift'
+}
+
+/**
+ * Dữ liệu danh sách nhân viên-vai trò ĐƯỢC PHÉP dùng để khoá/ghi quyền. React Query giữ `data` của lần thành công trước khi
+ * refetch lỗi ⇒ sau khi tắt tính năng (ROLES_DISABLED) cache cũ vẫn còn. Query đang lỗi (mọi lỗi, kể cả ROLES_DISABLED) ⇒
+ * KHÔNG có dữ liệu ⇒ coi mọi nhân viên là "Tuỳ chỉnh" (đường rollback: tắt = phân quyền từng người như cũ).
+ */
+export function usableStaffRoleRows<T>(query: { isError: boolean; data: readonly T[] | undefined }): readonly T[] | undefined {
+  return query.isError ? undefined : query.data
+}
+
+/** Câu trên trang /staff-rights cho nhân viên thuộc vai trò: `role` ⇒ dùng Quyền thêm; `drift` ⇒ máy chủ từ chối Quyền thêm nên dẫn tới Áp lại / Gán lại. */
+export function roleBoundNotice(state: StaffRoleState | undefined, roleName: string | null | undefined): string {
+  const name = roleName?.trim() ? roleName.trim() : 'đã gán'
+  if (state === 'drift') {
+    return `Quyền của nhân viên đã lệch so với vai trò ${name}. Hãy Áp lại vai trò hoặc Gán lại vai trò (giữ quyền hiện có) ở trang Vai trò nhân viên trước khi sửa quyền.`
+  }
+  return `Nhân viên thuộc vai trò ${name} — sửa quyền ở trang Vai trò nhân viên hoặc dùng Quyền thêm.`
 }
 
 // ---------------------------------------------------------------------------------------------

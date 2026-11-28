@@ -26,9 +26,11 @@ import './staff-roles.css'
 
 function reportError(error: unknown, invalidate: () => Promise<unknown>) {
   const message = describeRolesError(error)
-  // Tính năng tắt: không toast đỏ; làm mới để trang chuyển sang trạng thái "chưa được bật".
-  if (message === null) void invalidate()
-  else pushToast(message, 'error')
+  // Tính năng tắt: không toast đỏ. Với MỌI lỗi ghi đều làm mới dữ liệu: máy chủ có thể đã ghi một phần (vd APPLY_FAILED — vai trò/
+  // quyền thêm đã lưu nhưng áp lỗi) hoặc trạng thái đã đổi (NO_ROLE, STAFF_NOT_FOUND…) ⇒ danh sách phải hiện trạng thái thật để
+  // nút "Áp lại" (chỉ có khi `drift`) xuất hiện và làm theo được lời khuyên của máy chủ.
+  void invalidate()
+  if (message !== null) pushToast(message, 'error')
 }
 
 const itemText = (code: string | number, name?: string) => (name ? `${code} — ${name}` : String(code))

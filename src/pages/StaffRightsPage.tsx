@@ -7,7 +7,7 @@ import { getUsers } from '../api/users';
 import { Button, InlineAlert, ListPagination, PageHeader } from '../design-system/components';
 import { RightsTree } from '../features/staff-roles/RightsTree';
 import { grantedCodes } from '../features/staff-roles/rightsTreeModel';
-import { isRoleBound } from '../features/staff-roles/staffRolesModel';
+import { isRoleBound, roleBoundNotice, usableStaffRoleRows } from '../features/staff-roles/staffRolesModel';
 import { pushToast as showToast } from '../store/toast';
 
 const STAFF_PAGE_SIZE = 50
@@ -41,12 +41,15 @@ export function StaffRightsPage() {
 
   // Vai trò nhân viên (task staff-roles): chỉ để biết nhân viên đang chọn có thuộc vai trò không. Mọi lỗi — kể cả
   // ROLES_DISABLED (tính năng tắt) hay máy chủ cũ chưa có route — ⇒ không có dữ liệu ⇒ coi như "Tuỳ chỉnh", KHÔNG báo lỗi.
-  const { data: staffRoleRows } = useQuery({
+  // React Query GIỮ data của lần thành công trước khi refetch lỗi: sau khi tắt tính năng cache cũ vẫn còn ⇒ chỉ dùng dữ liệu
+  // khi query KHÔNG lỗi (usableStaffRoleRows), nếu không nút Lưu bị khoá nhầm dù tính năng đã tắt.
+  const staffRoleQuery = useQuery({
     queryKey: ['staffRoles'],
     queryFn: () => staffRolesApi.listStaff(),
     retry: false,
     staleTime: 15_000,
   });
+  const staffRoleRows = usableStaffRoleRows(staffRoleQuery);
   const selectedRole = staffRoleRows?.find((r) => r.staffId === selectedStaffId);
   const roleBound = isRoleBound(selectedRole?.state);
 
@@ -90,7 +93,7 @@ export function StaffRightsPage() {
             onClick={handleSave}
             loading={updateMutation.isPending}
             disabled={!selectedStaffId || roleBound}
-            title={roleBound ? 'Nhân viên thuộc vai trò — sửa quyền ở trang Vai trò nhân viên hoặc dùng Quyền thêm' : undefined}
+            title={roleBound ? 'Nhân viên thuộc vai trò — sửa quyền ở trang Vai trò nhân viên' : undefined}
           >
             {updateMutation.isPending ? 'Đang lưu...' : 'Lưu phân quyền'}
           </Button>
@@ -180,8 +183,8 @@ export function StaffRightsPage() {
                 </div>
                 {roleBound ? (
                   <div style={{ padding: '0.75rem 1rem' }}>
-                    <InlineAlert tone="info">
-                      Nhân viên thuộc vai trò <strong>{selectedRole?.roleName || 'đã gán'}</strong> — sửa quyền ở trang Vai trò nhân viên hoặc dùng Quyền thêm.{' '}
+                    <InlineAlert tone={selectedRole?.state === 'drift' ? 'warning' : 'info'}>
+                      {roleBoundNotice(selectedRole?.state, selectedRole?.roleName)}{' '}
                       <Link to="/staff-roles?tab=staff">Mở trang Vai trò nhân viên</Link>
                     </InlineAlert>
                   </div>

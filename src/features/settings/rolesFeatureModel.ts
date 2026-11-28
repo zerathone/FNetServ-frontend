@@ -93,7 +93,7 @@ export function mergeSaveResult(
 
 /** Các hậu quả hiện trong hộp xác nhận trước khi TẮT. Bật không cần hỏi (chỉ mở thêm chức năng, không đổi quyền ai). */
 export const DISABLE_CONSEQUENCES: readonly string[] = [
-  'Trang Vai trò nhân viên ngừng hoạt động và báo "Tính năng vai trò chưa được bật"; không tạo, sửa, xoá hay gán vai trò được nữa.',
+  'Trang Vai trò nhân viên ngừng hoạt động và báo "Tính năng vai trò chưa được bật"; không tạo, sửa, xóa hay gán vai trò được nữa.',
   'Nhân viên đã gán vai trò VẪN GIỮ NGUYÊN quyền hiện có — không ai mất quyền khi tắt.',
   'Sửa vai trò không còn áp xuống nhân viên. Phân quyền từng người ở trang Phân quyền nhân viên vẫn dùng bình thường.',
   'Bật lại là dùng tiếp với các vai trò và nhân viên đã gán; nhân viên nào bị chỉnh tay trong lúc tắt sẽ hiện "đã chỉnh tay".',

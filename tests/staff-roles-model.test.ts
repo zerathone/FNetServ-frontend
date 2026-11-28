@@ -12,6 +12,8 @@ import {
   hasUnsafeChars,
   isDriftError,
   saveFailedWarning,
+  roleBoundNotice,
+  usableStaffRoleRows,
   asFlag,
   assignableRoles,
   deleteConfirmText,
@@ -86,7 +88,7 @@ test('vai trò gán được: loại Quản lý (tier=1)', () => {
   assert.deepEqual(assignableRoles(list).map((r) => r.roleId), [2, 3])
 })
 
-test('cờ soạn vai trò: Quản lý chỉ đọc; hệ thống sửa được nhưng không xoá; tự tạo xoá được; tạo mới', () => {
+test('cờ soạn vai trò: Quản lý chỉ đọc; hệ thống sửa được nhưng không xóa; tự tạo xóa được; tạo mới', () => {
   assert.deepEqual(roleEditorFlags(role({ tier: 1, isSystem: 1 })), { readOnly: true, canSave: false, canDelete: false })
   assert.deepEqual(roleEditorFlags(role({ isSystem: 1 })), { readOnly: false, canSave: true, canDelete: false })
   assert.deepEqual(roleEditorFlags(role({ isSystem: false })), { readOnly: false, canSave: true, canDelete: true })
@@ -184,7 +186,7 @@ test('bản nháp thay đổi: tên/mô tả (cắt khoảng trắng) và tập 
   assert.equal(isRoleDraftDirty(base, { ...base, codes: new Set(['1', '3']) }), true)
 })
 
-test('chuỗi vai trò: meta danh sách, xác nhận lưu, kết quả lưu, xoá', () => {
+test('chuỗi vai trò: meta danh sách, xác nhận lưu, kết quả lưu, xóa', () => {
   assert.equal(roleListMeta(role({ rightCount: 12, staffCount: 3 })), '12 quyền · 3 nhân viên')
   assert.equal(roleListMeta(role({ tier: 1, staffCount: 1 })), 'Toàn quyền · 1 nhân viên')
   assert.match(saveConfirmText(4), /tối đa 4 nhân viên .*chỉnh tay.*không bị ghi đè/)
@@ -196,7 +198,7 @@ test('chuỗi vai trò: meta danh sách, xác nhận lưu, kết quả lưu, xo�
   )
   assert.match(deleteConfirmText('Test', 2), /2 nhân viên.*Tuỳ chỉnh.*giữ nguyên quyền/)
   assert.match(deleteConfirmText('Test', 0), /Chưa có nhân viên/)
-  assert.equal(deleteResultMessage(0), 'Đã xoá vai trò.')
+  assert.equal(deleteResultMessage(0), 'Đã xóa vai trò.')
   assert.match(deleteResultMessage(3), /3 nhân viên chuyển sang Tuỳ chỉnh/)
 })
 
@@ -250,6 +252,32 @@ test('tìm cục bộ + phân trang', () => {
   assert.equal(hasNextPage(50, 0), false)
 })
 
+test('rollback: query danh sách đang lỗi (kể cả ROLES_DISABLED) ⇒ BỎ data cache cũ, coi mọi nhân viên là Tuỳ chỉnh', () => {
+  const cached = [staff({ staffId: 10, state: 'role', roleName: 'Thu ngân' })]
+  // refetch lỗi nhưng React Query vẫn giữ data lần thành công trước ⇒ không được dùng để khoá nút Lưu.
+  assert.equal(usableStaffRoleRows({ isError: true, data: cached }), undefined)
+  assert.equal(usableStaffRoleRows({ isError: true, data: undefined }), undefined)
+  // Không lỗi ⇒ dùng nguyên dữ liệu.
+  assert.equal(usableStaffRoleRows({ isError: false, data: cached }), cached)
+  assert.equal(usableStaffRoleRows({ isError: false, data: undefined }), undefined)
+  // Kết hợp với isRoleBound: sau khi tắt tính năng ⇒ không khoá.
+  const rows = usableStaffRoleRows({ isError: true, data: cached })
+  assert.equal(isRoleBound(rows?.find((r) => r.staffId === 10)?.state), false)
+})
+
+test('banner /staff-rights: role ⇒ dùng Quyền thêm; drift ⇒ Áp lại / Gán lại (không nhắc Quyền thêm vì máy chủ từ chối)', () => {
+  const role = roleBoundNotice('role', 'Thu ngân')
+  assert.match(role, /thuộc vai trò Thu ngân/)
+  assert.match(role, /Quyền thêm/)
+  const drift = roleBoundNotice('drift', 'Thu ngân')
+  assert.match(drift, /đã lệch so với vai trò Thu ngân/)
+  assert.match(drift, /Áp lại vai trò/)
+  assert.match(drift, /Gán lại vai trò \(giữ quyền hiện có\)/)
+  assert.ok(!/Quyền thêm/.test(drift))
+  assert.match(roleBoundNotice('role', null), /vai trò đã gán/)
+  assert.match(roleBoundNotice('drift', '  '), /vai trò đã gán/)
+})
+
 test('isRoleBound: chỉ role/drift khoá nút Lưu của /staff-rights', () => {
   assert.equal(isRoleBound('role'), true)
   assert.equal(isRoleBound('drift'), true)
@@ -261,7 +289,7 @@ test('isRoleBound: chỉ role/drift khoá nút Lưu của /staff-rights', () => 
 test('tóm tắt xem trước: bật giữ ⇒ thành quyền thêm; tắt ⇒ bị gỡ (Bớt + Mã lạ)', () => {
   const preview: RolePreview = {
     add: [{ code: 21, name: 'Tạo hội viên' }],
-    remove: [{ code: 43, name: 'Hoàn tiền' }, { code: 41, name: 'Xoá nhật ký' }],
+    remove: [{ code: 43, name: 'Hoàn tiền' }, { code: 41, name: 'Xóa nhật ký' }],
     unknown: ['9999'],
     keepAsExtra: [43, 41, '9999'],
   }
