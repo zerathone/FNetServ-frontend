@@ -112,6 +112,9 @@ const UserGroupsPage = lazy(() =>
 const StaffRightsPage = lazy(() =>
   import('../pages/StaffRightsPage').then((module) => ({ default: module.StaffRightsPage })),
 )
+const StaffRolesPage = lazy(() =>
+  import('../pages/StaffRolesPage').then((module) => ({ default: module.StaffRolesPage })),
+)
 const WebBlockPage = lazy(() =>
   import('../pages/WebBlockPage').then((module) => ({ default: module.WebBlockPage })),
 )
@@ -214,6 +217,8 @@ function ProtectedRoutes() {
             <Route path="/users/legacy" element={<LegacyUsersPage />} />
             <Route path="/orders/legacy" element={<LegacyOrderQueuePage />} />
             <Route path="/staff-rights" element={<StaffRightsPage />} />
+            {/* task staff-roles (SR-3): vai trò nhân viên — CHỈ admin (server cũng chặn isAdmin); cờ tắt ⇒ trang tự báo "chưa được bật". */}
+            <Route path="/staff-roles" element={<StaffRolesPage />} />
             <Route path="/promotions" element={<PromotionPage />} />
             <Route path="/webblock" element={<WebBlockPage />} />
             <Route path="/ui-catalog" element={<ComponentCatalogPage />} />

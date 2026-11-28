@@ -1,8 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { staffRightsApi } from '../api/staffRights';
+import { staffRolesApi, type RightsFunction } from '../api/staffRoles';
 import { getUsers } from '../api/users';
-import { Button, ListPagination, PageHeader } from '../design-system/components';
+import { Button, InlineAlert, ListPagination, PageHeader } from '../design-system/components';
+import { RightsTree } from '../features/staff-roles/RightsTree';
+import { grantedCodes } from '../features/staff-roles/rightsTreeModel';
+import { isRoleBound } from '../features/staff-roles/staffRolesModel';
 import { pushToast as showToast } from '../store/toast';
 
 const STAFF_PAGE_SIZE = 50
@@ -10,9 +15,8 @@ const STAFF_PAGE_SIZE = 50
 export function StaffRightsPage() {
   const queryClient = useQueryClient();
   const [selectedStaffId, setSelectedStaffId] = useState<number | null>(null);
-  
+
   const [localCheckedCodes, setLocalCheckedCodes] = useState<Set<string>>(new Set());
-  const [expandedCodes, setExpandedCodes] = useState<Set<string>>(new Set());
   const [searchTerm, setSearchTerm] = useState('');
   const [staffPage, setStaffPage] = useState(0);
 
@@ -29,57 +33,31 @@ export function StaffRightsPage() {
     queryFn: async () => {
       if (!selectedStaffId) return null;
       const response = await staffRightsApi.getRights(selectedStaffId);
-      const functions = response.functions || [];
+      const functions: RightsFunction[] = response.functions || [];
       return { allFunctions: functions };
     },
     enabled: !!selectedStaffId,
   });
 
-  // Xây dựng cây phân quyền
-  const { tree, nodeMap } = useMemo(() => {
-    if (!rightsData?.allFunctions) return { tree: [], nodeMap: new Map() };
-    const functions = rightsData.allFunctions;
-    const tree: any[] = [];
-    const nodeMap = new Map<string, any>();
-    
-    functions.forEach((f: any) => {
-      nodeMap.set(String(f.code), { ...f, code: String(f.code), parentFunction: String(f.parentFunction), children: [] });
-    });
+  // Vai trò nhân viên (task staff-roles): chỉ để biết nhân viên đang chọn có thuộc vai trò không. Mọi lỗi — kể cả
+  // ROLES_DISABLED (tính năng tắt) hay máy chủ cũ chưa có route — ⇒ không có dữ liệu ⇒ coi như "Tuỳ chỉnh", KHÔNG báo lỗi.
+  const { data: staffRoleRows } = useQuery({
+    queryKey: ['staffRoles'],
+    queryFn: () => staffRolesApi.listStaff(),
+    retry: false,
+    staleTime: 15_000,
+  });
+  const selectedRole = staffRoleRows?.find((r) => r.staffId === selectedStaffId);
+  const roleBound = isRoleBound(selectedRole?.state);
 
-    functions.forEach((f: any) => {
-      const node = nodeMap.get(String(f.code));
-      const parent = nodeMap.get(node.parentFunction);
-      if (parent && String(node.parentFunction) !== String(node.code)) {
-        parent.children.push(node);
-      } else {
-        tree.push(node);
-      }
-    });
-
-    const sortNodes = (nodes: any[]) => {
-      nodes.sort((a: any, b: any) => a.order - b.order);
-      nodes.forEach((n: any) => sortNodes(n.children));
-    };
-    sortNodes(tree);
-
-    return { tree, nodeMap };
-  }, [rightsData]);
-
-  // Khởi tạo state (checked và expanded) khi load xong quyền của một nhân viên
+  // Khởi tạo state (checked) khi load xong quyền của một nhân viên
   useEffect(() => {
-    if (rightsData?.allFunctions && tree.length > 0) {
-      const functions = rightsData.allFunctions;
-      const granted = functions.filter((f: any) => f.granted).map((f: any) => String(f.code));
-      setLocalCheckedCodes(new Set(granted));
-      
-      // Bung tất cả các node gốc (root nodes của cây, thường là node "Tất cả")
-      const rootCodes = tree.map((n: any) => n.code);
-      setExpandedCodes(new Set(rootCodes));
+    if (rightsData?.allFunctions && rightsData.allFunctions.length > 0) {
+      setLocalCheckedCodes(grantedCodes(rightsData.allFunctions));
     } else {
       setLocalCheckedCodes(new Set());
-      setExpandedCodes(new Set());
     }
-  }, [rightsData, tree, selectedStaffId]);
+  }, [rightsData, selectedStaffId]);
 
   const updateMutation = useMutation({
     mutationFn: ({ staffId, codes }: { staffId: number, codes: string[] }) => staffRightsApi.updateRights(staffId, codes),
@@ -92,121 +70,12 @@ export function StaffRightsPage() {
     }
   });
 
-  // Trạng thái tick của một node, tính theo TOÀN BỘ node con cháu (không chỉ con trực tiếp):
-  //  - lá: theo chính nó
-  //  - có con: không con cháu nào được chọn -> theo chính nó; chọn hết -> 'all'; chọn một phần -> 'mixed'
-  const getCheckState = (node: any, checked: Set<string>): 'all' | 'none' | 'mixed' => {
-    if (!node.children || node.children.length === 0) {
-      return checked.has(node.code) ? 'all' : 'none';
-    }
-    let all = 0;
-    let none = 0;
-    node.children.forEach((c: any) => {
-      const s = getCheckState(c, checked);
-      if (s === 'all') all++;
-      else if (s === 'none') none++;
-    });
-    if (all === node.children.length) return 'all';
-    if (none === node.children.length) return checked.has(node.code) ? 'all' : 'none';
-    return 'mixed';
-  };
-
-  const handleToggleRight = (code: string) => {
-    const node = nodeMap.get(code);
-    if (!node) return;
-
-    const newSet = new Set(localCheckedCodes);
-    // Mixed -> chọn hết (quy ước checkbox ba trạng thái), chỉ 'all' mới bỏ chọn.
-    const isCurrentlyChecked = getCheckState(node, newSet) === 'all';
-
-    // 1. Toggle node và toàn bộ node con
-    const setNodeAndChildren = (n: any, check: boolean) => {
-      if (check) newSet.add(n.code);
-      else newSet.delete(n.code);
-      n.children?.forEach((c: any) => setNodeAndChildren(c, check));
-    };
-
-    setNodeAndChildren(node, !isCurrentlyChecked);
-
-    // 2. Cập nhật trạng thái node cha từ dưới lên
-    let parent = nodeMap.get(node.parentFunction);
-    while (parent) {
-      const allChildrenChecked = parent.children.length > 0 && parent.children.every((c: any) => getCheckState(c, newSet) === 'all');
-      if (allChildrenChecked) {
-        newSet.add(parent.code);
-      } else {
-        newSet.delete(parent.code);
-      }
-      parent = nodeMap.get(parent.parentFunction);
-    }
-
-    setLocalCheckedCodes(newSet);
-  };
-
-  const toggleExpand = (code: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const newSet = new Set(expandedCodes);
-    if (newSet.has(code)) newSet.delete(code);
-    else newSet.add(code);
-    setExpandedCodes(newSet);
-  };
-
-
   const handleSave = () => {
-    if (!selectedStaffId) return;
-    updateMutation.mutate({ 
-      staffId: selectedStaffId, 
+    if (!selectedStaffId || roleBound) return;
+    updateMutation.mutate({
+      staffId: selectedStaffId,
       codes: Array.from(localCheckedCodes)
     });
-  };
-
-  const renderTreeRows = () => {
-    const rows: React.ReactNode[] = [];
-    
-    const traverse = (nodes: any[], depth: number) => {
-      nodes.forEach(node => {
-        const checkState = getCheckState(node, localCheckedCodes);
-        const isChecked = checkState === 'all';
-        const indet = checkState === 'mixed';
-        const hasChildren = node.children && node.children.length > 0;
-        const isExpanded = expandedCodes.has(node.code);
-
-        rows.push(
-          <tr key={node.code} onClick={() => handleToggleRight(node.code)} style={{ cursor: 'pointer' }}>
-            <td style={{ paddingLeft: `${depth * 2 + 0.5}rem` }}>
-               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  {hasChildren ? (
-                    <span 
-                      onClick={(e) => toggleExpand(node.code, e)} 
-                      style={{ cursor: 'pointer', width: '20px', display: 'inline-block', textAlign: 'center', fontSize: '0.85em', color: 'var(--text-muted)' }}
-                    >
-                       {isExpanded ? '▼' : '▶'}
-                    </span>
-                  ) : (
-                    <span style={{ width: '20px', display: 'inline-block' }}></span>
-                  )}
-                  <input 
-                    type="checkbox"
-                    checked={isChecked}
-                    ref={el => { if (el) el.indeterminate = indet; }}
-                    onChange={() => {}} // handled by tr click
-                    style={{ margin: 0 }}
-                  />
-               </div>
-            </td>
-            <td style={{ fontFamily: 'monospace', color: 'var(--text-muted)' }}>{node.code}</td>
-            <td style={{ fontWeight: isChecked || indet ? 500 : 400 }}>{node.name}</td>
-          </tr>
-        );
-
-        if (isExpanded && hasChildren) {
-          traverse(node.children, depth + 1);
-        }
-      });
-    };
-
-    traverse(tree, 0);
-    return rows;
   };
 
   return (
@@ -220,7 +89,8 @@ export function StaffRightsPage() {
             variant="primary"
             onClick={handleSave}
             loading={updateMutation.isPending}
-            disabled={!selectedStaffId}
+            disabled={!selectedStaffId || roleBound}
+            title={roleBound ? 'Nhân viên thuộc vai trò — sửa quyền ở trang Vai trò nhân viên hoặc dùng Quyền thêm' : undefined}
           >
             {updateMutation.isPending ? 'Đang lưu...' : 'Lưu phân quyền'}
           </Button>
@@ -228,15 +98,15 @@ export function StaffRightsPage() {
       />
       <section className="page-card">
         <div style={{ display: 'flex', flex: 1, minHeight: 0, gap: '2rem' }}>
-        
+
           {/* Cột 1: Danh sách nhân viên */}
           <div style={{ display: 'flex', flexDirection: 'column', width: '300px' }}>
             <label className="field compact-field" style={{ marginBottom: '1rem' }}>
               <span>Tìm kiếm tài khoản / tên</span>
-              <input 
-                type="text" 
-                placeholder="Nhập tên đăng nhập..." 
-                value={searchTerm} 
+              <input
+                type="text"
+                placeholder="Nhập tên đăng nhập..."
+                value={searchTerm}
                 onChange={e => {
                   setSearchTerm(e.target.value);
                   setStaffPage(0);
@@ -268,10 +138,10 @@ export function StaffRightsPage() {
                   <tr><td style={{ padding: '1rem', textAlign: 'center' }}>Đang tải...</td></tr>
                 ) : staffData.length > 0 ? (
                   staffData.map((staff: any) => (
-                    <tr 
-                      key={staff.userId} 
-                      style={{ 
-                        cursor: 'pointer', 
+                    <tr
+                      key={staff.userId}
+                      style={{
+                        cursor: 'pointer',
                         backgroundColor: selectedStaffId === staff.userId ? 'var(--bg-active)' : 'transparent',
                         borderLeft: selectedStaffId === staff.userId ? '3px solid var(--primary)' : '3px solid transparent'
                       }}
@@ -308,18 +178,20 @@ export function StaffRightsPage() {
                 <div style={{ padding: '1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ fontWeight: 600 }}>Cấp quyền cho: <span style={{ color: 'var(--primary)' }}>{staffData.find((s:any) => s.userId === selectedStaffId)?.userName}</span></div>
                 </div>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '100px' }}>Chọn</th>
-                      <th style={{ width: '100px' }}>Mã Quyền</th>
-                      <th>Tên Quyền Hạn</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {renderTreeRows()}
-                  </tbody>
-                </table>
+                {roleBound ? (
+                  <div style={{ padding: '0.75rem 1rem' }}>
+                    <InlineAlert tone="info">
+                      Nhân viên thuộc vai trò <strong>{selectedRole?.roleName || 'đã gán'}</strong> — sửa quyền ở trang Vai trò nhân viên hoặc dùng Quyền thêm.{' '}
+                      <Link to="/staff-roles?tab=staff">Mở trang Vai trò nhân viên</Link>
+                    </InlineAlert>
+                  </div>
+                ) : null}
+                <RightsTree
+                  functions={rightsData.allFunctions}
+                  checked={localCheckedCodes}
+                  onChange={setLocalCheckedCodes}
+                  readOnly={roleBound}
+                />
               </div>
             ) : (
               <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-error)' }}>Lỗi khi tải dữ liệu</div>

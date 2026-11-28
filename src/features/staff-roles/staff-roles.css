@@ -1,0 +1,266 @@
+/* task staff-roles (SR-3) — trang Vai trò nhân viên + cây quyền dùng chung. Chỉ dùng token của design-system. */
+
+.staff-roles {
+  min-width: 0;
+  display: grid;
+  gap: var(--page-gap);
+}
+
+/* ----- cây quyền ----- */
+.rights-tree__expander {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.rights-tree__expander:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.rights-tree__expander:focus-visible,
+.rights-tree__checkbox:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.rights-tree__checkbox:disabled {
+  cursor: not-allowed;
+}
+
+.rights-tree__row.is-inert td {
+  color: var(--color-text-secondary);
+}
+
+.rights-tree__locked {
+  margin-left: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* ----- tab Vai trò: danh sách trái + soạn thảo phải ----- */
+.roles-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .roles-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.staff-roles__panel {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-default);
+  box-shadow: var(--shadow-sm);
+}
+
+.role-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.role-list__item {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.role-list__item:hover {
+  background: var(--color-surface-hover);
+}
+
+.role-list__item:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.role-list__item.is-active {
+  border-color: var(--color-border-default);
+  border-left-color: var(--color-action-primary);
+  background: var(--color-surface-subtle);
+}
+
+.role-list__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.role-list__meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.role-editor__fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.role-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.role-editor__tree {
+  max-height: min(60vh, 46rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.staff-roles__field-error {
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+}
+
+.staff-roles__muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* ----- tab Nhân viên ----- */
+.staff-table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.staff-table {
+  width: 100%;
+  min-width: 52rem;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.staff-table th,
+.staff-table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.staff-table th.is-number,
+.staff-table td.is-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.staff-table__chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.staff-table__suggest {
+  min-height: 32px;
+  padding: 2px var(--space-2);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.staff-table__suggest:hover {
+  background: var(--color-surface-hover);
+}
+
+.staff-table__suggest:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.staff-table__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ----- hộp thoại ----- */
+.role-dialog__stack {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.role-dialog__check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.role-dialog__check input {
+  margin-top: 4px;
+}
+
+.role-dialog__preview {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.role-dialog__block {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.role-dialog__block.is-warning {
+  border-color: var(--color-warning);
+  background: var(--color-warning-surface);
+}
+
+.role-dialog__block h3 {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.role-dialog__block ul {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-size-sm);
+}

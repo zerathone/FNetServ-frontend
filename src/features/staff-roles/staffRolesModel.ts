@@ -1,0 +1,269 @@
+// task staff-roles (SR-3) — logic THUẦN (không React, không fetch) của trang Vai trò nhân viên, test bằng `node --test`
+// (tests/staff-roles-model.test.ts). Hợp đồng REST: handoff/HANDOFF_staff-roles-be.md §4.4; spec UI: handoff/HANDOFF_staff-roles-fe.md §4.
+// Mọi chuỗi hiển thị nằm ở đây (nhãn đầy đủ tiếng Việt, không viết tắt). KHÔNG có logic phân quyền: máy chủ là lớp chặn thật,
+// FE chỉ quyết định nút nào bấm được cho dễ dùng.
+import type { RolePreview, RoleSaveResult, RoleSummary, StaffRoleRow, StaffRoleState } from '../../api/staffRoles.ts'
+
+/** Mã lỗi khi cờ vai trò tắt (data.code của vỏ `status:"0"`). Nhận biết CHỈ bằng mã này, không so chuỗi message. */
+export const ROLES_DISABLED_CODE = 'ROLES_DISABLED'
+
+export function isRolesDisabled(error: unknown): boolean {
+  return error instanceof Error && (error as { code?: unknown }).code === ROLES_DISABLED_CODE
+}
+
+/** Thông báo lỗi để toast; tính năng tắt ⇒ null (KHÔNG toast đỏ — trang tự hiện trạng thái trống). */
+export function describeRolesError(error: unknown): string | null {
+  if (isRolesDisabled(error)) return null
+  if (error instanceof Error && error.message) return error.message
+  return 'Không thực hiện được thao tác. Vui lòng thử lại.'
+}
+
+/** TINYINT có thể về dạng số hoặc bool tuỳ cách máy chủ dựng JSON ⇒ chuẩn hoá về bool. */
+export function asFlag(value: boolean | number | null | undefined): boolean {
+  return value === true || (typeof value === 'number' && value !== 0)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vai trò
+// ---------------------------------------------------------------------------------------------
+
+export const MANAGER_TIER = 1
+
+export function isManagerRole(role: Pick<RoleSummary, 'tier'>): boolean {
+  return role.tier === MANAGER_TIER
+}
+
+/** Vai trò có thể gán cho nhân viên: loại Quản lý (tier=1) — v1 không thăng/hạ Quản lý (Q3). */
+export function assignableRoles(roles: readonly RoleSummary[]): RoleSummary[] {
+  return roles.filter((r) => !isManagerRole(r))
+}
+
+export interface RoleEditorFlags {
+  /** Quản lý: chỉ đọc "Toàn quyền", ẩn Lưu/Xoá. */
+  readOnly: boolean
+  canSave: boolean
+  /** Vai trò hệ thống (kể cả Thu ngân) không xoá được. */
+  canDelete: boolean
+}
+
+export function roleEditorFlags(role: Pick<RoleSummary, 'tier' | 'isSystem'> | null): RoleEditorFlags {
+  // role === null ⇒ đang tạo mới.
+  if (role === null) return { readOnly: false, canSave: true, canDelete: false }
+  const manager = role.tier === MANAGER_TIER
+  return { readOnly: manager, canSave: !manager, canDelete: !manager && !asFlag(role.isSystem) }
+}
+
+export const ROLE_NAME_MAX = 100
+export const ROLE_DESCRIPTION_MAX = 255
+// Cùng quy tắc máy chủ (BE §4.1): `^[0-9A-Za-zÀ-ỹ _-]{1,100}$`. FE kiểm sớm cho dễ sửa; máy chủ vẫn là lớp chặn thật.
+const ROLE_NAME_PATTERN = /^[0-9A-Za-zÀ-ỹ _-]+$/
+// Mô tả: máy chủ chặn `'`, `\` và ký tự điều khiển (isSqlSafeText).
+// eslint-disable-next-line no-control-regex
+const DESCRIPTION_FORBIDDEN = /['\\\u0000-\u001f\u007f]/
+
+export interface RoleDraft {
+  name: string
+  description: string
+}
+
+export interface RoleDraftErrors {
+  name?: string
+  description?: string
+}
+
+export function validateRoleDraft(draft: RoleDraft): RoleDraftErrors {
+  const errors: RoleDraftErrors = {}
+  const name = draft.name.trim()
+  if (name === '') errors.name = 'Nhập tên vai trò.'
+  else if (name.length > ROLE_NAME_MAX) errors.name = `Tên vai trò tối đa ${ROLE_NAME_MAX} ký tự.`
+  else if (!ROLE_NAME_PATTERN.test(name)) errors.name = 'Tên vai trò chỉ gồm chữ, số, khoảng trắng, dấu gạch ngang và gạch dưới.'
+  const description = draft.description.trim()
+  if (description.length > ROLE_DESCRIPTION_MAX) errors.description = `Mô tả tối đa ${ROLE_DESCRIPTION_MAX} ký tự.`
+  else if (DESCRIPTION_FORBIDDEN.test(description)) errors.description = 'Mô tả không được chứa dấu nháy đơn, dấu gạch chéo ngược hoặc ký tự điều khiển.'
+  return errors
+}
+
+export function hasDraftErrors(errors: RoleDraftErrors): boolean {
+  return errors.name !== undefined || errors.description !== undefined
+}
+
+/** Bản nháp khác bản đã lưu? (tên/mô tả so sau khi cắt khoảng trắng; tập mã so không phân biệt thứ tự). */
+export function isRoleDraftDirty(
+  baseline: { name: string; description: string; codes: ReadonlySet<string> },
+  draft: { name: string; description: string; codes: ReadonlySet<string> },
+): boolean {
+  if (baseline.name.trim() !== draft.name.trim()) return true
+  if (baseline.description.trim() !== draft.description.trim()) return true
+  if (baseline.codes.size !== draft.codes.size) return true
+  for (const c of baseline.codes) if (!draft.codes.has(c)) return true
+  return false
+}
+
+export function roleListMeta(role: Pick<RoleSummary, 'tier' | 'rightCount' | 'staffCount'>): string {
+  const rights = role.tier === MANAGER_TIER ? 'Toàn quyền' : `${role.rightCount} quyền`
+  return `${rights} · ${role.staffCount} nhân viên`
+}
+
+export function saveConfirmText(staffCount: number): string {
+  return `Sẽ cập nhật quyền của tối đa ${staffCount} nhân viên (người đã chỉnh tay sẽ không bị ghi đè).`
+}
+
+/** Toast sau khi lưu vai trò (spec §4.2). */
+export function saveResultMessage(result: Pick<RoleSaveResult, 'affected' | 'skippedDrift'>): string {
+  const parts = ['Đã lưu vai trò.']
+  if (result.affected > 0 || result.skippedDrift > 0) parts.push(`Đã cập nhật ${result.affected} nhân viên.`)
+  if (result.skippedDrift > 0) parts.push(`${result.skippedDrift} nhân viên đã chỉnh tay, không bị ghi đè.`)
+  return parts.join(' ')
+}
+
+export function deleteConfirmText(roleName: string, staffCount: number): string {
+  const holders =
+    staffCount > 0
+      ? `${staffCount} nhân viên đang giữ vai trò này sẽ chuyển sang Tuỳ chỉnh và giữ nguyên quyền hiện có.`
+      : 'Chưa có nhân viên nào giữ vai trò này.'
+  return `Xoá vai trò «${roleName}»? ${holders}`
+}
+
+export function deleteResultMessage(detached: number): string {
+  return detached > 0 ? `Đã xoá vai trò. ${detached} nhân viên chuyển sang Tuỳ chỉnh.` : 'Đã xoá vai trò.'
+}
+
+// ---------------------------------------------------------------------------------------------
+// Nhân viên
+// ---------------------------------------------------------------------------------------------
+
+export type ChipTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info'
+
+export interface StaffChip {
+  tone: ChipTone
+  /** Nhãn chính — luôn là chữ (màu không phải tín hiệu duy nhất). */
+  label: string
+  /** Hiện biểu tượng khoá (Quản lý). */
+  locked: boolean
+  /** Gợi ý ở dòng Tuỳ chỉnh: "Giống Thu ngân 92%". */
+  suggestion: { roleId: number; label: string } | null
+}
+
+export const CUSTOM_LABEL = 'Tuỳ chỉnh'
+export const MANAGER_LABEL = 'Quản lý'
+
+/** Phần trăm hiển thị: hợp đồng ghi `percent` (hiểu 0..100); làm tròn và kẹp vào khoảng. */
+export function formatPercent(percent: number): string {
+  if (!Number.isFinite(percent)) return '0%'
+  return `${Math.max(0, Math.min(100, Math.round(percent)))}%`
+}
+
+export function describeStaffState(row: Pick<StaffRoleRow, 'state' | 'roleName' | 'extraCount' | 'suggest'>): StaffChip {
+  const roleName = row.roleName?.trim() ? row.roleName.trim() : 'Vai trò'
+  switch (row.state) {
+    case 'manager':
+      return { tone: 'info', label: MANAGER_LABEL, locked: true, suggestion: null }
+    case 'role':
+      return {
+        tone: 'success',
+        label: row.extraCount > 0 ? `${roleName} (+${row.extraCount} quyền thêm)` : roleName,
+        locked: false,
+        suggestion: null,
+      }
+    case 'drift':
+      return { tone: 'warning', label: `${roleName} — đã chỉnh tay`, locked: false, suggestion: null }
+    default: {
+      const s = row.suggest
+      return {
+        tone: 'neutral',
+        label: CUSTOM_LABEL,
+        locked: false,
+        suggestion: s ? { roleId: s.roleId, label: `Giống ${s.name} ${formatPercent(s.percent)}` } : null,
+      }
+    }
+  }
+}
+
+export interface StaffRowActions {
+  canAssign: boolean
+  canExtras: boolean
+  canReapply: boolean
+  canDetach: boolean
+  /** Mọi nút vô hiệu vì lý do này (null = bấm được). Hiện ở `title` của nút. */
+  disabledReason: string | null
+  /** Quản lý: không có thao tác nào (ẩn hẳn nút). */
+  hidden: boolean
+}
+
+export const SELF_DISABLED_REASON = 'Không thể đổi vai trò hoặc quyền của chính mình.'
+
+export function staffRowActions(row: Pick<StaffRoleRow, 'state' | 'staffId'>, selfStaffId: number | null): StaffRowActions {
+  if (row.state === 'manager') {
+    return { canAssign: false, canExtras: false, canReapply: false, canDetach: false, disabledReason: null, hidden: true }
+  }
+  const self = selfStaffId !== null && row.staffId === selfStaffId
+  const hasRole = row.state === 'role' || row.state === 'drift'
+  return {
+    canAssign: !self,
+    canExtras: !self && hasRole,
+    canReapply: !self && row.state === 'drift',
+    canDetach: !self && hasRole,
+    disabledReason: self ? SELF_DISABLED_REASON : null,
+    hidden: false,
+  }
+}
+
+/** Tìm cục bộ theo tên đăng nhập (không phân biệt hoa thường, có dấu hay không đều khớp đúng chuỗi gõ). */
+export function filterStaffRows<T extends Pick<StaffRoleRow, 'username'>>(rows: readonly T[], term: string): T[] {
+  const needle = term.trim().toLocaleLowerCase('vi')
+  if (needle === '') return [...rows]
+  return rows.filter((r) => r.username.toLocaleLowerCase('vi').includes(needle))
+}
+
+export const STAFF_PAGE_SIZE = 50
+
+export function pageSlice<T>(rows: readonly T[], page: number, size: number = STAFF_PAGE_SIZE): T[] {
+  return rows.slice(page * size, page * size + size)
+}
+
+export function hasNextPage(total: number, page: number, size: number = STAFF_PAGE_SIZE): boolean {
+  return (page + 1) * size < total
+}
+
+/** Nhân viên thuộc vai trò (role/drift) ⇒ trang /staff-rights khoá nút Lưu và dẫn sang trang Vai trò (spec §4.4). */
+export function isRoleBound(state: StaffRoleState | undefined): boolean {
+  return state === 'role' || state === 'drift'
+}
+
+// ---------------------------------------------------------------------------------------------
+// Xem trước khi chuyển vai trò
+// ---------------------------------------------------------------------------------------------
+
+export interface PreviewSummary {
+  addCount: number
+  /** Số quyền ngoài vai trò (Bớt + Mã lạ) — gom lại để nói "giữ" hoặc "gỡ". */
+  outsideCount: number
+  removeCount: number
+  unknownCount: number
+  /** Giữ quyền hiện có ⇒ số quyền thành quyền thêm (`keepAsExtra`); tắt ⇒ 0. */
+  keptAsExtraCount: number
+  /** Tắt giữ ⇒ số quyền sẽ bị gỡ (Bớt + Mã lạ); bật ⇒ 0. */
+  removedCount: number
+}
+
+export function summarizePreview(preview: RolePreview, keepCurrentAsExtra: boolean): PreviewSummary {
+  const removeCount = preview.remove.length
+  const unknownCount = preview.unknown.length
+  const outsideCount = removeCount + unknownCount
+  return {
+    addCount: preview.add.length,
+    outsideCount,
+    removeCount,
+    unknownCount,
+    keptAsExtraCount: keepCurrentAsExtra ? preview.keepAsExtra.length : 0,
+    removedCount: keepCurrentAsExtra ? 0 : outsideCount,
+  }
+}
+
+export function assignResultMessage(username: string, roleName: string): string {
+  return `Đã chuyển ${username} sang vai trò ${roleName}.`
+}
+
+export function extrasResultMessage(username: string, extraCount: number): string {
+  return `Đã lưu quyền thêm cho ${username} (${extraCount} quyền thêm).`
+}

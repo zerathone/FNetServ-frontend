@@ -48,6 +48,7 @@ export const NAV_KEYWORDS: Record<string, string[]> = {
   '/notification-settings': ['chuông', 'âm báo', 'âm thanh', 'thông báo nổi', 'popup', 'báo động', 'nhắc', 'thông báo máy chủ', 'khách xin nạp', 'từ khóa xin nạp tiền'],
   '/printers': ['in hóa đơn', 'in bill', 'in phiếu', 'máy in nhiệt', 'k80', 'esc/pos', 'printer', 'cổng 9100'],
   '/staff-rights': ['phân quyền', 'quyền hạn', 'nhân viên', 'thu ngân', 'tài khoản nhân viên', 'cấp quyền', 'rights'],
+  '/staff-roles': ['vai trò', 'vai trò nhân viên', 'chức vụ', 'thu ngân', 'quản lý', 'quyền thêm', 'phân quyền hàng loạt', 'đã chỉnh tay', 'role'],
   '/ui-catalog': ['component', 'thành phần giao diện', 'storybook'],
 }
 
