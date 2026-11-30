@@ -9,14 +9,15 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowClockwise, Database, WarningCircle } from '@phosphor-icons/react'
+import { ArrowClockwise, Database, List, WarningCircle, X } from '@phosphor-icons/react'
 import { AdminRoute } from '../components/AdminRoute'
 import { ToastHost } from '../components/ToastHost'
-import { Button } from '../design-system/components'
+import { Button, IconButton } from '../design-system/components'
 import { useAuthStore } from '../store/auth'
 import { bootstrapFnetShell } from './bootstrapShell'
 import { getShellState, type FnetShell } from './fnetShell'
 import { ReportShellNav } from './ReportShellNav'
+import { useShellNavStore } from './shellNavStore'
 import { getShellDefaultRoute, isShellRootPath, resolveShellRoute } from './reportRoutes'
 import { runReadyProbe } from './shellReady'
 import './reportShell.css'
@@ -176,43 +177,64 @@ function ReportShellSession({ shell }: { shell: FnetShell }) {
     )
   }
   return (
-    <div className="report-shell__body">
-      <ReportShellNav />
-      <div className="report-shell__page">
-        <Suspense fallback={<RouteLoading />}>
-          <ReportShellRoutes initialRoute={shell.initialRoute} />
-        </Suspense>
-      </div>
-    </div>
+    <Suspense fallback={<RouteLoading />}>
+      <ReportShellRoutes initialRoute={shell.initialRoute} />
+    </Suspense>
   )
+}
+
+/** Sidebar chỉ hiện khi còn phiên (401 ⇒ token null ⇒ màn "hết hạn" không kèm menu). */
+function ReportShellSidebarGate() {
+  const token = useAuthStore((state) => state.token)
+  return token === null ? null : <ReportShellNav />
 }
 
 export function ReportShellApp() {
   const state = getShellState()
   const [queryClient] = useState(createReportQueryClient)
   const staffName = state.kind === 'report' ? state.shell.session.staffName : ''
+  const collapsed = useShellNavStore((s) => s.collapsed)
+  const mobileOpen = useShellNavStore((s) => s.mobileOpen)
+  const toggleMobile = useShellNavStore((s) => s.toggleMobile)
+  const hasNav = state.kind === 'report'
 
+  // Khung lưới `app-shell` của web (topbar / sidebar / content) — kích thước topbar + cột chỉnh ở reportShell.css.
   return (
-    <div className="report-shell">
+    <div
+      className={`report-shell app-shell${hasNav ? '' : ' report-shell--no-nav'}${hasNav && collapsed ? ' app-shell--collapsed' : ''}${
+        hasNav && mobileOpen ? ' app-shell--nav-open' : ''
+      }`}
+    >
       <header className="report-shell__source">
+        {hasNav ? (
+          <IconButton
+            className="app-mobile-menu"
+            label={mobileOpen ? 'Đóng điều hướng' : 'Mở điều hướng'}
+            icon={mobileOpen ? <X size={22} /> : <List size={22} />}
+            onClick={toggleMobile}
+          />
+        ) : null}
         <span className="report-shell__source-icon" aria-hidden="true">
           <Database size={18} weight="duotone" />
         </span>
         <span className="report-shell__source-label">{DATA_SOURCE_LABEL}</span>
         {staffName ? <span className="report-shell__source-user">{staffName}</span> : null}
       </header>
-      <main id="main-content" className="report-shell__content" tabIndex={-1}>
-        {state.kind === 'report' ? (
-          <QueryClientProvider client={queryClient}>
-            <BrowserRouter>
-              <ShellNavigationBridge />
+      {state.kind === 'report' ? (
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <ShellNavigationBridge />
+            <ReportShellSidebarGate />
+            <main id="main-content" className="report-shell__content" tabIndex={-1}>
               <ReportShellSession shell={state.shell} />
-            </BrowserRouter>
-          </QueryClientProvider>
-        ) : state.kind === 'error' ? (
-          <ShellErrorScreen title={state.message} detail={state.detail} />
-        ) : null}
-      </main>
+            </main>
+          </BrowserRouter>
+        </QueryClientProvider>
+      ) : (
+        <main id="main-content" className="report-shell__content" tabIndex={-1}>
+          {state.kind === 'error' ? <ShellErrorScreen title={state.message} detail={state.detail} /> : null}
+        </main>
+      )}
       <ToastHost />
     </div>
   )

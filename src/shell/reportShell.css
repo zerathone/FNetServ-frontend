@@ -1,15 +1,35 @@
-/* task report-shell — khung tối giản của chế độ `report`: một thanh nhãn nguồn dữ liệu + vùng nội dung.
-   Chỉ dùng token của design-system (không màu thô). Không có sidebar/topbar tiền/điều khiển. */
+/* task report-shell — khung của chế độ `report`: thanh nhãn nguồn dữ liệu (topbar mỏng) + sidebar dùng lại giao diện
+   sẵn có của web (class `app-sidebar`/`workspace-nav__*` trong App.css) + vùng nội dung.
+   Dùng lại lưới `.app-shell` của web, chỉ chỉnh chiều cao topbar 4rem → 2.5rem. Chỉ dùng token của design-system (không màu thô). */
 
 .report-shell {
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
   background: var(--color-canvas);
   color: var(--color-text-primary);
 }
 
+/* Cùng độ đặc hiệu `.app-shell--collapsed` (App.css) nên đặt sau và dựng cả `grid-template` để không dính hàng 4rem cũ. */
+.report-shell.app-shell {
+  grid-template:
+    "topbar topbar" 2.5rem
+    "sidebar content" minmax(0, 1fr)
+    / 15rem minmax(0, 1fr);
+}
+
+.report-shell.app-shell--collapsed {
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+}
+
+/* Lỗi trước khi có phiên (không có sidebar): một cột. */
+.report-shell.report-shell--no-nav {
+  grid-template:
+    "topbar" 2.5rem
+    "content" minmax(0, 1fr)
+    / minmax(0, 1fr);
+}
+
 .report-shell__source {
+  grid-area: topbar;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -45,147 +65,42 @@
   white-space: nowrap;
 }
 
+/* Sidebar bám dưới thanh nhãn (App.css đặt top/height theo topbar 4rem). */
+.report-shell .app-sidebar {
+  top: 2.5rem;
+  height: calc(100vh - 2.5rem);
+}
+
 .report-shell__content {
-  flex: 1;
+  grid-area: content;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  min-height: calc(100vh - 2.5rem);
+  padding: var(--space-3) var(--space-4);
   outline: none;
 }
 
-/* Thân: menu trái thu gọn được + trang báo cáo. (Padding chuyển từ __content sang __page để menu sát mép.) */
-.report-shell__body {
-  flex: 1;
-  display: flex;
-  min-width: 0;
-  align-items: stretch;
-}
+/* Cửa sổ hẹp (≤ 900 px, cùng ngưỡng App.css): sidebar thành ngăn kéo mở bằng nút ở thanh nhãn. */
+@media (max-width: 900px) {
+  .report-shell.app-shell,
+  .report-shell.app-shell--collapsed {
+    grid-template:
+      "topbar" 2.5rem
+      "content" minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
 
-.report-shell__page {
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-3) var(--space-4);
-}
+  .report-shell__source {
+    padding: var(--space-2);
+  }
 
-.report-shell__nav {
-  position: sticky;
-  top: 2.5rem; /* dưới thanh nhãn nguồn dữ liệu */
-  align-self: flex-start;
-  flex: none;
-  width: 14rem;
-  max-height: calc(100vh - 2.5rem);
-  overflow-y: auto;
-  padding: var(--space-2);
-  border-right: 1px solid var(--color-border-default);
-  background: var(--color-surface-default);
-}
+  .report-shell .app-sidebar {
+    top: 2.5rem;
+    height: auto;
+  }
 
-.report-shell__nav.is-collapsed {
-  width: 3.5rem;
-}
-
-.report-shell__nav-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 2.5rem; /* vùng bấm >= 40px */
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.report-shell__nav.is-collapsed .report-shell__nav-toggle {
-  justify-content: center;
-  padding: 0;
-}
-
-.report-shell__nav-toggle:hover,
-.report-shell__nav-link:hover {
-  background: var(--color-surface-hover);
-}
-
-.report-shell__nav-toggle:focus-visible,
-.report-shell__nav-link:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-
-.report-shell__nav-heading {
-  margin: var(--space-3) 0 var(--space-1);
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.report-shell__nav-group + .report-shell__nav-group {
-  margin-top: var(--space-1);
-}
-
-.report-shell__nav.is-collapsed .report-shell__nav-group + .report-shell__nav-group {
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border-default);
-}
-
-.report-shell__nav-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.report-shell__nav-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.5rem;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-md);
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  font-size: var(--font-size-sm);
-}
-
-.report-shell__nav.is-collapsed .report-shell__nav-link {
-  justify-content: center;
-  padding: 0;
-}
-
-.report-shell__nav-link.is-active {
-  background: var(--color-surface-hover);
-  color: var(--color-text-primary);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--color-brand-primary);
-}
-
-.report-shell__nav-chip {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 2rem;
-  height: 1.5rem;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-default);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.report-shell__nav-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  .report-shell .app-nav-scrim {
+    top: 2.5rem;
+  }
 }
 
 /* Trạng thái lỗi (sai phiên bản vỏ, thiếu phiên, mất kết nối, hết phiên): căn giữa, đọc được ngay. */
