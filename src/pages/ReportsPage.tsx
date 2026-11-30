@@ -42,7 +42,7 @@ export function ReportsPage() {
     queryKey: ['revenue-summary', from, to, staffId],
     queryFn: () => getRevenueSummary({ from, to, staffId }),
     enabled: isReady && canViewReport,
-    // task report-shell: trong ReportShell (chế độ report) không refetch khi quay lại cửa sổ/mạng — mặc định toàn app không hợp
+    // task report-shell: trong DisplayShell (chế độ report) không refetch khi quay lại cửa sổ/mạng — mặc định toàn app không hợp
     // query báo cáo (g_MySQLConn dùng chung). Không có vỏ ⇒ spread rỗng ⇒ options y như cũ.
     ...(isReportMode()
       ? { refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: 5 * 60 * 1000, retry: false }

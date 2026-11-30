@@ -1,5 +1,5 @@
-// task report-shell (Task 2) — fnet-web nhận biết vỏ ReportShell (đường báo cáo D1).
-// Hợp đồng: ARCHITECT/CONTRACT_REPORT_SHELL.md mục 9. Vỏ inject `window.fnetShell` TRƯỚC script của trang;
+// task report-shell (Task 2) — fnet-web nhận biết vỏ DisplayShell (đường báo cáo D1).
+// Hợp đồng: ARCHITECT/CONTRACT_DISPLAY_SHELL.md mục 9. Vỏ inject `window.fnetShell` TRƯỚC script của trang;
 // không có vỏ (trình duyệt / tablet thường) ⇒ mọi hàm ở đây trả "không có vỏ" và app chạy y như cũ.
 //
 // File này CỐ Ý không import gì từ app (api/store/...) để `api/client.ts` import được mà không tạo vòng.
@@ -17,7 +17,7 @@ export type FnetShellSession = {
 
 export type FnetShell = Readonly<{
   apiVersion: 1
-  host: 'report-shell'
+  host: 'display-shell'
   mode: 'report'
   backendUrl: string
   initialRoute: string

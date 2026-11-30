@@ -12,7 +12,7 @@ import { ReportShellApp } from './shell/ReportShellApp'
 const queryClient = new QueryClient()
 
 function App() {
-  // task report-shell: có `window.fnetShell` (chạy trong ReportShell) ⇒ cây provider riêng, không WebSocket/poller/chrome.
+  // task report-shell: có `window.fnetShell` (chạy trong DisplayShell) ⇒ cây provider riêng, không WebSocket/poller/chrome.
   // Không có vỏ ⇒ nhánh này không chạy, phần return bên dưới y nguyên.
   if (hasFnetShell()) return <ReportShellApp />
   return (

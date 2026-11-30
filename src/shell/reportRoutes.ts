@@ -22,7 +22,7 @@ export function getShellDefaultRoute(): string {
   return firstNormalReport ? reportPath(firstNormalReport) : '/reports'
 }
 
-const PROBE_ORIGIN = 'https://fnet-report.invalid'
+const PROBE_ORIGIN = 'https://fnet-display.invalid'
 
 /**
  * Chuẩn hoá + kiểm allowlist. Trả về `pathname + search` đã chuẩn hoá nếu được phép, `null` nếu không

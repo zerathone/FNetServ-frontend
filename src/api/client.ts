@@ -10,7 +10,7 @@ import { getShellBackendUrl } from '../shell/fnetShell'
 // Prod: đọc VITE_API_BASE_URL (IP LAN của server, chốt user 2026-07-16) — KHÔNG
 // hardcode loopback của chính tablet. Fallback về loopback chỉ để không vỡ build khi
 // quên set env (dev-only); prod thật BẮT BUỘC set .env.production / .env.local.
-// task report-shell: chạy trong ReportShell thì địa chỉ REST do vỏ cấp (`window.fnetShell.backendUrl`, cổng thật đang
+// task report-shell: chạy trong DisplayShell thì địa chỉ REST do vỏ cấp (`window.fnetShell.backendUrl`, cổng thật đang
 // chạy của Server). Không có vỏ ⇒ `getShellBackendUrl()` = undefined ⇒ rơi xuống biểu thức cũ, y nguyên.
 // (Dòng cũ giữ lại bên dưới dạng comment theo quy tắc "không xoá dòng cũ".)
 // export const API_BASE_URL: string = import.meta.env.DEV

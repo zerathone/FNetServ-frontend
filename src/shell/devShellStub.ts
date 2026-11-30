@@ -1,4 +1,4 @@
-// task report-shell — helper CHỈ-DEV: dựng `window.fnetShell` giả để dev tự thử chế độ `report` mà không cần ReportShell.exe.
+// task report-shell — helper CHỈ-DEV: dựng `window.fnetShell` giả để dev tự thử chế độ `report` mà không cần DisplayShell.exe.
 // Toàn bộ nằm sau `import.meta.env.DEV` ⇒ bản build prod không chứa gì (module rỗng). Không có import nào để
 // không đổi thứ tự khởi tạo module của app (file này là import ĐẦU TIÊN của main.tsx).
 //
@@ -23,7 +23,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
     const version = Number(params.get('fnetShellDevVersion') ?? '1')
     const stub = Object.freeze({
       apiVersion: version,
-      host: 'report-shell',
+      host: 'display-shell',
       mode: 'report',
       backendUrl: '/api',
       initialRoute: devRoute.startsWith('/') ? devRoute : '/analysis/income-summary',
