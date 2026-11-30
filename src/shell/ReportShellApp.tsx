@@ -16,7 +16,7 @@ import { Button } from '../design-system/components'
 import { useAuthStore } from '../store/auth'
 import { bootstrapFnetShell } from './bootstrapShell'
 import { getShellState, type FnetShell } from './fnetShell'
-import { isShellRootPath, REPORT_SHELL_DEFAULT_ROUTE, resolveShellRoute } from './reportRoutes'
+import { getShellDefaultRoute, isShellRootPath, resolveShellRoute } from './reportRoutes'
 import { runReadyProbe } from './shellReady'
 import './reportShell.css'
 
@@ -98,7 +98,7 @@ function ShellNavigationBridge() {
       if (allowed === null) {
         console.warn('[fnet-shell] route không nằm trong allowlist, về trang mặc định:', typeof route === 'string' ? route.slice(0, 200) : typeof route)
       }
-      navigate(allowed ?? REPORT_SHELL_DEFAULT_ROUTE)
+      navigate(allowed ?? getShellDefaultRoute())
     }
     window.addEventListener('fnet-shell:navigate', onNavigate)
     return () => window.removeEventListener('fnet-shell:navigate', onNavigate)
@@ -109,7 +109,7 @@ function ShellNavigationBridge() {
 function ReportShellRoutes({ initialRoute }: { initialRoute: string }) {
   // Shell luôn nạp /index.html rồi để web tự điều hướng tới initialRoute (BrowserRouter, không có rewrite).
   // initialRoute không hợp lệ / ngoài allowlist ⇒ trang báo cáo mặc định.
-  const initial = resolveShellRoute(initialRoute) ?? REPORT_SHELL_DEFAULT_ROUTE
+  const initial = resolveShellRoute(initialRoute) ?? getShellDefaultRoute()
   return (
     <Routes>
       <Route path="/" element={<Navigate to={initial} replace />} />
@@ -121,7 +121,7 @@ function ReportShellRoutes({ initialRoute }: { initialRoute: string }) {
         <Route path="/dynamic-reports" element={<DynamicReportPage />} />
       </Route>
       {/* `/analysis/dashboard/:slug` TẠM TẮT và mọi route khác (kể cả /workstations, /login) rơi vào đây. */}
-      <Route path="*" element={<Navigate to={REPORT_SHELL_DEFAULT_ROUTE} replace />} />
+      <Route path="*" element={<Navigate to={getShellDefaultRoute()} replace />} />
     </Routes>
   )
 }
