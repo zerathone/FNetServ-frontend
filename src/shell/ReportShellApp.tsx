@@ -9,7 +9,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowClockwise, Database, List, WarningCircle, X } from '@phosphor-icons/react'
+import { ArrowClockwise, List, WarningCircle, X } from '@phosphor-icons/react'
 import { AdminRoute } from '../components/AdminRoute'
 import { ToastHost } from '../components/ToastHost'
 import { Button, IconButton } from '../design-system/components'
@@ -32,9 +32,7 @@ const DynamicReportPage = lazy(() =>
   import('../pages/DynamicReportPage').then((module) => ({ default: module.DynamicReportPage })),
 )
 
-/** Nhãn nguồn dữ liệu cố định (hợp đồng mục 9.3). */
-const DATA_SOURCE_LABEL = 'Báo cáo nội bộ — dữ liệu của máy chủ này'
-
+// Nhãn "Báo cáo nội bộ — dữ liệu của máy chủ này" (hợp đồng 9.3) đã BỎ theo user 2026-11-30 (hợp đồng mục 11c).
 const REPORT_STALE_MS = 5 * 60 * 1000
 
 /**
@@ -192,7 +190,6 @@ function ReportShellSidebarGate() {
 export function ReportShellApp() {
   const state = getShellState()
   const [queryClient] = useState(createReportQueryClient)
-  const staffName = state.kind === 'report' ? state.shell.session.staffName : ''
   const collapsed = useShellNavStore((s) => s.collapsed)
   const mobileOpen = useShellNavStore((s) => s.mobileOpen)
   const toggleMobile = useShellNavStore((s) => s.toggleMobile)
@@ -214,11 +211,6 @@ export function ReportShellApp() {
             onClick={toggleMobile}
           />
         ) : null}
-        <span className="report-shell__source-icon" aria-hidden="true">
-          <Database size={18} weight="duotone" />
-        </span>
-        <span className="report-shell__source-label">{DATA_SOURCE_LABEL}</span>
-        {staffName ? <span className="report-shell__source-user">{staffName}</span> : null}
       </header>
       {state.kind === 'report' ? (
         <QueryClientProvider client={queryClient}>
