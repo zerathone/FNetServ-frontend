@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRevenueSummary } from '../api/reports'
 import { useAuthStore } from '../store/auth'
+import { isReportMode } from '../shell/fnetShell'
 import { DateRangePicker } from '../design-system/components/DateRangePicker'
 
 // Quyền báo cáo doanh thu (RightTb) — khớp gate backend /reports/revenue (2.16b).
@@ -41,6 +42,11 @@ export function ReportsPage() {
     queryKey: ['revenue-summary', from, to, staffId],
     queryFn: () => getRevenueSummary({ from, to, staffId }),
     enabled: isReady && canViewReport,
+    // task report-shell: trong ReportShell (chế độ report) không refetch khi quay lại cửa sổ/mạng — mặc định toàn app không hợp
+    // query báo cáo (g_MySQLConn dùng chung). Không có vỏ ⇒ spread rỗng ⇒ options y như cũ.
+    ...(isReportMode()
+      ? { refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: 5 * 60 * 1000, retry: false }
+      : {}),
   })
 
   const byType = useMemo(() => reportQuery.data?.byType ?? [], [reportQuery.data])

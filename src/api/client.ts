@@ -3,15 +3,24 @@ import { pushToast } from '../store/toast'
 import { useDebugStore } from '../store/debugStore'
 import { useShiftBlockStore } from '../store/shiftBlock'
 import { classifyShiftBlock, pickErrorCode } from '../features/shifts/shiftScopeModel'
+import { getShellBackendUrl } from '../shell/fnetShell'
 
 // Dev: đi qua Vite proxy (/api -> 127.0.0.1:18099) để tránh CORS (backend chưa gắn
 // Access-Control-Allow-Origin ở phần lớn route).
 // Prod: đọc VITE_API_BASE_URL (IP LAN của server, chốt user 2026-07-16) — KHÔNG
 // hardcode loopback của chính tablet. Fallback về loopback chỉ để không vỡ build khi
 // quên set env (dev-only); prod thật BẮT BUỘC set .env.production / .env.local.
-export const API_BASE_URL: string = import.meta.env.DEV
-  ? '/api'
-  : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://127.0.0.1:18099')
+// task report-shell: chạy trong ReportShell thì địa chỉ REST do vỏ cấp (`window.fnetShell.backendUrl`, cổng thật đang
+// chạy của Server). Không có vỏ ⇒ `getShellBackendUrl()` = undefined ⇒ rơi xuống biểu thức cũ, y nguyên.
+// (Dòng cũ giữ lại bên dưới dạng comment theo quy tắc "không xoá dòng cũ".)
+// export const API_BASE_URL: string = import.meta.env.DEV
+//   ? '/api'
+//   : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://127.0.0.1:18099')
+export const API_BASE_URL: string =
+  getShellBackendUrl() ??
+  (import.meta.env.DEV
+    ? '/api'
+    : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://127.0.0.1:18099'))
 
 export type ApiEnvelope<T> = {
   status: string

@@ -1,0 +1,107 @@
+// task report-shell (Task 2) — fnet-web nhận biết vỏ ReportShell (đường báo cáo D1).
+// Hợp đồng: ARCHITECT/CONTRACT_REPORT_SHELL.md mục 9. Vỏ inject `window.fnetShell` TRƯỚC script của trang;
+// không có vỏ (trình duyệt / tablet thường) ⇒ mọi hàm ở đây trả "không có vỏ" và app chạy y như cũ.
+//
+// File này CỐ Ý không import gì từ app (api/store/...) để `api/client.ts` import được mà không tạo vòng.
+
+export type FnetShellSession = {
+  token: string
+  /** Cho phép rỗng: web chỉ dùng sessionId cho chat mute / cache ca — cả hai không có trong chế độ report. */
+  sessionId: string
+  staffId: number
+  staffName: string
+  isAdmin: boolean
+  /** Mã quyền (số nguyên) — bên store là `{code, name}`. */
+  rights: number[]
+}
+
+export type FnetShell = Readonly<{
+  apiVersion: 1
+  host: 'report-shell'
+  mode: 'report'
+  backendUrl: string
+  initialRoute: string
+  session: FnetShellSession
+  ready(): void
+}>
+
+declare global {
+  interface Window {
+    fnetShell?: FnetShell
+  }
+}
+
+export type ShellState =
+  /** Không có `window.fnetShell` ⇒ chạy như trình duyệt thường. */
+  | { kind: 'none' }
+  /** Vỏ hợp lệ, chế độ `report`. */
+  | { kind: 'report'; shell: FnetShell }
+  /** Có vỏ nhưng không dùng được (sai phiên bản / thiếu phiên). KHÔNG được gọi `ready()`. */
+  | { kind: 'error'; message: string; detail: string }
+
+let cached: ShellState | null = null
+
+function evaluateShell(): ShellState {
+  const raw = (typeof window === 'undefined' ? undefined : (window as { fnetShell?: unknown }).fnetShell) as
+    | Partial<Record<string, unknown>>
+    | undefined
+  if (raw === undefined || raw === null) return { kind: 'none' }
+
+  if (raw.apiVersion !== 1) {
+    return {
+      kind: 'error',
+      message: 'Phiên bản vỏ báo cáo không tương thích',
+      detail: 'Giao diện báo cáo này chỉ hỗ trợ vỏ phiên bản 1. Hãy cập nhật phần mềm quản lý rồi mở lại báo cáo.',
+    }
+  }
+  if (raw.mode !== 'report') {
+    return {
+      kind: 'error',
+      message: 'Chế độ vỏ không được hỗ trợ',
+      detail: 'Vỏ không khai báo chế độ báo cáo. Hãy đóng cửa sổ và mở lại báo cáo từ phần mềm quản lý.',
+    }
+  }
+  const session = raw.session as Partial<FnetShellSession> | undefined
+  if (!session || typeof session.token !== 'string' || session.token === '') {
+    return {
+      kind: 'error',
+      message: 'Thiếu phiên đăng nhập',
+      detail: 'Vỏ báo cáo không chuyển phiên làm việc sang giao diện. Hãy đóng cửa sổ và mở lại báo cáo từ phần mềm quản lý.',
+    }
+  }
+  if (typeof raw.backendUrl !== 'string' || raw.backendUrl.trim() === '') {
+    return {
+      kind: 'error',
+      message: 'Thiếu địa chỉ máy chủ',
+      detail: 'Vỏ báo cáo không cho biết địa chỉ máy chủ dữ liệu. Hãy đóng cửa sổ và mở lại báo cáo từ phần mềm quản lý.',
+    }
+  }
+  return { kind: 'report', shell: raw as unknown as FnetShell }
+}
+
+/** Đọc + kiểm hợp lệ MỘT lần (vỏ là Object.freeze, không đổi trong vòng đời trang). */
+export function getShellState(): ShellState {
+  if (cached === null) cached = evaluateShell()
+  return cached
+}
+
+/** `window.fnetShell` có tồn tại không (kể cả vỏ hỏng) — App dùng để rẽ nhánh sang `ReportShellApp`. */
+export function hasFnetShell(): boolean {
+  return getShellState().kind !== 'none'
+}
+
+/** Vỏ hợp lệ ở chế độ `report`. */
+export function isReportMode(): boolean {
+  return getShellState().kind === 'report'
+}
+
+export function getFnetShell(): FnetShell | undefined {
+  const state = getShellState()
+  return state.kind === 'report' ? state.shell : undefined
+}
+
+/** Địa chỉ REST do vỏ cấp (đã bỏ dấu `/` cuối); `undefined` khi không có vỏ hợp lệ ⇒ `API_BASE_URL` giữ hành vi cũ. */
+export function getShellBackendUrl(): string | undefined {
+  const shell = getFnetShell()
+  return shell ? shell.backendUrl.trim().replace(/\/+$/, '') : undefined
+}
