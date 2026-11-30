@@ -16,6 +16,7 @@ import { Button } from '../design-system/components'
 import { useAuthStore } from '../store/auth'
 import { bootstrapFnetShell } from './bootstrapShell'
 import { getShellState, type FnetShell } from './fnetShell'
+import { ReportShellNav } from './ReportShellNav'
 import { getShellDefaultRoute, isShellRootPath, resolveShellRoute } from './reportRoutes'
 import { runReadyProbe } from './shellReady'
 import './reportShell.css'
@@ -175,9 +176,14 @@ function ReportShellSession({ shell }: { shell: FnetShell }) {
     )
   }
   return (
-    <Suspense fallback={<RouteLoading />}>
-      <ReportShellRoutes initialRoute={shell.initialRoute} />
-    </Suspense>
+    <div className="report-shell__body">
+      <ReportShellNav />
+      <div className="report-shell__page">
+        <Suspense fallback={<RouteLoading />}>
+          <ReportShellRoutes initialRoute={shell.initialRoute} />
+        </Suspense>
+      </div>
+    </div>
   )
 }
 

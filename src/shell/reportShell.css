@@ -48,8 +48,144 @@
 .report-shell__content {
   flex: 1;
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
   outline: none;
+}
+
+/* Thân: menu trái thu gọn được + trang báo cáo. (Padding chuyển từ __content sang __page để menu sát mép.) */
+.report-shell__body {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.report-shell__page {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.report-shell__nav {
+  position: sticky;
+  top: 2.5rem; /* dưới thanh nhãn nguồn dữ liệu */
+  align-self: flex-start;
+  flex: none;
+  width: 14rem;
+  max-height: calc(100vh - 2.5rem);
+  overflow-y: auto;
+  padding: var(--space-2);
+  border-right: 1px solid var(--color-border-default);
+  background: var(--color-surface-default);
+}
+
+.report-shell__nav.is-collapsed {
+  width: 3.5rem;
+}
+
+.report-shell__nav-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.5rem; /* vùng bấm >= 40px */
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-shell__nav.is-collapsed .report-shell__nav-toggle {
+  justify-content: center;
+  padding: 0;
+}
+
+.report-shell__nav-toggle:hover,
+.report-shell__nav-link:hover {
+  background: var(--color-surface-hover);
+}
+
+.report-shell__nav-toggle:focus-visible,
+.report-shell__nav-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.report-shell__nav-heading {
+  margin: var(--space-3) 0 var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.report-shell__nav-group + .report-shell__nav-group {
+  margin-top: var(--space-1);
+}
+
+.report-shell__nav.is-collapsed .report-shell__nav-group + .report-shell__nav-group {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.report-shell__nav-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-shell__nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: var(--font-size-sm);
+}
+
+.report-shell__nav.is-collapsed .report-shell__nav-link {
+  justify-content: center;
+  padding: 0;
+}
+
+.report-shell__nav-link.is-active {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--color-brand-primary);
+}
+
+.report-shell__nav-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 1.5rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-default);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.report-shell__nav-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Trạng thái lỗi (sai phiên bản vỏ, thiếu phiên, mất kết nối, hết phiên): căn giữa, đọc được ngay. */
