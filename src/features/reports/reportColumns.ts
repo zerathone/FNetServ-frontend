@@ -14,8 +14,8 @@ export const REPORT_COLUMNS: Record<number, string[]> = {
   4: ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'],
   5: ['', 'Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4', 'Tuần 5', 'Tổng'],
   6: ['', 'Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4', 'Tuần 5', 'Tổng'],
-  7: ['Tên dịch vụ', 'Ngày thanh toán', 'Thời điểm', 'Số lượng', 'Số tiền', 'Nhân viên'],
-  8: ['Tên dịch vụ', 'Ngày thanh toán', 'Thời điểm', 'Số lượng', 'Số tiền', 'Nhân viên'],
+  7: ['Tên dịch vụ', 'Ngày thanh toán', 'Thời điểm', 'Số lượng', 'Số tiền', 'Giao dịch'],
+  8: ['Tên dịch vụ', 'Ngày thanh toán', 'Thời điểm', 'Số lượng', 'Số tiền', 'Nhân viên', 'Giao dịch'],
   9: ['Tên dịch vụ', 'Ngày thanh toán', 'Thời điểm', 'Số lượng', 'Số tiền'],
   10: ['Tên dịch vụ', 'Ngày thanh toán', 'Thời điểm', 'Số lượng', 'Số tiền', 'Nhân viên'],
   11: ['Tên máy', 'Ngày', 'Người sử dụng', 'Thời gian (phút)', 'Phí thời gian'],
@@ -42,6 +42,8 @@ export const REPORT_COLUMNS: Record<number, string[]> = {
 // Cot co trong data (dung de map dung vi tri gia tri) nhung KHONG hien thi ra bang -- vd cot so
 // lieu dung de tinh nhanh o backend/frontend, khong phai thong tin cho nguoi dung xem.
 export const HIDDEN_COLUMN_INDEXES: Record<number, number[]> = {
+  1: [8], // "Giao dịch" (VoucherId) trong REPORT_COLUMNS[1] (revenue-stats hằng ngày)
+  2: [8], // "Giao dịch" (VoucherId) trong REPORT_COLUMNS[2] (revenue-stats hằng ngày, tất cả NV)
   41: [7], // "Số nguồn thu" trong REPORT_COLUMNS[41]
 }
 

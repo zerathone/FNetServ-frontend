@@ -679,6 +679,9 @@ export function MainLayout({ children }: { children: ReactNode }) {
             <span aria-hidden="true"><SignOut size={20} weight="bold" /></span>
             <span className="workspace-nav__label">Đăng xuất</span>
           </Button>
+          <div className="app-sidebar__version" title={`Build: ${__FNET_BUILD_TIME__}`}>
+            Build: {__FNET_BUILD_TIME__}
+          </div>
         </div>
       </aside>
 

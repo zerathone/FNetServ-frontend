@@ -141,3 +141,46 @@
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
+
+/* task webui-versioned-integrity: thanh canh bao khi thu muc webui khong toan ven (an khi in). */
+.report-shell__integrity-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface, #ffffff));
+  border: 1px solid color-mix(in srgb, var(--color-danger) 40%, transparent);
+  border-radius: 6px;
+  margin-bottom: var(--space-3);
+  color: var(--color-danger);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.report-shell__integrity-warn svg {
+  flex-shrink: 0;
+  color: var(--color-danger);
+}
+
+.report-shell__integrity-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.report-shell__integrity-build {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media print {
+  .report-shell__integrity-warn {
+    display: none !important;
+  }
+}

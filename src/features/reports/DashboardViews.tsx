@@ -2,7 +2,8 @@
 // Mỗi exported function tương ứng 1 type, nhận data: unknown từ /rptv2.
 // CSS ws-summary/* và data-table đã import qua workstations.css ở ReportPage.tsx.
 
-import { type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { PagedReportTableCard } from './PagedReportTableCard'
 
 // ─── Format helpers ──────────────────────────────────────────────────────────
 
@@ -306,53 +307,58 @@ interface PriceGroupRow {
   new?: unknown
 }
 
-export function DashboardCustomersDetailView({ data }: { data: unknown }) {
-  const d = asObj(data)
-  // Thứ tự hiển thị: HV → Combo → KVL
-  const keys = ['1', '2', '0']
+export function DashboardCustomersDetailView({ data, printAll = false }: { data: unknown; printAll?: boolean }) {
+  // Memo theo `data`: PagedReportTableCard reset về trang 1 khi identity của `rows` đổi, nên mảng từng nhóm
+  // phải ổn định qua các lần re-render của ReportPage (đổi trạng thái xuất, bộ lọc...).
+  const groups = useMemo(() => {
+    const d = asObj(data)
+    // Thứ tự hiển thị: HV → Combo → KVL
+    return ['1', '2', '0'].map((key) => ({ key, rows: asArr(d[key]) as PriceGroupRow[] }))
+  }, [data])
 
   return (
     <div>
-      {keys.map((key) => {
-        const rows = asArr(d[key]) as PriceGroupRow[]
+      {groups.map(({ key, rows }) => {
         return (
           <div key={key} style={{ marginBottom: 24 }}>
             <SectionTitle>{UGTYPE_LABEL[key] ?? `Nhóm ${key}`}</SectionTitle>
-            <div className="table-card" style={{ overflowX: 'auto' }}>
-              <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
-                <thead>
-                  <tr>
-                    <th>Gói giá</th>
-                    <th>Phiên</th>
-                    <th>Thời gian</th>
-                    <th>TK sử dụng</th>
-                    <th>TK mới</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length === 0 ? (
+            <PagedReportTableCard rows={rows} printAll={printAll} cardStyle={{}}>
+              {(visibleRows) => (
+                <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
+                  <thead>
                     <tr>
-                      <td
-                        colSpan={5}
-                        style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}
-                      >
-                        Không có dữ liệu
-                      </td>
+                      <th>Gói giá</th>
+                      <th>Phiên</th>
+                      <th>Thời gian</th>
+                      <th>TK sử dụng</th>
+                      <th>TK mới</th>
                     </tr>
-                  ) : (
-                    rows.map((r, i) => (
-                      <tr key={i}>
-                        <td>{String(r.name ?? '')}</td>
-                        <td>{fmtNum(r.session)}</td>
-                        <td>{fmtMin(r.time)}</td>
-                        <td>{fmtNum(r.recharge)}</td>
-                        <td>{fmtNum(r.new)}</td>
+                  </thead>
+                  <tbody>
+                    {rows.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}
+                        >
+                          Không có dữ liệu
+                        </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    ) : (
+                      visibleRows.map((r, i) => (
+                        <tr key={i}>
+                          <td>{String(r.name ?? '')}</td>
+                          <td>{fmtNum(r.session)}</td>
+                          <td>{fmtMin(r.time)}</td>
+                          <td>{fmtNum(r.recharge)}</td>
+                          <td>{fmtNum(r.new)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </PagedReportTableCard>
           </div>
         )
       })}
@@ -383,42 +389,44 @@ interface MachineGroupRow {
   pc_use?: unknown
 }
 
-export function DashboardMachineDetailView({ data }: { data: unknown }) {
-  const rows = asArr(data) as MachineGroupRow[]
+export function DashboardMachineDetailView({ data, printAll = false }: { data: unknown; printAll?: boolean }) {
+  const rows = useMemo(() => asArr(data) as MachineGroupRow[], [data])
   return (
-    <div className="table-card" style={{ overflowX: 'auto', marginBottom: 24 }}>
-      <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
-        <thead>
-          <tr>
-            <th>Nhóm máy</th>
-            <th>Phiên</th>
-            <th>Thời gian</th>
-            <th>Số máy dùng</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
+    <PagedReportTableCard rows={rows} printAll={printAll}>
+      {(visibleRows) => (
+        <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
+          <thead>
             <tr>
-              <td
-                colSpan={4}
-                style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}
-              >
-                Không có dữ liệu
-              </td>
+              <th>Nhóm máy</th>
+              <th>Phiên</th>
+              <th>Thời gian</th>
+              <th>Số máy dùng</th>
             </tr>
-          ) : (
-            rows.map((r, i) => (
-              <tr key={i}>
-                <td>{String(r.machine_group ?? '(chưa phân nhóm)')}</td>
-                <td>{fmtNum(r.session)}</td>
-                <td>{fmtMin(r.time_use)}</td>
-                <td>{fmtNum(r.pc_use)}</td>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={4}
+                  style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}
+                >
+                  Không có dữ liệu
+                </td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
+            ) : (
+              visibleRows.map((r, i) => (
+                <tr key={i}>
+                  <td>{String(r.machine_group ?? '(chưa phân nhóm)')}</td>
+                  <td>{fmtNum(r.session)}</td>
+                  <td>{fmtMin(r.time_use)}</td>
+                  <td>{fmtNum(r.pc_use)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      )}
+    </PagedReportTableCard>
   )
 }
 

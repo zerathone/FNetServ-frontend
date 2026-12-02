@@ -15,14 +15,32 @@ export type FnetShellSession = {
   rights: number[]
 }
 
+export type ShellExportResult = {
+  ok: boolean
+  cancelled?: boolean
+  path?: string
+  error?: string
+}
+
+export type ShellPdfResult = ShellExportResult
+
+export type FnetShellBuildInfo = {
+  id: string
+  integrityOk: boolean
+  reason?: string
+}
+
 export type FnetShell = Readonly<{
   apiVersion: 1
   host: 'display-shell'
   mode: 'report'
   backendUrl: string
   initialRoute: string
+  build?: FnetShellBuildInfo
   session: FnetShellSession
   ready(): void
+  exportPdf?(opts: { filename?: string; landscape?: boolean }): Promise<ShellExportResult>
+  exportFile?(opts: { filename?: string; base64: string }): Promise<ShellExportResult>
 }>
 
 declare global {

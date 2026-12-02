@@ -14,6 +14,7 @@ import { REPORT_PAGES, reportPath, reportViewCodes } from '../features/reports/r
 import { SidebarClock } from '../layouts/SidebarClock'
 import { useAuthStore } from '../store/auth'
 import { useShellNavStore } from './shellNavStore'
+import { getShellState } from './fnetShell'
 
 const REPORT_ICONS: Record<string, ReactNode> = {
   'revenue-stats': <CurrencyCircleDollar size={24} weight="duotone" />,
@@ -35,6 +36,8 @@ const GROUP_LABELS: Record<string, string> = { new: 'Báo cáo V2', legacy: 'Th�
 const GROUP_BADGES: Record<string, string> = { new: 'V2', legacy: 'Cũ' }
 
 export function ReportShellNav() {
+  const shellState = getShellState()
+  const shellBuild = shellState.kind === 'report' ? shellState.shell.build : undefined
   const isAdmin = useAuthStore((state) => state.isAdmin)
   const rights = useAuthStore((state) => state.rights)
   const collapsed = useShellNavStore((state) => state.collapsed)
@@ -126,6 +129,17 @@ export function ReportShellNav() {
             )
           })}
         </nav>
+        <div className="app-sidebar__footer">
+          <div
+            className="app-sidebar__version"
+            style={
+              shellBuild && shellBuild.integrityOk === false ? { color: 'var(--color-danger)', fontWeight: 600 } : undefined
+            }
+            title={`Build: ${__FNET_BUILD_TIME__}${shellBuild?.id ? ` | ID: ${shellBuild.id}` : ''}`}
+          >
+            {shellBuild?.id ? `build:${shellBuild.id}` : `Build: ${__FNET_BUILD_TIME__}`}
+          </div>
+        </div>
       </aside>
       {mobileOpen ? (
         <button type="button" className="app-nav-scrim" aria-label="Đóng điều hướng" onClick={closeMobile} />

@@ -4,12 +4,12 @@
 // So với app thường, chế độ này BỎ: ServerEventsProvider (WebSocket), MainLayout (sidebar, topbar tiền/điều khiển,
 // ChatCenter, NotificationCenter, các poller license/ca/payment-online/promo-banner/badge menu, ShiftGate,
 // ShiftBlockNotice), ChatToastHost, DebugMonitor, ThemeProvider (ghi localStorage), AuthGuard/LoginPage.
-// GIỮ: ToastHost (thông báo 403 RBAC từ api/client.ts) và React Query (báo cáo fetch khi bấm "Xem báo cáo").
+// GIỮ: ToastHost (thông báo 403 RBAC từ api/client.ts) và React Query (báo cáo tự tải khi mở trang / đổi bộ lọc, có burst guard ở ReportPage).
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowClockwise, List, WarningCircle, X } from '@phosphor-icons/react'
+import { ArrowClockwise, List, Warning, WarningCircle, X } from '@phosphor-icons/react'
 import { AdminRoute } from '../components/AdminRoute'
 import { ToastHost } from '../components/ToastHost'
 import { Button, IconButton } from '../design-system/components'
@@ -33,11 +33,11 @@ const DynamicReportPage = lazy(() =>
 )
 
 // Nhãn "Báo cáo nội bộ — dữ liệu của máy chủ này" (hợp đồng 9.3) đã BỎ theo user 2026-11-30 (hợp đồng mục 11c).
-const REPORT_STALE_MS = 5 * 60 * 1000
 
 /**
  * Lưới an toàn cho chế độ report: g_MySQLConn là MỘT kết nối dùng chung, báo cáo nặng chặn mọi việc DB khác ⇒
- * không refetch khi quay lại cửa sổ/mạng, không retry tự động. Các query báo cáo vẫn tự đặt cùng giá trị theo từng query.
+ * không refetch khi quay lại cửa sổ/mạng, không retry tự động. Mặc định staleTime=0 để báo cáo ngày hiện tại
+ * không ăn snapshot cũ; từng trang tự đặt staleTime 5 phút khi khoảng ngày hoàn toàn trong quá khứ.
  */
 function createReportQueryClient() {
   return new QueryClient({
@@ -45,7 +45,7 @@ function createReportQueryClient() {
       queries: {
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
-        staleTime: REPORT_STALE_MS,
+        staleTime: 0,
         retry: false,
       },
     },
@@ -174,6 +174,12 @@ function ReportShellSession({ shell }: { shell: FnetShell }) {
       />
     )
   }
+  // Báo cáo có thể tự tải khi mở trang (nặng, chạy trên g_MySQLConn dùng chung) ⇒ KHÔNG dựng route trang báo cáo
+  // trước khi probe REST rẻ xong và `ready()` đã báo (vỏ có watchdog 5 giây). Ở `/`/`/index.html` (chưa điều hướng)
+  // route chỉ là `<Navigate>` nên vẫn dựng để chạy bước điều hướng initialRoute trước khi probe.
+  if (navigated && probe.status !== 'ok') {
+    return <RouteLoading />
+  }
   return (
     <Suspense fallback={<RouteLoading />}>
       <ReportShellRoutes initialRoute={shell.initialRoute} />
@@ -187,13 +193,53 @@ function ReportShellSidebarGate() {
   return token === null ? null : <ReportShellNav />
 }
 
+function formatIntegrityReason(reason?: string): string {
+  switch (reason) {
+    case 'no-current-idx':
+      return 'Thiếu tệp chỉ mục current.idx'
+    case 'idx-parse-err':
+    case 'idx-version':
+    case 'bad-build-id':
+    case 'idx-no-files':
+    case 'idx-header-mismatch':
+    case 'idx-entry-invalid':
+    case 'idx-entry-unsafe':
+      return 'Chỉ mục current.idx không hợp lệ'
+    case 'missing-file':
+      return 'Thiếu tệp trong thư mục WebUI'
+    case 'hash-mismatch':
+    case 'size-sum-mismatch':
+    case 'root-hash-mismatch':
+      return 'Mã kiểm tra SHA-256 không khớp'
+    case 'extra-or-missing-file':
+      return 'Phát hiện tệp thừa hoặc thiếu trong thư mục WebUI'
+    default:
+      return reason ? `Mã lỗi: ${reason}` : 'Không xác minh được chữ ký thư mục'
+  }
+}
+
 export function ReportShellApp() {
   const state = getShellState()
   const [queryClient] = useState(createReportQueryClient)
   const collapsed = useShellNavStore((s) => s.collapsed)
   const mobileOpen = useShellNavStore((s) => s.mobileOpen)
   const toggleMobile = useShellNavStore((s) => s.toggleMobile)
+  const buildInfo = state.kind === 'report' ? state.shell.build : undefined
+  // So sánh chặt `=== false`: vỏ cũ/thiếu trường `integrityOk` không được coi là vi phạm toàn vẹn.
+  const showIntegrityWarn = buildInfo != null && buildInfo.integrityOk === false
   const hasNav = state.kind === 'report'
+  // Đặt TRONG vùng nội dung (không phải con trực tiếp của lưới `app-shell`): hàng topbar cao 0 / ẩn ở cửa sổ rộng
+  // nên một con lưới không có grid-area sẽ bị ẩn hoặc đẩy xuống hàng ngầm định.
+  const integrityBanner =
+    showIntegrityWarn && buildInfo ? (
+      <div className="report-shell__integrity-warn" role="alert">
+        <Warning size={16} weight="fill" aria-hidden="true" />
+        <span className="report-shell__integrity-text">
+          Cảnh báo: Mã nguồn WebUI không toàn vẹn ({formatIntegrityReason(buildInfo.reason)}).
+        </span>
+        <span className="report-shell__integrity-build">build:{buildInfo.id || 'unknown'}</span>
+      </div>
+    ) : null
 
   // Khung lưới `app-shell` của web (topbar / sidebar / content) — kích thước topbar + cột chỉnh ở reportShell.css.
   return (
@@ -218,12 +264,14 @@ export function ReportShellApp() {
             <ShellNavigationBridge />
             <ReportShellSidebarGate />
             <main id="main-content" className="report-shell__content" tabIndex={-1}>
+              {integrityBanner}
               <ReportShellSession shell={state.shell} />
             </main>
           </BrowserRouter>
         </QueryClientProvider>
       ) : (
         <main id="main-content" className="report-shell__content" tabIndex={-1}>
+          {integrityBanner}
           {state.kind === 'error' ? <ShellErrorScreen title={state.message} detail={state.detail} /> : null}
         </main>
       )}
