@@ -243,6 +243,16 @@ function sanitizeFileBase(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'bao-cao'
 }
 
+export function splitExportPathParts(fullPath: string): { fileName: string; dirName: string } {
+  const normalized = fullPath.trim()
+  const idx = Math.max(normalized.lastIndexOf('\\'), normalized.lastIndexOf('/'))
+  if (idx < 0) return { fileName: normalized, dirName: '' }
+  return {
+    fileName: normalized.slice(idx + 1) || normalized,
+    dirName: normalized.slice(0, idx),
+  }
+}
+
 export function buildReportExportDoc(input: BuildReportExportInput): ReportExportDoc {
   const tables = input.def.dashboard
     ? buildDashboardTables(input.def.slug, input.data)

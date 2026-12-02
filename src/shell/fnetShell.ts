@@ -41,6 +41,8 @@ export type FnetShell = Readonly<{
   ready(): void
   exportPdf?(opts: { filename?: string; landscape?: boolean }): Promise<ShellExportResult>
   exportFile?(opts: { filename?: string; base64: string }): Promise<ShellExportResult>
+  openFile?(path: string): Promise<ShellExportResult>
+  showInFolder?(path: string): Promise<ShellExportResult>
 }>
 
 declare global {

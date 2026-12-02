@@ -111,13 +111,13 @@ function computeColWidths(table: ExportTable, summaryItems?: ExportSummaryItem[]
     }
   }
   if (summaryItems && summaryItems.length > 0 && widths.length >= 2) {
-    const labelCol = Math.max(1, widths.length - 2)
-    const valueCol = Math.max(2, widths.length - 1)
+    const labelCol = Math.max(0, widths.length - 2)
+    const valueCol = Math.max(1, widths.length - 1)
     for (const item of summaryItems) {
       const lw = item.label.length + 4
-      if (labelCol < widths.length && lw > widths[labelCol]) widths[labelCol] = lw
+      if (lw > widths[labelCol]) widths[labelCol] = lw
       const vw = formatExportCellDisplay(item.value, true).length + 4
-      if (valueCol < widths.length && vw > widths[valueCol]) widths[valueCol] = vw
+      if (vw > widths[valueCol]) widths[valueCol] = vw
     }
   }
   return widths.map((w) => Math.min(48, Math.max(10, w)))
@@ -154,32 +154,27 @@ function buildWorksheetXml(doc: ReportExportDoc, table: ExportTable): string {
     ? `Xuất lúc: ${doc.exportedAtLabel}  |  Người xuất: ${doc.exportedBy}`
     : `Xuất lúc: ${doc.exportedAtLabel}`
 
-  const leftHeaderCells: Record<number, string> = {
-    1: xmlStringCell('A1', 1, titleText),
-    2: xmlStringCell('A2', 2, filterParts.join('  |  ')),
-    3: xmlStringCell('A3', 2, exportMeta),
-  }
+  const rowsXml: string[] = [
+    `<row r="1" ht="24" customHeight="1">${xmlStringCell('A1', 1, titleText)}</row>`,
+    `<row r="2">${xmlStringCell('A2', 2, filterParts.join('  |  '))}</row>`,
+    `<row r="3">${xmlStringCell('A3', 2, exportMeta)}</row>`,
+  ]
 
-  const labelCol = Math.max(1, table.headers.length - 2)
-  const valueCol = Math.max(2, table.headers.length - 1)
-  const topBlockEnd = summaryItems ? Math.max(3, summaryItems.length) : 3
-  const rowsXml: string[] = []
-
-  for (let r = 1; r <= topBlockEnd; r++) {
-    const leftCell = leftHeaderCells[r] ?? ''
-    const summaryItem = summaryItems?.[r - 1]
-    const rightCells = summaryItem
-      ? xmlStringCell(cellRef(labelCol, r), summaryLabelStyle(summaryItem), `${summaryItem.label}:`) +
+  // Tách khối thống kê thành các hàng riêng bên dưới tiêu đề + thông tin phụ (chừa hàng 4 trống để không đè chữ cột A).
+  let headerRowNum = 5
+  if (summaryItems) {
+    const labelCol = Math.max(0, table.headers.length - 2)
+    const valueCol = Math.max(1, table.headers.length - 1)
+    const summaryStartRow = 5
+    summaryItems.forEach((summaryItem, idx) => {
+      const r = summaryStartRow + idx
+      const cells =
+        xmlStringCell(cellRef(labelCol, r), summaryLabelStyle(summaryItem), `${summaryItem.label}:`) +
         `<c r="${cellRef(valueCol, r)}" s="${summaryValueStyle(summaryItem)}" t="n"><v>${summaryItem.value}</v></c>`
-      : ''
-    const rowAttrs = r === 1 ? ' ht="24" customHeight="1"' : ''
-    if (leftCell || rightCells) {
-      rowsXml.push(`<row r="${r}"${rowAttrs}>${leftCell}${rightCells}</row>`)
-    }
+      rowsXml.push(`<row r="${r}">${cells}</row>`)
+    })
+    headerRowNum = summaryStartRow + summaryItems.length + 1
   }
-
-  // Để trống 1 hàng giữa phần đầu (+ thống kê góc phải) và bảng dữ liệu.
-  const headerRowNum = topBlockEnd + 2
   const headerCells = table.headers
     .map((h, colIdx) => xmlStringCell(cellRef(colIdx, headerRowNum), numericSet.has(colIdx) ? 4 : 3, h))
     .join('')

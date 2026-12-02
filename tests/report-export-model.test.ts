@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { inflateRawSync } from 'node:zlib'
-import { buildReportExportDoc } from '../src/features/reports/reportExportModel.ts'
+import { buildReportExportDoc, splitExportPathParts } from '../src/features/reports/reportExportModel.ts'
 import { computeDailyCashSummary } from '../src/features/reports/revenueStatsModel.ts'
 import { buildXlsxBytes, colIndexToLetter, crc32, sanitizeSheetNames, uint8ToBase64 } from '../src/features/reports/xlsxBuilder.ts'
 
@@ -159,11 +159,15 @@ test('type 1 & 2 (revenue-stats hằng ngày): bỏ cột Giao dịch (idx 8) v�
   const sheetXml = new TextDecoder().decode(entries.get('xl/worksheets/sheet1.xml'))
   const stylesXml = new TextDecoder().decode(entries.get('xl/styles.xml'))
 
-  assert.match(sheetXml, /<c r="G1" s="7" t="inlineStr"><is><t>Phí thời gian:<\/t><\/is><\/c><c r="H1" s="10" t="n"><v>41500<\/v><\/c>/)
-  assert.match(sheetXml, /<c r="G2" s="7" t="inlineStr"><is><t>Phí dịch vụ:<\/t><\/is><\/c><c r="H2" s="10" t="n"><v>12000<\/v><\/c>/)
-  assert.match(sheetXml, /<c r="G3" s="9" t="inlineStr"><is><t>Số tiền thực thu:<\/t><\/is><\/c><c r="H3" s="12" t="n"><v>53500<\/v><\/c>/)
-  assert.match(sheetXml, /<c r="G4" s="8" t="inlineStr"><is><t>Số tiền máy tính:<\/t><\/is><\/c><c r="H4" s="13" t="n"><v>41066<\/v><\/c>/)
-  assert.match(sheetXml, /<row r="6" ht="22" customHeight="1"><c r="A6"/)
+  assert.doesNotMatch(sheetXml, /<c r="[GH][123]"/)
+  assert.match(sheetXml, /<row r="1" ht="24" customHeight="1"><c r="A1" s="1"/)
+  assert.match(sheetXml, /<row r="2"><c r="A2" s="2"/)
+  assert.match(sheetXml, /<row r="3"><c r="A3" s="2"/)
+  assert.match(sheetXml, /<c r="G5" s="7" t="inlineStr"><is><t>Phí thời gian:<\/t><\/is><\/c><c r="H5" s="10" t="n"><v>41500<\/v><\/c>/)
+  assert.match(sheetXml, /<c r="G6" s="7" t="inlineStr"><is><t>Phí dịch vụ:<\/t><\/is><\/c><c r="H6" s="10" t="n"><v>12000<\/v><\/c>/)
+  assert.match(sheetXml, /<c r="G7" s="9" t="inlineStr"><is><t>Số tiền thực thu:<\/t><\/is><\/c><c r="H7" s="12" t="n"><v>53500<\/v><\/c>/)
+  assert.match(sheetXml, /<c r="G8" s="8" t="inlineStr"><is><t>Số tiền máy tính:<\/t><\/is><\/c><c r="H8" s="13" t="n"><v>41066<\/v><\/c>/)
+  assert.match(sheetXml, /<row r="10" ht="22" customHeight="1"><c r="A10"/)
   assert.match(stylesXml, /FFC00000/)
   assert.match(stylesXml, /FF0000CC/)
   assert.match(stylesXml, /FF475569/)
@@ -317,4 +321,19 @@ test('buildReportExportDoc: khi truyền fromTime/toTime thì dateRangeLabel hi�
 
   assert.equal(doc.fileBaseName, 'income-summary_2026-12-01_2026-12-01')
   assert.equal(doc.dateRangeLabel, '01/12/2026 08:15 - 01/12/2026 17:45')
+})
+
+test('splitExportPathParts: tách đúng tên tệp và thư mục cha cho đường dẫn Windows/POSIX', () => {
+  assert.deepEqual(splitExportPathParts('D:\\Reports\\revenue-stats_2026-12-02.pdf'), {
+    fileName: 'revenue-stats_2026-12-02.pdf',
+    dirName: 'D:\\Reports',
+  })
+  assert.deepEqual(splitExportPathParts('/tmp/out/bao-cao.xlsx'), {
+    fileName: 'bao-cao.xlsx',
+    dirName: '/tmp/out',
+  })
+  assert.deepEqual(splitExportPathParts('bao-cao.pdf'), {
+    fileName: 'bao-cao.pdf',
+    dirName: '',
+  })
 })

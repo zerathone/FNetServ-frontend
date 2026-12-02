@@ -1,11 +1,13 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDynamicReport } from '../../api/dynamic-reports'
 import { getStaffList } from '../../api/staff'
+import { getFnetShell } from '../../shell/fnetShell'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
 import { Button, DateRangePicker, IconButton, InlineAlert, PageHeader, Select } from '../../design-system/components'
+import { ExportSavedPopup, type SavedExportEntry } from './ExportSavedPopup'
 import { ReportResultView } from './ReportResultView'
 import { IncomeSummaryStats } from './IncomeSummaryStats'
 import { ShiftReportStats } from './IncomeByStaffStats'
@@ -16,6 +18,7 @@ import {
   buildReportExportDoc,
   formatExportCellDisplay,
   formatExportDateTime,
+  splitExportPathParts,
   type ExportFilterItem,
 } from './reportExportModel'
 import { downloadReportXlsx } from './xlsxBuilder'
@@ -127,6 +130,8 @@ export function ReportPage({ def }: { def: ReportPageDef }) {
   const autoSubmittedRef = useRef(false)
   const [exportBusy, setExportBusy] = useState<'pdf' | 'xlsx' | null>(null)
   const [pdfPrintedAt, setPdfPrintedAt] = useState<Date | null>(null)
+  const [savedExports, setSavedExports] = useState<SavedExportEntry[]>([])
+  const nextSavedIdRef = useRef(1)
   /** Timestamps (unix-ms) của các request thực — dùng để sliding-window burst detect. */
   const hitTimesRef = useRef<number[]>([])
   /** Unix-ms thời điểm hết penalty (0 = không bị khoá). */
@@ -446,6 +451,43 @@ export function ReportPage({ def }: { def: ReportPageDef }) {
   const pdfLabel = disabledReason ? `Xuất PDF (${disabledReason})` : 'Xuất PDF'
   const excelLabel = disabledReason ? `Xuất Excel (${disabledReason})` : 'Xuất Excel'
 
+  const notifyExportSaved = (kind: 'pdf' | 'xlsx', path?: string) => {
+    const shell = getFnetShell()
+    if (path && shell?.openFile && shell?.showInFolder) {
+      const entry: SavedExportEntry = {
+        id: nextSavedIdRef.current++,
+        kind,
+        path,
+        fileName: splitExportPathParts(path).fileName,
+      }
+      setSavedExports((prev) => [entry, ...prev.filter((item) => item.path !== path)].slice(0, 3))
+      return
+    }
+    pushToast(kind === 'pdf' ? 'Đã xuất file PDF thành công.' : 'Đã xuất file Excel (.xlsx).', 'success')
+  }
+
+  const handleOpenSavedFile = async (path: string) => {
+    const shell = getFnetShell()
+    if (!shell?.openFile) return
+    const res = await shell.openFile(path)
+    if (!res.ok) pushToast(res.error || 'Không mở được tệp đã lưu.', 'error')
+  }
+
+  const handleShowSavedInFolder = async (path: string) => {
+    const shell = getFnetShell()
+    if (!shell?.showInFolder) return
+    const res = await shell.showInFolder(path)
+    if (!res.ok) pushToast(res.error || 'Không mở được thư mục chứa tệp.', 'error')
+  }
+
+  const handleDismissSaved = useCallback((id: number) => {
+    setSavedExports((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
+  const handleDismissAllSaved = useCallback(() => {
+    setSavedExports([])
+  }, [])
+
   const handleExportPdf = async () => {
     if (!exportDoc || !hasExportTables || exportBusy !== null) return
     const now = new Date()
@@ -462,7 +504,7 @@ export function ReportPage({ def }: { def: ReportPageDef }) {
       if (!outcome.ok) {
         pushToast(outcome.error || 'Xuất PDF thất bại.', 'error')
       } else if (outcome.via === 'shell') {
-        pushToast('Đã xuất file PDF thành công.', 'success')
+        notifyExportSaved('pdf', outcome.path)
       }
     } catch (error) {
       pushToast(error instanceof Error ? error.message : 'Xuất PDF thất bại.', 'error')
@@ -482,6 +524,8 @@ export function ReportPage({ def }: { def: ReportPageDef }) {
       if (outcome.cancelled) return
       if (!outcome.ok) {
         pushToast(outcome.error || 'Xuất Excel thất bại.', 'error')
+      } else if (outcome.via === 'shell') {
+        notifyExportSaved('xlsx', outcome.path)
       } else {
         pushToast('Đã xuất file Excel (.xlsx).', 'success')
       }
@@ -736,13 +780,8 @@ export function ReportPage({ def }: { def: ReportPageDef }) {
         {formError ? <InlineAlert tone="warning">{formError}</InlineAlert> : null}
 
         {exportDoc && hasExportTables ? (
-          <div
-            className={`report-print-header${
-              exportDoc.summaryItems && exportDoc.summaryItems.length > 0 ? ' report-print-header--with-summary' : ''
-            }`}
-            aria-hidden="true"
-          >
-            <div className="report-print-header__main">
+          <>
+            <div className="report-print-header" aria-hidden="true">
               <h1 className="report-print-header__title">{exportDoc.title}</h1>
               <p className="report-print-header__meta">
                 <span>Khoảng thời gian: {exportDoc.dateRangeLabel}</span>
@@ -756,31 +795,40 @@ export function ReportPage({ def }: { def: ReportPageDef }) {
               </p>
             </div>
             {exportDoc.summaryItems && exportDoc.summaryItems.length > 0 ? (
-              <div className="report-print-summary">
-                {exportDoc.summaryItems.map((item) => (
-                  <Fragment key={item.label}>
-                    {item.dividerBefore ? <div className="report-print-summary__divider" /> : null}
-                    <span
-                      className={`report-print-summary__label${item.bold ? ' report-print-summary__label--bold' : ''}`}
-                    >
-                      {item.label}:
-                    </span>
-                    <span
-                      className={`report-print-summary__value report-print-summary__value--${item.tone}${
-                        item.bold ? ' report-print-summary__value--bold' : ''
-                      }`}
-                    >
-                      {formatExportCellDisplay(item.value, true)}
-                    </span>
-                  </Fragment>
-                ))}
+              <div className="report-print-summary-wrap" aria-hidden="true">
+                <div className="report-print-summary">
+                  {exportDoc.summaryItems.map((item) => (
+                    <Fragment key={item.label}>
+                      {item.dividerBefore ? <div className="report-print-summary__divider" /> : null}
+                      <span
+                        className={`report-print-summary__label${item.bold ? ' report-print-summary__label--bold' : ''}`}
+                      >
+                        {item.label}:
+                      </span>
+                      <span
+                        className={`report-print-summary__value report-print-summary__value--${item.tone}${
+                          item.bold ? ' report-print-summary__value--bold' : ''
+                        }`}
+                      >
+                        {formatExportCellDisplay(item.value, true)}
+                      </span>
+                    </Fragment>
+                  ))}
+                </div>
               </div>
             ) : null}
-          </div>
+          </>
         ) : null}
 
         <div style={{ marginTop: 'var(--page-gap)' }}>{renderResult()}</div>
       </section>
+      <ExportSavedPopup
+        items={savedExports}
+        onDismiss={handleDismissSaved}
+        onDismissAll={handleDismissAllSaved}
+        onOpenFile={(path) => void handleOpenSavedFile(path)}
+        onShowInFolder={(path) => void handleShowSavedInFolder(path)}
+      />
     </>
   )
 }
