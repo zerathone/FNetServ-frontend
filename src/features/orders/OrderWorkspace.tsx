@@ -11,16 +11,17 @@ import {
   Printer,
   QrCode,
   Stack,
+  Warning,
   XCircle,
 } from '@phosphor-icons/react'
 import { describeApiErrorCode } from '../../lib/apiErrorText'
+import { getServicesWithRecipe } from '../../api/services'
 import { getWorkstationsRuntime } from '../../api/workstations'
 import {
   getAcceptedUnpaidOrders,
   getCompletedOrderStats,
   getCompletedTodayOrders,
   getPendingOrders,
-  getServicePaidLabel,
   type CompletedPaymentMethod,
   type PendingOrder,
 } from '../../api/orders'
@@ -72,6 +73,8 @@ import {
   describeAlertReason,
   formatVnd,
   payGates,
+  primaryAcceptedUnpaidAction,
+  primaryServiceAction,
   removeAlert,
   type MachineLookup,
 } from './orderPayModel'
@@ -83,7 +86,16 @@ import { PrintTicketDialog } from './PrintTicketDialog'
 import { useOrderActions } from './useOrderActions'
 import { PauseIntakeButton } from '../shifts/PauseIntakeButton'
 import { useIntakePaused } from '../shifts/useOrderIntake'
+import { ServiceRecipeTags } from '../services/ServiceRecipeTags'
+import {
+  buildServiceLookup,
+  orderLineStockInfo,
+  worstTagTone,
+  type OrderLineStockInfo,
+  type TagStockTone,
+} from '../services/serviceStockEstimate'
 import { StaffOrderDialog } from './StaffOrderDialog'
+import '../services/services.css'
 import './orders.css'
 import './staffOrder.css'
 
@@ -101,6 +113,59 @@ type QueueEntry =
 
 function formatMoney(value: number) {
   return `${new Intl.NumberFormat('vi-VN').format(value)} đ`
+}
+
+function cardStockClass(tone: TagStockTone): string {
+  if (tone === 'danger') return ' has-stock-danger'
+  if (tone === 'warning') return ' has-stock-warning'
+  return ''
+}
+
+function toppingLineClass(tone: TagStockTone): string {
+  if (tone === 'danger') return 'order-card__topping order-card__topping--danger'
+  if (tone === 'warning') return 'order-card__topping order-card__topping--warning'
+  return 'order-card__topping'
+}
+
+function OrderLineMain({
+  line,
+  info,
+  isTopping = false,
+}: {
+  line: PendingOrder
+  info: OrderLineStockInfo
+  isTopping?: boolean
+}) {
+  const showPriceWarn = isPriceBelowList(line)
+  const showStockBadge = Boolean(info.badgeLabel) && !isTopping
+  return (
+    <div className="order-card__line-main">
+      <div className="order-card__line-title">
+        <strong title={isTopping && info.tone !== 'normal' ? (info.detail ?? undefined) : undefined}>
+          {isTopping ? `+ ${line.serviceName}` : line.serviceName}
+        </strong>
+        {isTopping ? (
+          <span className="order-card__topping-price">{formatMoney(unitPriceOf(line))}</span>
+        ) : null}
+        {showStockBadge ? (
+          <StatusBadge tone={info.tone === 'danger' ? 'danger' : 'warning'} title={info.detail ?? undefined}>
+            {info.badgeLabel}
+          </StatusBadge>
+        ) : null}
+      </div>
+      {!isTopping || showPriceWarn ? (
+        <div className="order-card__line-sub">
+          {!isTopping ? <span>{formatMoney(unitPriceOf(line))}</span> : null}
+          <PriceBelowListNote line={line} />
+        </div>
+      ) : null}
+      {info.service && info.hasRecipe ? (
+        <div className="order-card__recipe">
+          <ServiceRecipeTags service={info.service} />
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 /**
@@ -319,6 +384,15 @@ export function OrderWorkspace() {
     refetchInterval: connected ? 30_000 : 10_000,
     retry: false,
   })
+  // Danh mục kèm công thức + món bán kèm + tồn nguyên liệu để hiện trạng thái nguyên liệu/topping trên card đơn.
+  const catalogQuery = useQuery({
+    queryKey: ['services', 'catalog'],
+    queryFn: getServicesWithRecipe,
+    refetchInterval: connected ? 30_000 : 5_000,
+    staleTime: 15_000,
+    retry: false,
+  })
+  const serviceLookup = useMemo(() => buildServiceLookup(catalogQuery.data), [catalogQuery.data])
   const machineByHost = useMemo(() => {
     const items = workstationsQuery.data?.items
     if (!items) return undefined
@@ -527,71 +601,86 @@ export function OrderWorkspace() {
     )
   }
 
-  const renderQrCard = (group: QrGroup) => (
-    <article key={qrSelectKey(group)} className="order-card order-card--qr">
-      <label className="order-card__check">
-        <input
-          type="checkbox"
-          checked={selectedKeys.has(qrSelectKey(group))}
-          aria-label={`Chọn phiếu QR #${group.voucherId}`}
-          onChange={() => toggleKey(qrSelectKey(group))}
-        />
-      </label>
-      <div className="order-card__identity">
-        <strong>{group.hostName || 'Chưa xác định máy'}</strong>
-        <span className="order-card__username">{group.userName || 'Khách vãng lai'}</span>
-        <div className="order-card__meta-row">
-          <span className="order-card__voucher-id">#{group.voucherId}</span>
-          <StatusBadge tone={waitTone(group.createdAtMs, now, queueCfg)}>
-            Chờ {waitLabel(group.createdAtMs, now)}
-          </StatusBadge>
-          <StatusBadge tone="success">Đã trả QR</StatusBadge>
-        </div>
-        {group.lines.some((line) => line.qtyLocked === true) && isOverDanger(group.createdAtMs) ? (
-          <p className="order-card__holds-material">Đơn đang giữ nguyên liệu — duyệt hoặc huỷ để trả kho</p>
-        ) : null}
-      </div>
-      <div className="order-card__items">
-        {group.lines.map((line) => (
-          <div key={line.serviceDetailId} className="order-card__line">
-            <div className="order-card__line-main">
-              <strong>{line.serviceName}</strong>
-              <span>{formatMoney(unitPriceOf(line))}</span>
-              <PriceBelowListNote line={line} />
-            </div>
-            <div className="order-card__line-qty">
-              <span className="order-card__line-qty-value">× {line.quantity}</span>
-            </div>
+  const renderQrCard = (group: QrGroup) => {
+    const lineInfos = group.lines.map((line) => {
+      const isTopping = line.topping === 1 || Boolean(line.parentId && line.parentId > 0)
+      const parentLine = line.parentId ? group.lines.find((l) => l.serviceDetailId === line.parentId) : undefined
+      return {
+        line,
+        isTopping,
+        info: orderLineStockInfo(
+          {
+            serviceId: line.serviceId,
+            serviceName: line.serviceName,
+            isTopping,
+            parentServiceId: parentLine?.serviceId,
+            parentServiceName: parentLine?.serviceName,
+          },
+          serviceLookup,
+        ),
+      }
+    })
+    const cardTone = worstTagTone(lineInfos.map((entry) => entry.info.tone))
+    return (
+      <article key={qrSelectKey(group)} className={`order-card order-card--qr${cardStockClass(cardTone)}`}>
+        <label className="order-card__check">
+          <input
+            type="checkbox"
+            checked={selectedKeys.has(qrSelectKey(group))}
+            aria-label={`Chọn phiếu QR #${group.voucherId}`}
+            onChange={() => toggleKey(qrSelectKey(group))}
+          />
+        </label>
+        <div className="order-card__identity">
+          <strong>{group.hostName || 'Chưa xác định máy'}</strong>
+          <span className="order-card__username">{group.userName || 'Khách vãng lai'}</span>
+          <div className="order-card__meta-row">
+            <span className="order-card__voucher-id">#{group.voucherId}</span>
+            <StatusBadge tone={waitTone(group.createdAtMs, now, queueCfg)}>
+              Chờ {waitLabel(group.createdAtMs, now)}
+            </StatusBadge>
+            <StatusBadge tone="success">Đã trả QR</StatusBadge>
           </div>
-        ))}
-      </div>
-      <div className="order-card__total order-card__total--print">
-        {renderPrintButton(group.lines.map((line) => line.serviceDetailId))}
-        <span>Đã thu</span>
-        <strong>{formatMoney(group.paidTotal)}</strong>
-      </div>
-      <OrderSteps kind="qr" times={[group.createdAtMs]} />
-      <div className="order-card__actions">
-        <Button
-          type="button"
-          variant="primary"
-          disabled={pendingMutation}
-          onClick={() => qrAcceptMutation.mutate(group)}
-        >
-          Xác nhận phục vụ
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={pendingMutation || !canCancel}
-          title={cancelTitle}
-          onClick={() => setConfirmation({ type: 'cancel-qr', group })}
-        >
-          Hủy
-        </Button>
-      </div>
-    </article>
-  )
+        </div>
+        <div className="order-card__items">
+          {lineInfos.map(({ line, isTopping, info }) => (
+            <div key={line.serviceDetailId} className={`order-card__line${isTopping ? ` ${toppingLineClass(info.tone)}` : ''}`}>
+              <OrderLineMain line={line} info={info} isTopping={isTopping} />
+              <div className="order-card__line-qty">
+                <span className="order-card__line-qty-value">× {line.quantity}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="order-card__total order-card__total--print">
+          {renderPrintButton(group.lines.map((line) => line.serviceDetailId))}
+          <span>Đã thu</span>
+          <strong>{formatMoney(group.paidTotal)}</strong>
+        </div>
+        <OrderSteps kind="qr" times={[group.createdAtMs]} />
+        <div className="order-card__actions">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={pendingMutation}
+            onClick={() => qrAcceptMutation.mutate(group)}
+          >
+            Xác nhận phục vụ
+          </Button>
+          {canCancel ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={pendingMutation}
+              onClick={() => setConfirmation({ type: 'cancel-qr', group })}
+            >
+              Hủy
+            </Button>
+          ) : null}
+        </div>
+      </article>
+    )
+  }
 
   // Đơn ĐÃ THU TIỀN XONG -- chỉ xem, không checkbox/không actions (đã đóng, không còn thao tác gì).
   const renderCompletedCard = (group: CompletedGroup) => (
@@ -646,9 +735,29 @@ export function OrderWorkspace() {
   // (user chốt 2026-10-05, BE kiểm lại): mỗi card chỉ một hình thức (gom theo voucherId + servicePaid).
   const renderAcceptedUnpaidCard = (group: AcceptedUnpaidGroup) => {
     const { cashReason, deductReason } = acceptedUnpaidGates(group, canDeduct)
+    const primaryAction = primaryAcceptedUnpaidAction(group, { cashReason, deductReason })
     const selectKey = acceptedUnpaidSelectKey(group)
+    const lineInfos = group.lines.map((line) => {
+      const isTopping = line.topping === 1 || Boolean(line.parentId && line.parentId > 0)
+      const parentLine = line.parentId ? group.lines.find((l) => l.serviceDetailId === line.parentId) : undefined
+      return {
+        line,
+        isTopping,
+        info: orderLineStockInfo(
+          {
+            serviceId: line.serviceId,
+            serviceName: line.serviceName,
+            isTopping,
+            parentServiceId: parentLine?.serviceId,
+            parentServiceName: parentLine?.serviceName,
+          },
+          serviceLookup,
+        ),
+      }
+    })
+    const cardTone = worstTagTone(lineInfos.map((entry) => entry.info.tone))
     return (
-    <article key={selectKey} className="order-card">
+    <article key={selectKey} className={`order-card${cardStockClass(cardTone)}`}>
       <label className="order-card__check">
         <input
           type="checkbox"
@@ -668,13 +777,9 @@ export function OrderWorkspace() {
         </div>
       </div>
       <div className="order-card__items">
-        {group.lines.map((line) => (
-          <div key={line.serviceDetailId} className="order-card__line">
-            <div className="order-card__line-main">
-              <strong>{line.serviceName}</strong>
-              <span>{formatMoney(unitPriceOf(line))}</span>
-              <PriceBelowListNote line={line} />
-            </div>
+        {lineInfos.map(({ line, isTopping, info }) => (
+          <div key={line.serviceDetailId} className={`order-card__line${isTopping ? ` ${toppingLineClass(info.tone)}` : ''}`}>
+            <OrderLineMain line={line} info={info} isTopping={isTopping} />
             <div className="order-card__line-qty">
               <span className="order-card__line-qty-value">× {line.quantity}</span>
             </div>
@@ -689,39 +794,41 @@ export function OrderWorkspace() {
       </div>
       <OrderSteps kind="accepted" times={[group.createdAtMs]} />
       <div className="order-card__actions">
-        <Button
-          type="button"
-          variant="primary"
-          icon={<CurrencyCircleDollar {...actionIconProps} />}
-          disabled={pendingMutation || Boolean(cashReason)}
-          title={cashReason}
-          onClick={() => acceptedUnpaidPreviewMutation.mutate({ group, method: 'cash' })}
-        >
-          Thanh toán
-        </Button>
-        {/* Khách đã chọn tiền mặt tại máy thì ẩn hẳn nút Cấn trừ, không để disabled. */}
-        {group.lockedMethod === 'cash' ? null : (
+        {cashReason ? null : (
           <Button
             type="button"
-            variant="secondary"
+            variant={primaryAction === 'cash' ? 'primary' : 'secondary'}
+            icon={<CurrencyCircleDollar {...actionIconProps} />}
+            disabled={pendingMutation}
+            title="Thu tiền mặt và chốt đơn ngay"
+            onClick={() => acceptedUnpaidPreviewMutation.mutate({ group, method: 'cash' })}
+          >
+            Thanh toán
+          </Button>
+        )}
+        {deductReason ? null : (
+          <Button
+            type="button"
+            variant={primaryAction === 'deduct' ? 'primary' : 'secondary'}
             icon={<HandCoins {...actionIconProps} />}
-            disabled={pendingMutation || Boolean(deductReason)}
-            title={deductReason}
+            disabled={pendingMutation}
+            title="Trừ vào tài khoản hội viên đang online"
             onClick={() => acceptedUnpaidPreviewMutation.mutate({ group, method: 'deduct' })}
           >
             Cấn trừ
           </Button>
         )}
-        <Button
-          type="button"
-          variant="danger-outline"
-          icon={<XCircle {...actionIconProps} />}
-          disabled={pendingMutation || !canCancel}
-          title={cancelTitle}
-          onClick={() => setConfirmation({ type: 'au-clear', group })}
-        >
-          Hủy
-        </Button>
+        {canCancel ? (
+          <Button
+            type="button"
+            variant="danger-outline"
+            icon={<XCircle {...actionIconProps} />}
+            disabled={pendingMutation}
+            onClick={() => setConfirmation({ type: 'au-clear', group })}
+          >
+            Hủy
+          </Button>
+        ) : null}
       </div>
     </article>
     )
@@ -733,12 +840,30 @@ export function OrderWorkspace() {
     // Parity Qt `OnOffRequestFunction`: trạng thái máy / loại tài khoản khoá Chấp nhận, Thanh toán,
     // Cấn trừ và đổi số lượng. Chưa có dữ liệu máy ⇒ không chặn (backend vẫn kiểm).
     const gates = payGates(order, machineFor(order.hostName), canDeduct)
+    const primaryAction = primaryServiceAction(order, gates)
     const editable = canChangeQuantity(order) && gates.accept.enabled
-    // task topping-kho R1: món có topping/công thức — hiện ô số lượng ở trạng thái khóa kèm lý do.
+    // task topping-kho R1: món có topping/công thức — giữ tooltip lý do khóa khi rê chuột lên số lượng tĩnh.
     const lockReason = gates.accept.enabled ? qtyLockedReason(order) : null
-    const holdsMaterial = order.qtyLocked === true && isOverDanger(order.createdAtMs)
+    const mainInfo = orderLineStockInfo(
+      { serviceId: order.serviceId, serviceName: order.serviceName, isTopping: false },
+      serviceLookup,
+    )
+    const childInfos = order.children.map((child) => ({
+      child,
+      info: orderLineStockInfo(
+        {
+          serviceId: child.serviceId,
+          serviceName: child.serviceName,
+          isTopping: true,
+          parentServiceId: order.serviceId,
+          parentServiceName: order.serviceName,
+        },
+        serviceLookup,
+      ),
+    }))
+    const cardTone = worstTagTone([mainInfo.tone, ...childInfos.map((entry) => entry.info.tone)])
     return (
-      <article key={key} className="order-card">
+      <article key={key} className={`order-card${cardStockClass(cardTone)}`}>
         <label className="order-card__check">
           <input
             type="checkbox"
@@ -758,71 +883,76 @@ export function OrderWorkspace() {
         </div>
         <div className="order-card__items">
           <div className="order-card__line">
-            <div className="order-card__line-main">
-              <strong>{order.serviceName}</strong>
-              <span>{formatMoney(unitPriceOf(order))}</span>
-              <PriceBelowListNote line={order} />
-            </div>
+            <OrderLineMain line={order} info={mainInfo} />
             <div className="order-card__line-qty">
-              {editable ? <span>Số lượng</span> : null}
               {editable ? (
-                <div className="order-qty" role="group" aria-label={`Số lượng ${order.serviceName}`}>
-                  <button
-                    type="button"
-                    className="order-qty__btn"
-                    disabled={pendingMutation || quantity <= QTY_MIN}
-                    aria-label="Giảm số lượng"
-                    onClick={() => setQuantity(order, quantity - 1)}
-                  >
-                    −
-                  </button>
-                  <input
-                    className="order-qty__input"
-                    inputMode="numeric"
-                    value={quantity}
-                    aria-label="Số lượng"
-                    disabled={pendingMutation}
-                    onChange={(event) => {
-                      const digits = event.target.value.replace(/\D/g, '')
-                      if (digits) setQuantity(order, Number(digits))
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="order-qty__btn"
-                    disabled={pendingMutation || quantity >= QTY_MAX}
-                    aria-label="Tăng số lượng"
-                    onClick={() => setQuantity(order, quantity + 1)}
-                  >
-                    +
-                  </button>
-                </div>
-              ) : lockReason ? (
-                <div className="order-qty order-qty--locked" role="group" aria-label={`Số lượng ${order.serviceName}`} title={lockReason}>
-                  <button type="button" className="order-qty__btn" disabled aria-label="Giảm số lượng">
-                    −
-                  </button>
-                  <input className="order-qty__input" value={quantity} aria-label="Số lượng" disabled readOnly />
-                  <button type="button" className="order-qty__btn" disabled aria-label="Tăng số lượng">
-                    +
-                  </button>
-                </div>
+                <>
+                  <span>Số lượng</span>
+                  <div className="order-qty" role="group" aria-label={`Số lượng ${order.serviceName}`}>
+                    <button
+                      type="button"
+                      className="order-qty__btn"
+                      disabled={pendingMutation || quantity <= QTY_MIN}
+                      aria-label="Giảm số lượng"
+                      onClick={() => setQuantity(order, quantity - 1)}
+                    >
+                      −
+                    </button>
+                    <input
+                      className="order-qty__input"
+                      inputMode="numeric"
+                      value={quantity}
+                      aria-label="Số lượng"
+                      disabled={pendingMutation}
+                      onChange={(event) => {
+                        const digits = event.target.value.replace(/\D/g, '')
+                        if (digits) setQuantity(order, Number(digits))
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="order-qty__btn"
+                      disabled={pendingMutation || quantity >= QTY_MAX}
+                      aria-label="Tăng số lượng"
+                      onClick={() => setQuantity(order, quantity + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </>
               ) : (
-                <span className="order-card__line-qty-value">× {quantity}</span>
+                <span className="order-card__line-qty-value" title={lockReason ?? undefined}>
+                  × {quantity}
+                </span>
               )}
-              {editable ? null : <span>{getServicePaidLabel(order.servicePaid)}</span>}
+              {mainInfo.lowStock ? (
+                <span
+                  className="order-card__low-stock"
+                  title={mainInfo.detail ?? undefined}
+                  aria-label={`Sắp hết hàng, tồn kho còn ${mainInfo.lowStock.amount}`}
+                >
+                  <Warning size={14} weight="fill" aria-hidden="true" />
+                  Còn {mainInfo.lowStock.amount}
+                  {mainInfo.lowStock.unit ? ` ${mainInfo.lowStock.unit}` : ''}
+                </span>
+              ) : null}
             </div>
           </div>
-          {lockReason ? <p className="order-card__qty-note">{lockReason}</p> : null}
-          {order.children.map((child) => (
-            <div key={child.serviceDetailId} className="order-card__topping order-card__line">
-              <div className="order-card__line-main">
-                <strong>+ {child.serviceName}</strong>
-                <span>{formatMoney(unitPriceOf(child))}</span>
-                <PriceBelowListNote line={child} />
-              </div>
-              <div className="order-card__line-qty">
+          {childInfos.map(({ child, info }) => (
+            <div key={child.serviceDetailId} className={`${toppingLineClass(info.tone)} order-card__line`}>
+              <OrderLineMain line={child} info={info} isTopping />
+              <div className={`order-card__line-qty${info.lowStock ? ' order-card__line-qty--inline' : ''}`}>
                 <span className="order-card__line-qty-value">× {child.quantity}</span>
+                {info.lowStock ? (
+                  <span
+                    className="order-card__low-stock order-card__low-stock--sep"
+                    title={info.detail ?? undefined}
+                    aria-label={`Món kèm sắp hết, còn ${info.lowStock.amount}`}
+                  >
+                    <Warning size={14} weight="fill" aria-hidden="true" />
+                    Còn {info.lowStock.amount}
+                  </span>
+                ) : null}
               </div>
             </div>
           ))}
@@ -833,54 +963,54 @@ export function OrderWorkspace() {
           <strong>{formatMoney(orderAmount(order, qtyOverrides))}</strong>
           {renderChosenMethodBadge(order.servicePaid)}
         </div>
-        {holdsMaterial ? (
-          <p className="order-card__holds-material">Đơn đang giữ nguyên liệu — duyệt hoặc huỷ để trả kho</p>
-        ) : null}
         <OrderSteps kind="pending" times={[order.createdAtMs]} />
         <div className="order-card__actions">
-          <Button
-            type="button"
-            variant="secondary"
-            icon={<CheckCircle {...actionIconProps} />}
-            disabled={pendingMutation || !gates.accept.enabled}
-            title={gates.accept.reason}
-            onClick={() => serviceMutation.mutate(order)}
-          >
-            Chấp nhận
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            icon={<CurrencyCircleDollar {...actionIconProps} />}
-            disabled={pendingMutation || !gates.cash.enabled}
-            title={gates.cash.reason ?? 'Thu tiền mặt và chốt đơn ngay'}
-            onClick={() => previewMutation.mutate({ order, method: 'cash' })}
-          >
-            Thanh toán
-          </Button>
-          {/* Khách đã chọn tiền mặt tại máy thì không còn cấn trừ được -- ẩn hẳn nút, không để disabled. */}
-          {order.servicePaid === SERVICE_PAID_CASH ? null : (
+          {gates.accept.enabled ? (
             <Button
               type="button"
-              variant="secondary"
+              variant={primaryAction === 'accept' ? 'primary' : 'secondary'}
+              icon={<CheckCircle {...actionIconProps} />}
+              disabled={pendingMutation}
+              onClick={() => serviceMutation.mutate(order)}
+            >
+              Chấp nhận
+            </Button>
+          ) : null}
+          {gates.cash.enabled ? (
+            <Button
+              type="button"
+              variant={primaryAction === 'cash' ? 'primary' : 'secondary'}
+              icon={<CurrencyCircleDollar {...actionIconProps} />}
+              disabled={pendingMutation}
+              title="Thu tiền mặt và chốt đơn ngay"
+              onClick={() => previewMutation.mutate({ order, method: 'cash' })}
+            >
+              Thanh toán
+            </Button>
+          ) : null}
+          {gates.deduct.enabled ? (
+            <Button
+              type="button"
+              variant={primaryAction === 'deduct' ? 'primary' : 'secondary'}
               icon={<HandCoins {...actionIconProps} />}
-              disabled={pendingMutation || !gates.deduct.enabled}
-              title={gates.deduct.reason ?? 'Trừ vào tài khoản hội viên đang online'}
+              disabled={pendingMutation}
+              title="Trừ vào tài khoản hội viên đang online"
               onClick={() => previewMutation.mutate({ order, method: 'deduct' })}
             >
               Cấn trừ
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="danger-outline"
-            icon={<XCircle {...actionIconProps} />}
-            disabled={pendingMutation || !canCancel}
-            title={cancelTitle}
-            onClick={() => setConfirmation({ type: 'cancel-service', order })}
-          >
-            Từ chối
-          </Button>
+          ) : null}
+          {canCancel ? (
+            <Button
+              type="button"
+              variant="danger-outline"
+              icon={<XCircle {...actionIconProps} />}
+              disabled={pendingMutation}
+              onClick={() => setConfirmation({ type: 'cancel-service', order })}
+            >
+              Từ chối
+            </Button>
+          ) : null}
         </div>
       </article>
     )
@@ -933,6 +1063,7 @@ export function OrderWorkspace() {
             onRefresh={() => {
               void servicesQuery.refetch()
               void acceptedUnpaidQuery.refetch()
+              void catalogQuery.refetch()
             }}
           />
           </>

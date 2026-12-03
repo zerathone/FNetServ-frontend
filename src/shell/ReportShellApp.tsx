@@ -193,31 +193,6 @@ function ReportShellSidebarGate() {
   return token === null ? null : <ReportShellNav />
 }
 
-function formatIntegrityReason(reason?: string): string {
-  switch (reason) {
-    case 'no-current-idx':
-      return 'Thiếu tệp chỉ mục current.idx'
-    case 'idx-parse-err':
-    case 'idx-version':
-    case 'bad-build-id':
-    case 'idx-no-files':
-    case 'idx-header-mismatch':
-    case 'idx-entry-invalid':
-    case 'idx-entry-unsafe':
-      return 'Chỉ mục current.idx không hợp lệ'
-    case 'missing-file':
-      return 'Thiếu tệp trong thư mục WebUI'
-    case 'hash-mismatch':
-    case 'size-sum-mismatch':
-    case 'root-hash-mismatch':
-      return 'Mã kiểm tra SHA-256 không khớp'
-    case 'extra-or-missing-file':
-      return 'Phát hiện tệp thừa hoặc thiếu trong thư mục WebUI'
-    default:
-      return reason ? `Mã lỗi: ${reason}` : 'Không xác minh được chữ ký thư mục'
-  }
-}
-
 export function ReportShellApp() {
   const state = getShellState()
   const [queryClient] = useState(createReportQueryClient)
@@ -230,16 +205,13 @@ export function ReportShellApp() {
   const hasNav = state.kind === 'report'
   // Đặt TRONG vùng nội dung (không phải con trực tiếp của lưới `app-shell`): hàng topbar cao 0 / ẩn ở cửa sổ rộng
   // nên một con lưới không có grid-area sẽ bị ẩn hoặc đẩy xuống hàng ngầm định.
-  const integrityBanner =
-    showIntegrityWarn && buildInfo ? (
-      <div className="report-shell__integrity-warn" role="alert">
-        <Warning size={16} weight="fill" aria-hidden="true" />
-        <span className="report-shell__integrity-text">
-          Cảnh báo: Mã nguồn WebUI không toàn vẹn ({formatIntegrityReason(buildInfo.reason)}).
-        </span>
-        <span className="report-shell__integrity-build">build:{buildInfo.id || 'unknown'}</span>
-      </div>
-    ) : null
+  // Chỉ báo "không toàn vẹn", KHÔNG nêu lý do / cách kiểm tra / mã build (tránh lộ cơ chế kiểm tra).
+  const integrityBanner = showIntegrityWarn ? (
+    <div className="report-shell__integrity-warn" role="alert">
+      <Warning size={16} weight="fill" aria-hidden="true" />
+      <span className="report-shell__integrity-text">Cảnh báo: WebUI không toàn vẹn.</span>
+    </div>
+  ) : null
 
   // Khung lưới `app-shell` của web (topbar / sidebar / content) — kích thước topbar + cột chỉnh ở reportShell.css.
   return (

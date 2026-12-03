@@ -25,13 +25,15 @@ import {
   type StaffOrderResponse,
 } from '../../api/orders'
 import { payRequest } from '../../api/payment'
-import { getServices } from '../../api/services'
+import { getServicesWithRecipe, type ServiceItem } from '../../api/services'
 import { getWorkstationsRuntime } from '../../api/workstations'
 import { Button, Dialog, InlineAlert, RadioCards, Select, StateView, StatusBadge } from '../../design-system/components'
 import { invalidateMoneyQueries } from '../../lib/fintechQueries'
 import { fingerprintIntent, useIdempotentIntent } from '../../lib/idempotency'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
+import { ServiceRecipeTags, ServiceToppingTags } from '../services/ServiceRecipeTags'
+import { serviceOrderStockStatus } from '../services/serviceStockEstimate'
 import {
   ORDER_RIGHTS,
   QTY_MAX,
@@ -54,11 +56,13 @@ import {
   availableMethods,
   buildCatalog,
   cartIssues,
+  cartLineKey,
   cartTotal,
   classifyStepFailure,
   describeFailureKind,
   describeSettled,
   failureActions,
+  flattenCreatedLines,
   listMachineTargets,
   methodGates,
   payRequestPayloadOf,
@@ -75,9 +79,10 @@ import {
   type SettleMethod,
   type StaffOrderTarget,
 } from './staffOrderModel'
+import { StaffOrderToppingPicker } from './StaffOrderToppingPicker'
 import { useServiceAutoPrint } from './useServiceAutoPrint'
-// orders.css TRƯỚC staffOrder.css (staffOrder.css ghi đè .order-qty / .order-confirm-*): hộp thoại giờ cũng
-// mở từ trang Máy trạm, nơi OrderWorkspace (nơi vốn nạp orders.css) không được tải.
+// orders.css + services.css TRƯỚC staffOrder.css: staffOrder.css ghi đè .order-qty / .order-confirm-* / .service-recipe.
+import '../services/services.css'
 import './orders.css'
 import './staffOrder.css'
 
@@ -151,6 +156,7 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
   const [catalogSearch, setCatalogSearch] = useState('')
   const [groupKey, setGroupKey] = useState<string>('all')
   const [cart, setCart] = useState<CartLine[]>([])
+  const [pickingService, setPickingService] = useState<ServiceItem | null>(null)
   const [view, setView] = useState<View>({ name: 'compose' })
   const [composeError, setComposeError] = useState<string | null>(null)
   const [failure, setFailure] = useState<FailureInfo | null>(null)
@@ -167,6 +173,7 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
   useEffect(() => {
     if (!open) return
     setComposeError(null)
+    setPickingService(null)
     if (!presetHostName) {
       // Không có máy chỉ định: về chế độ mặc định của nơi mở (Đơn hàng = Tại quầy, Máy trạm = Máy online).
       setMode(defaultMode)
@@ -177,13 +184,13 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
     setMachineSearch('')
   }, [open, presetHostName, defaultMode])
 
-  // Cùng query key với trang Danh mục / Combo: dùng chung cache. Danh mục đổi chậm ⇒ staleTime dài; tồn kho
-  // được làm mới bằng `invalidate` sau mỗi lần xử lý xong.
+  // Dùng `['services', 'catalog']` (kèm công thức + món bán kèm + tồn nguyên liệu) để hiện số phần còn lại,
+  // cảnh báo hết/sắp hết và hỗ trợ chọn topping; vẫn tự invalidate khi `invalidateQueries(['services'])`.
   const servicesQuery = useQuery({
-    queryKey: ['services'],
-    queryFn: getServices,
+    queryKey: ['services', 'catalog'],
+    queryFn: getServicesWithRecipe,
     enabled: open,
-    staleTime: 3 * 60_000,
+    staleTime: 60_000,
   })
   // Dùng chung cache `['workstations']` với /orders — KHÔNG thêm vòng polling mới.
   const workstationsQuery = useQuery({
@@ -246,6 +253,7 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
     setComposeError(null)
     setFailure(null)
     setDone(null)
+    setPickingService(null)
     setView({ name: 'compose' })
     if (clearCart) setCart([])
   }
@@ -271,7 +279,7 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
         void queryClient.invalidateQueries({ queryKey: ['workstation-orders'] })
       }
 
-      const detailIds = order.items.map((line) => line.detailId)
+      const detailIds = flattenCreatedLines(order).map((line) => line.detailId)
       try {
         // Bước 2: idem MỚI, fingerprint = detailIds đã sắp xếp + cách thu ⇒ đổi cách thu là idem mới.
         const key = settleIntent.getKey(fingerprintIntent(settleFingerprint(detailIds, method)))
@@ -349,7 +357,12 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
       }
       if (result.step === 1) {
         const code = result.error instanceof ApiError ? result.error.code : undefined
-        if (code === 'invalid_service' || code === 'inventory_short') {
+        if (
+          code === 'invalid_service' ||
+          code === 'inventory_short' ||
+          code === 'material_short' ||
+          code === 'invalid_topping'
+        ) {
           void queryClient.invalidateQueries({ queryKey: ['services'] })
         }
         const kind = classifyStepFailure(result.error)
@@ -375,7 +388,7 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
       const host = created.hostName
       return cancelServiceOrder({
         staffId: String(staffId ?? ''),
-        items: created.items.map((line) => ({
+        items: flattenCreatedLines(created).map((line) => ({
           type: 'service' as const,
           id: line.detailId,
           machineName: host,
@@ -560,111 +573,163 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
 
       <div className="staff-order__columns">
         <section className="staff-order__section staff-order__catalog" aria-label="Danh mục dịch vụ">
-          <label className="ds-field">
-            <span className="ds-visually-hidden">Tìm món</span>
-            <div className="ds-input-group ds-input-group--search">
-              <div className="ds-search-input">
-                <MagnifyingGlass className="ds-search-input__icon" size={18} weight="bold" aria-hidden="true" />
-                <input
-                  className="ds-input"
-                  type="search"
-                  placeholder="Tìm món"
-                  value={catalogSearch}
-                  onChange={(event) => setCatalogSearch(event.target.value)}
-                />
-                {catalogSearch ? (
+          {pickingService ? (
+            <StaffOrderToppingPicker
+              key={pickingService.id}
+              service={pickingService}
+              pending={pending}
+              onBack={() => setPickingService(null)}
+              onConfirm={(qty, toppings) => {
+                setCart((current) => addToCart(current, pickingService, qty, toppings))
+                setComposeError(null)
+                setPickingService(null)
+              }}
+            />
+          ) : (
+            <>
+              <label className="ds-field">
+                <span className="ds-visually-hidden">Tìm món</span>
+                <div className="ds-input-group ds-input-group--search">
+                  <div className="ds-search-input">
+                    <MagnifyingGlass className="ds-search-input__icon" size={18} weight="bold" aria-hidden="true" />
+                    <input
+                      className="ds-input"
+                      type="search"
+                      placeholder="Tìm món"
+                      value={catalogSearch}
+                      onChange={(event) => setCatalogSearch(event.target.value)}
+                    />
+                    {catalogSearch ? (
+                      <button
+                        type="button"
+                        className="ds-search-input__clear"
+                        aria-label="Xóa từ khóa tìm kiếm"
+                        title="Xóa từ khóa"
+                        onClick={() => setCatalogSearch('')}
+                      >
+                        <XCircle size={17} weight="fill" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </label>
+              {catalog.length > 1 ? (
+                <div className="staff-order__chips" role="group" aria-label="Lọc theo nhóm">
                   <button
                     type="button"
-                    className="ds-search-input__clear"
-                    aria-label="Xóa từ khóa tìm kiếm"
-                    title="Xóa từ khóa"
-                    onClick={() => setCatalogSearch('')}
+                    className={`staff-order__chip ${groupKey === 'all' ? 'is-active' : ''}`}
+                    aria-pressed={groupKey === 'all'}
+                    onClick={() => setGroupKey('all')}
                   >
-                    <XCircle size={17} weight="fill" aria-hidden="true" />
+                    Tất cả
                   </button>
-                ) : null}
-              </div>
-            </div>
-          </label>
-          {catalog.length > 1 ? (
-            <div className="staff-order__chips" role="group" aria-label="Lọc theo nhóm">
-              <button
-                type="button"
-                className={`staff-order__chip ${groupKey === 'all' ? 'is-active' : ''}`}
-                aria-pressed={groupKey === 'all'}
-                onClick={() => setGroupKey('all')}
-              >
-                Tất cả
-              </button>
-              {catalog.map((group) => (
-                <button
-                  key={group.key}
-                  type="button"
-                  className={`staff-order__chip ${groupKey === group.key ? 'is-active' : ''}`}
-                  aria-pressed={groupKey === group.key}
-                  onClick={() => setGroupKey(group.key)}
-                >
-                  {group.name}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <div className="staff-order__services">
-            {servicesQuery.isLoading ? (
-              <StateView title="Đang tải danh mục dịch vụ" />
-            ) : servicesQuery.isError ? (
-              <StateView
-                title="Không tải được danh mục dịch vụ"
-                description={(servicesQuery.error as Error).message}
-                action={<Button onClick={() => void servicesQuery.refetch()}>Thử lại</Button>}
-              />
-            ) : visibleGroups.length === 0 ? (
-              <p className="staff-order__hint">
-                {catalogSearch ? 'Không có món khớp từ khóa.' : 'Chưa có dịch vụ nào đang bán.'}
-              </p>
-            ) : (
-              visibleGroups.map((group) => (
-                <div key={group.key} className="staff-order__group">
-                  {catalog.length > 1 && groupKey === 'all' ? (
-                    <h3 className="staff-order__group-title">{group.name}</h3>
-                  ) : null}
-                  {group.services.map((service) => {
-                    const inCart = cart.find((line) => line.serviceId === service.id)?.quantity ?? 0
-                    const limit = stockLimit(service)
-                    const soldOut = limit < QTY_MIN
-                    return (
-                      <button
-                        key={service.id}
-                        type="button"
-                        className="staff-order__service"
-                        disabled={pending || soldOut}
-                        onClick={() => {
-                          setCart((current) => addToCart(current, service))
-                          setComposeError(null)
-                        }}
-                      >
-                        <span className="staff-order__service-main">
-                          <strong>{service.name}</strong>
-                          <small>
-                            {formatVnd(service.price)}
-                            {service.unit ? ` · ${service.unit}` : ''}
-                            {service.inventoryManagement === 1 ? ` · tồn ${service.inventory}` : ''}
-                          </small>
-                        </span>
-                        {soldOut ? (
-                          <StatusBadge tone="danger">Hết hàng</StatusBadge>
-                        ) : inCart > 0 ? (
-                          <StatusBadge tone="info">× {inCart}</StatusBadge>
-                        ) : (
-                          <Plus {...actionIconProps} />
-                        )}
-                      </button>
-                    )
-                  })}
+                  {catalog.map((group) => (
+                    <button
+                      key={group.key}
+                      type="button"
+                      className={`staff-order__chip ${groupKey === group.key ? 'is-active' : ''}`}
+                      aria-pressed={groupKey === group.key}
+                      onClick={() => setGroupKey(group.key)}
+                    >
+                      {group.name}
+                    </button>
+                  ))}
                 </div>
-              ))
-            )}
-          </div>
+              ) : null}
+              <div className="staff-order__services">
+                {servicesQuery.isLoading ? (
+                  <StateView title="Đang tải danh mục dịch vụ" />
+                ) : servicesQuery.isError ? (
+                  <StateView
+                    title="Không tải được danh mục dịch vụ"
+                    description={(servicesQuery.error as Error).message}
+                    action={<Button onClick={() => void servicesQuery.refetch()}>Thử lại</Button>}
+                  />
+                ) : visibleGroups.length === 0 ? (
+                  <p className="staff-order__hint">
+                    {catalogSearch ? 'Không có món khớp từ khóa.' : 'Chưa có dịch vụ nào đang bán.'}
+                  </p>
+                ) : (
+                  visibleGroups.map((group) => (
+                    <div key={group.key} className="staff-order__group">
+                      {catalog.length > 1 && groupKey === 'all' ? (
+                        <h3 className="staff-order__group-title">{group.name}</h3>
+                      ) : null}
+                      {group.services.map((service) => {
+                        const inCart = cart.reduce(
+                          (sum, line) => (line.serviceId === service.id ? sum + line.quantity : sum),
+                          0,
+                        )
+                        const limit = stockLimit(service)
+                        const stockStatus = serviceOrderStockStatus(service)
+                        const soldOut = limit < QTY_MIN || stockStatus.soldOut
+                        const hasToppings = (service.toppings?.length ?? 0) > 0
+                        const hasTags = (service.recipe?.length ?? 0) > 0 || hasToppings
+                        return (
+                          <button
+                            key={service.id}
+                            type="button"
+                            className={`staff-order__service${stockStatus.low && !soldOut ? ' is-low' : ''}`}
+                            disabled={pending || soldOut}
+                            onClick={() => {
+                              if (hasToppings) {
+                                setPickingService(service)
+                                setComposeError(null)
+                                return
+                              }
+                              setCart((current) => addToCart(current, service))
+                              setComposeError(null)
+                            }}
+                          >
+                            <span className="staff-order__service-head">
+                              <span className="staff-order__service-main">
+                                <strong>{service.name}</strong>
+                                <small>
+                                  {formatVnd(service.price)}
+                                  {service.unit ? ` · ${service.unit}` : ''}
+                                  {stockStatus.stockText ? (
+                                    <>
+                                      {' · '}
+                                      <span
+                                        className={`staff-order__stock-text is-${stockStatus.tone === 'normal' ? 'success' : stockStatus.tone}`}
+                                        title={stockStatus.detail ?? undefined}
+                                      >
+                                        {stockStatus.stockText}
+                                      </span>
+                                    </>
+                                  ) : null}
+                                </small>
+                              </span>
+                              <span className="staff-order__service-right">
+                                {soldOut ? (
+                                  <StatusBadge tone="danger">Hết hàng</StatusBadge>
+                                ) : (
+                                  <>
+                                    {stockStatus.low ? <StatusBadge tone="warning">Sắp hết</StatusBadge> : null}
+                                    {inCart > 0 ? (
+                                      <StatusBadge tone="info">× {inCart}</StatusBadge>
+                                    ) : (
+                                      <Plus {...actionIconProps} />
+                                    )}
+                                  </>
+                                )}
+                              </span>
+                            </span>
+                            {hasTags ? (
+                              <span className="staff-order__service-tags">
+                                <ServiceRecipeTags service={service} />
+                                <ServiceToppingTags service={service} />
+                              </span>
+                            ) : null}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
         </section>
 
         <section className="staff-order__section staff-order__cart" aria-label="Giỏ hàng">
@@ -676,13 +741,34 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
           ) : (
             <ul className="staff-order__cart-list">
               {cart.map((line) => {
+                const key = cartLineKey(line)
                 const service = serviceById.get(line.serviceId)
                 const max = service ? stockLimit(service) : QTY_MAX
+                const lineToppingAmount = (line.toppings ?? []).reduce(
+                  (sum, t) =>
+                    sum +
+                    t.quantity *
+                      (t.price ??
+                        service?.toppings?.find((x) => x.serviceId === t.serviceId)?.price ??
+                        serviceById.get(t.serviceId)?.price ??
+                        0),
+                  0,
+                )
+                const lineAmount = service ? service.price * line.quantity + lineToppingAmount : null
                 return (
-                  <li key={line.serviceId} className="staff-order__cart-line">
+                  <li key={key} className="staff-order__cart-line">
                     <span className="staff-order__service-main">
                       <strong>{service?.name ?? `Món #${line.serviceId}`}</strong>
-                      <small>{service ? formatVnd(service.price * line.quantity) : '—'}</small>
+                      <small>{lineAmount !== null ? formatVnd(lineAmount) : '—'}</small>
+                      {line.toppings && line.toppings.length > 0 ? (
+                        <ul className="staff-order__cart-toppings">
+                          {line.toppings.map((t) => (
+                            <li key={t.serviceId}>
+                              + {t.name ?? service?.toppings?.find((x) => x.serviceId === t.serviceId)?.name ?? `#${t.serviceId}`} × {t.quantity}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </span>
                     <div className="order-qty" role="group" aria-label={`Số lượng ${service?.name ?? ''}`}>
                       <button
@@ -690,7 +776,9 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
                         className="order-qty__btn"
                         disabled={pending || line.quantity <= QTY_MIN}
                         aria-label="Giảm số lượng"
-                        onClick={() => service && setCart((current) => setCartQuantity(current, service, line.quantity - 1))}
+                        onClick={() =>
+                          service && setCart((current) => setCartQuantity(current, service, line.quantity - 1, key))
+                        }
                       >
                         <Minus size={14} weight="bold" aria-hidden="true" />
                       </button>
@@ -702,7 +790,8 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
                         disabled={pending}
                         onChange={(event) => {
                           const digits = event.target.value.replace(/\D/g, '')
-                          if (digits && service) setCart((current) => setCartQuantity(current, service, Number(digits)))
+                          if (digits && service)
+                            setCart((current) => setCartQuantity(current, service, Number(digits), key))
                         }}
                       />
                       <button
@@ -710,7 +799,9 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
                         className="order-qty__btn"
                         disabled={pending || line.quantity >= max}
                         aria-label="Tăng số lượng"
-                        onClick={() => service && setCart((current) => setCartQuantity(current, service, line.quantity + 1))}
+                        onClick={() =>
+                          service && setCart((current) => setCartQuantity(current, service, line.quantity + 1, key))
+                        }
                       >
                         <Plus size={14} weight="bold" aria-hidden="true" />
                       </button>
@@ -721,7 +812,7 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
                       aria-label={`Bỏ ${service?.name ?? 'món'} khỏi giỏ`}
                       title="Bỏ khỏi giỏ"
                       disabled={pending}
-                      onClick={() => setCart((current) => removeFromCart(current, line.serviceId))}
+                      onClick={() => setCart((current) => removeFromCart(current, line.serviceId, key))}
                     >
                       <TrashSimple size={18} weight="bold" aria-hidden="true" />
                     </button>
@@ -735,10 +826,12 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
             <strong>{formatVnd(total)}</strong>
           </div>
           {issues.map((issue) => (
-            <InlineAlert key={issue.serviceId} tone="warning">
+            <InlineAlert key={`${issue.serviceId}-${issue.reason}`} tone="warning">
               {issue.reason === 'unavailable'
                 ? `${issue.name} đã ngừng bán hoặc không còn trong danh mục — hãy bỏ khỏi giỏ.`
-                : `${issue.name} chỉ còn ${issue.limit} — giảm số lượng trong giỏ.`}
+                : issue.limit > 0
+                  ? `${issue.name} chỉ còn ${issue.limit} — giảm số lượng trong giỏ.`
+                  : `${issue.name} không đủ tồn kho — hãy bỏ hoặc giảm số lượng trong giỏ.`}
             </InlineAlert>
           ))}
           {composeError ? <InlineAlert tone="danger">{composeError}</InlineAlert> : null}
@@ -757,15 +850,35 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
     </div>
   )
 
-  // Hiện TÊN từng món × số lượng (đơn đã tạo: lấy theo dòng server trả; chưa tạo: theo giỏ).
-  const summaryLines = (created
-    ? created.items.map((line) => ({ serviceId: line.serviceId, quantity: line.quantity }))
-    : cart
-  ).map((line) => ({
-    key: line.serviceId,
-    name: serviceById.get(line.serviceId)?.name ?? `Món #${line.serviceId}`,
-    quantity: line.quantity,
-  }))
+  // Hiện TÊN từng món × số lượng (kèm topping nếu có). Đơn đã tạo: lấy theo response server; chưa tạo: theo giỏ.
+  const summaryLines = created
+    ? flattenCreatedLines(created).map((line, index) => ({
+        key: `${line.detailId}-${index}`,
+        name: `${line.isTopping ? '+ ' : ''}${serviceById.get(line.serviceId)?.name ?? `Món #${line.serviceId}`}`,
+        quantity: line.quantity,
+        isTopping: line.isTopping,
+      }))
+    : cart.flatMap((line, index) => {
+        const parent = serviceById.get(line.serviceId)
+        const base = [
+          {
+            key: `${cartLineKey(line)}-${index}`,
+            name: parent?.name ?? `Món #${line.serviceId}`,
+            quantity: line.quantity,
+            isTopping: false,
+          },
+        ]
+        for (const t of line.toppings ?? []) {
+          const topName = t.name ?? parent?.toppings?.find((x) => x.serviceId === t.serviceId)?.name ?? `#${t.serviceId}`
+          base.push({
+            key: `${cartLineKey(line)}-${index}-t-${t.serviceId}`,
+            name: `+ ${topName}`,
+            quantity: t.quantity,
+            isTopping: true,
+          })
+        }
+        return base
+      })
 
   const renderSummary = () => {
     const isGuest = activeTarget?.kind === 'guest'
@@ -964,7 +1077,7 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
           type="button"
           variant="secondary"
           icon={<Printer {...actionIconProps} />}
-          onClick={() => created && onPrint(created.items.map((line) => line.detailId))}
+          onClick={() => created && onPrint(flattenCreatedLines(created).map((line) => line.detailId))}
         >
           In phiếu
         </Button>

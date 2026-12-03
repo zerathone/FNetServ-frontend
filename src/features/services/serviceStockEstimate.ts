@@ -61,11 +61,66 @@ export function toppingCapacity(topping: ServiceTopping): ToppingCapacity {
   return { portions: null, basis: 'none' }
 }
 
+export type TagStockTone = 'normal' | 'warning' | 'danger'
+
+export function worstTagTone(tones: readonly TagStockTone[]): TagStockTone {
+  if (tones.includes('danger')) return 'danger'
+  if (tones.includes('warning')) return 'warning'
+  return 'normal'
+}
+
+export type RecipeTagState = {
+  inactive: boolean
+  tone: TagStockTone
+  detail: string
+}
+
+/**
+ * Trạng thái màu & tooltip của một nguyên liệu trong công thức:
+ * - ngừng dùng (`materialActive === 0`) ⇒ `inactive`, giữ bình thường;
+ * - hết tồn (`stockQty <= 0`) hoặc chưa đủ cho 1 phần (`qty > 0 && stockQty < qty`) ⇒ `danger`;
+ * - còn tồn nhưng chạm ngưỡng cảnh báo (`minStockQty > 0 && stockQty <= minStockQty`) ⇒ `warning`;
+ * - server cũ chưa trả `stockQty` ⇒ `normal` (không cảnh báo nhầm).
+ */
+export function recipeTagState(line: RecipeLine): RecipeTagState {
+  const inactive = line.materialActive === 0
+  const need = toMilli(line.qty)
+  const stock = toMilli(line.stockQty)
+  const minStock = toMilli(line.minStockQty)
+  const waste = Number(line.wastePercent)
+  const unit = line.unit ? ` ${line.unit}` : ''
+
+  const parts = [`${line.materialName}: ${need !== null ? formatAmount(need / 1000) : line.qty}${unit}`]
+  if (Number.isFinite(waste) && waste > 0) parts.push(`hao hụt ${formatAmount(waste)}%`)
+  if (stock !== null) parts.push(`tồn ${formatAmount(stock / 1000)}${unit}`)
+
+  let tone: TagStockTone = 'normal'
+  if (inactive) {
+    parts.push('ngừng dùng')
+  } else if (stock !== null) {
+    if (stock <= 0) {
+      tone = 'danger'
+      parts.push('hết tồn')
+    } else if (need !== null && need > 0 && stock < need) {
+      tone = 'danger'
+      parts.push('không đủ 1 phần')
+    } else if (minStock !== null && minStock > 0 && stock <= minStock) {
+      tone = 'warning'
+      parts.push(`sắp hết (cảnh báo ≤ ${formatAmount(minStock / 1000)}${unit})`)
+    }
+  }
+
+  return { inactive, tone, detail: parts.join(' · ') }
+}
+
 export type ToppingTagState = {
   /** Món bán kèm đã ngừng bán (Active = 0). */
   inactive: boolean
-  /** Còn 0 phần theo kho ⇒ cảnh báo. */
+  /** Còn 0 phần theo kho ⇒ hết hàng (`danger`). */
   out: boolean
+  /** Còn > 0 phần nhưng chạm mức cảnh báo tồn (`warning`). */
+  low: boolean
+  tone: TagStockTone
   portions: number | null
   detail: string
 }
@@ -74,6 +129,18 @@ export function toppingTagState(topping: ServiceTopping): ToppingTagState {
   const cap = toppingCapacity(topping)
   const inactive = topping.active === 0
   const out = cap.portions !== null && cap.portions <= 0
+  let low = false
+  if (!inactive && !out) {
+    if (cap.basis === 'material') {
+      const stock = toMilli(topping.materialStock)
+      const min = toMilli(topping.materialMinStock)
+      low = stock !== null && min !== null && min > 0 && stock <= min
+    } else if (cap.basis === 'inventory') {
+      const warn = topping.warningInventory ?? 0
+      low = warn > 0 && topping.inventory <= warn
+    }
+  }
+  const tone: TagStockTone = inactive ? 'normal' : out ? 'danger' : low ? 'warning' : 'normal'
   const parts = [topping.name]
   if (cap.basis === 'material') {
     parts.push(
@@ -86,7 +153,8 @@ export function toppingTagState(topping: ServiceTopping): ToppingTagState {
   if (topping.price > 0) parts.push(`${new Intl.NumberFormat('vi-VN').format(topping.price)} đ`)
   if (inactive) parts.push('đã ngừng bán')
   else if (out) parts.push('hết hàng')
-  return { inactive, out, portions: cap.portions, detail: parts.join(' · ') }
+  else if (low) parts.push('sắp hết')
+  return { inactive, out, low, tone, portions: cap.portions, detail: parts.join(' · ') }
 }
 
 export type ServiceStockView =
@@ -158,4 +226,143 @@ export function hasRecipeConfig(service: ServiceItem): boolean {
 /** Món có món bán kèm (bộ lọc "Có bán kèm"). Server cũ không trả `toppings` ⇒ false. */
 export function hasToppingConfig(service: ServiceItem): boolean {
   return (service.toppings?.length ?? 0) > 0
+}
+
+export type ServiceOrderStockStatus = {
+  view: ServiceStockView
+  soldOut: boolean
+  low: boolean
+  tone: TagStockTone
+  /** Chuỗi ngắn gắn sau giá/đơn vị trên thẻ món (vd "còn ~6 phần" hoặc "tồn 3"), null nếu không quản lý tồn & không công thức. */
+  stockText: string | null
+  detail: string | null
+}
+
+/**
+ * Trạng thái tồn kho tổng hợp cho màn gọi món:
+ * - tính hiệu dụng cả tồn thành phẩm lẫn số phần theo công thức (`serviceStockView`);
+ * - `soldOut` (`danger`): hết thành phẩm hoặc hết nguyên liệu công thức (0 phần);
+ * - `low` (`warning`): chạm `warningInventory` hoặc có nguyên liệu đang dùng trong công thức ở mức cảnh báo (`warning`/`danger`).
+ */
+export function serviceOrderStockStatus(service: ServiceItem): ServiceOrderStockStatus {
+  const view = serviceStockView(service)
+  const recipeWarning = (service.recipe ?? []).some((line) => {
+    const state = recipeTagState(line)
+    return !state.inactive && state.tone !== 'normal'
+  })
+
+  if (view.kind === 'managed') {
+    const soldOut = view.amount <= 0
+    const warn = service.warningInventory ?? 0
+    const low = !soldOut && ((warn > 0 && view.amount <= warn) || recipeWarning)
+    const tone: TagStockTone = soldOut ? 'danger' : low ? 'warning' : 'normal'
+    const stockText = view.detail
+      ? `còn ${formatAmount(view.amount)}${service.unit ? ` ${service.unit}` : ' phần'}`
+      : `tồn ${formatAmount(view.amount)}`
+    return { view, soldOut, low, tone, stockText, detail: view.detail }
+  }
+
+  if (view.kind === 'estimate') {
+    const soldOut = view.amount <= 0
+    let matWarning = false
+    let detail = view.detail
+    if (service.material && (!service.recipe || service.recipe.length === 0)) {
+      const stock = toMilli(service.material.stockQty)
+      const min = toMilli(service.material.minStockQty)
+      matWarning = !soldOut && stock !== null && min !== null && min > 0 && stock <= min
+      if (soldOut) detail = `${view.detail} (hết tồn)`
+      else if (matWarning && min !== null) {
+        detail = `${view.detail} · sắp hết (cảnh báo ≤ ${formatAmount(min / 1000)}${service.material.unit ? ` ${service.material.unit}` : ''})`
+      }
+    }
+    const low = !soldOut && (recipeWarning || matWarning)
+    const tone: TagStockTone = soldOut ? 'danger' : low ? 'warning' : 'normal'
+    const stockText = `còn ~${formatAmount(view.amount)}${view.unit ? ` ${view.unit}` : ''}`
+    return { view, soldOut, low, tone, stockText, detail }
+  }
+
+  return { view, soldOut: false, low: false, tone: 'normal', stockText: null, detail: null }
+}
+
+export type ServiceCatalogLookup = {
+  byId: Map<number, ServiceItem>
+  byName: Map<string, ServiceItem>
+}
+
+export function buildServiceLookup(services: readonly ServiceItem[] | undefined): ServiceCatalogLookup {
+  const byId = new Map<number, ServiceItem>()
+  const byName = new Map<string, ServiceItem>()
+  for (const s of services ?? []) {
+    byId.set(s.id, s)
+    const key = s.name.trim().toLocaleLowerCase('vi')
+    if (key && !byName.has(key)) byName.set(key, s)
+  }
+  return { byId, byName }
+}
+
+export type OrderLineStockInfo = {
+  service?: ServiceItem
+  tone: TagStockTone
+  badgeLabel: 'Hết' | 'Sắp hết' | null
+  detail: string | null
+  hasRecipe: boolean
+  /**
+   * Số còn lại khi đang "Sắp hết", dùng hiện icon cảnh báo ở cột số lượng; còn lại `null`.
+   * - Dòng chính: chỉ món quản lý tồn, KHÔNG công thức / không gắn nguyên liệu (hiện dưới ô số lượng).
+   * - Món kèm: số phần còn lại theo kho (hiện bên cạnh "× số lượng").
+   */
+  lowStock: { amount: number; unit: string } | null
+}
+
+/**
+ * Tra cứu trạng thái tồn + công thức cho một dòng trên màn hình Đơn dịch vụ (`/orders`).
+ * Ưu tiên tra theo `serviceId` (server mới), fallback theo tên (server cũ).
+ */
+export function orderLineStockInfo(
+  line: { serviceId?: number; serviceName: string; isTopping?: boolean; parentServiceId?: number; parentServiceName?: string },
+  lookup: ServiceCatalogLookup,
+): OrderLineStockInfo {
+  const nameKey = line.serviceName.trim().toLocaleLowerCase('vi')
+  const service = (line.serviceId && line.serviceId > 0 ? lookup.byId.get(line.serviceId) : undefined) ?? lookup.byName.get(nameKey)
+  const hasRecipe = (service?.recipe?.length ?? 0) > 0
+
+  if (line.isTopping) {
+    const parentKey = line.parentServiceName?.trim().toLocaleLowerCase('vi')
+    const parent =
+      (line.parentServiceId && line.parentServiceId > 0 ? lookup.byId.get(line.parentServiceId) : undefined) ??
+      (parentKey ? lookup.byName.get(parentKey) : undefined)
+    const toppingMeta = parent?.toppings?.find((t) =>
+      line.serviceId && line.serviceId > 0 ? t.serviceId === line.serviceId : t.name.trim().toLocaleLowerCase('vi') === nameKey,
+    )
+    if (toppingMeta) {
+      const state = toppingTagState(toppingMeta)
+      return {
+        service,
+        tone: state.tone,
+        badgeLabel: state.out ? 'Hết' : state.low ? 'Sắp hết' : null,
+        detail: state.detail,
+        hasRecipe,
+        // Món kèm: cảnh báo số phần còn lại (theo kho thành phẩm hoặc nguyên liệu gắn kèm) khi chạm mức cảnh báo.
+        lowStock: state.low && state.portions !== null ? { amount: state.portions, unit: '' } : null,
+      }
+    }
+  }
+
+  if (!service) {
+    return { service: undefined, tone: 'normal', badgeLabel: null, detail: null, hasRecipe: false, lowStock: null }
+  }
+
+  const status = serviceOrderStockStatus(service)
+  const plainManaged = !line.isTopping && service.inventoryManagement === 1 && !hasRecipeConfig(service)
+  return {
+    service,
+    tone: status.tone,
+    badgeLabel: status.soldOut ? 'Hết' : status.low ? 'Sắp hết' : null,
+    detail: status.detail ?? (status.stockText ? `${service.name}: ${status.stockText}` : null),
+    hasRecipe,
+    lowStock:
+      plainManaged && status.low && !status.soldOut
+        ? { amount: Math.max(0, service.inventory), unit: service.unit ?? '' }
+        : null,
+  }
 }

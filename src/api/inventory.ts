@@ -121,6 +121,8 @@ export type RecipeLine = {
   materialActive: number
   /** Tồn nguyên liệu hiện tại (decimal chuẩn) — CHỈ có ở `GET /services?include=recipe` (server mới), `/service/recipe-config` không trả. */
   stockQty?: string
+  /** Ngưỡng cảnh báo tối thiểu (decimal chuẩn) — CHỈ có ở `GET /services?include=recipe` (server mới). */
+  minStockQty?: string
 }
 
 export type ToppingLine = {

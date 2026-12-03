@@ -1,4 +1,4 @@
-import { apiGet } from './client'
+import { apiGet, apiPost } from './client'
 import type { RecipeLine } from './inventory'
 
 export type ServiceItem = {
@@ -61,6 +61,8 @@ export type ServiceMaterial = {
   unit: string
   /** Tồn nguyên liệu (decimal chuẩn, vd "12.500"). */
   stockQty: string
+  /** Ngưỡng cảnh báo tối thiểu của nguyên liệu (decimal chuẩn). Server cũ có thể chưa trả. */
+  minStockQty?: string
   active: number
 }
 
@@ -78,10 +80,14 @@ export type ServiceTopping = {
   inventoryManagement: number
   /** Tồn thành phẩm của món bán kèm — chỉ có nghĩa khi `inventoryManagement === 1`. */
   inventory: number
+  /** `-1` hoặc `0` = không cảnh báo; chỉ có nghĩa khi `inventoryManagement === 1` (server cũ có thể không trả). */
+  warningInventory?: number
   active: number
   materialName: string
   materialUnit: string
   materialStock: string
+  /** Ngưỡng cảnh báo tối thiểu của nguyên liệu gắn kèm (server cũ có thể không trả). */
+  materialMinStock?: string
   materialActive: number
 }
 
@@ -96,6 +102,31 @@ export function getServices() {
  */
 export function getServicesWithRecipe() {
   return apiGet<ServiceItem[]>('/services?include=recipe,topping')
+}
+
+export type ServiceToppingOption = {
+  optionId: number
+  name: string
+  priceModifier: number
+  isDefault: number
+  isCountable: number
+  maxQty: number
+  sortOrder: number
+  zRecipe: number
+  inventoryManagement: number
+  zMaterialId: number
+  toppingQty: string
+}
+
+export type ServiceToppingsResponse = {
+  supported: boolean
+  serviceId: number
+  selectType: 'SINGLE_SELECT' | 'MULTI_SELECT'
+  options: ServiceToppingOption[]
+}
+
+export function getServiceToppings(serviceId: number) {
+  return apiPost<ServiceToppingsResponse, { serviceId: number }>('/services/toppings', { serviceId })
 }
 
 export const servicesApi = {

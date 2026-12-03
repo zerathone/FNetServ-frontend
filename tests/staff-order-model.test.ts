@@ -11,10 +11,12 @@ import {
   availableMethods,
   buildCatalog,
   cartIssues,
+  cartLineKey,
   cartTotal,
   classifyStepFailure,
   describeSettled,
   failureActions,
+  flattenCreatedLines,
   foldText,
   isCounterGuest,
   listMachineTargets,
@@ -24,9 +26,11 @@ import {
   sameTarget,
   setCartQuantity,
   settleFingerprint,
+  settleItems,
   staffOrderFingerprint,
   staffOrderPayload,
   stockLimit,
+  toppingLimit,
   type CartLine,
   type StaffOrderTarget,
 } from '../src/features/orders/staffOrderModel.ts'
@@ -334,4 +338,131 @@ test('failureActions: ro rang => thu lai/doi cach/huy; mo ho + manual-fix => CHI
       })
     }
   }
+})
+
+// ---- công thức & món bán kèm (topping) ----
+
+test('stockLimit + toppingLimit: gioi han theo cong thuc va kho nguyen lieu topping', () => {
+  const recipeDish = service({
+    id: 20,
+    inventoryManagement: 0,
+    recipe: [
+      { materialId: 1, materialName: 'Mì', unit: 'gói', qty: '1.000', wastePercent: '0', materialActive: 1, stockQty: '4.000' },
+      { materialId: 2, materialName: 'Trứng', unit: 'quả', qty: '2.000', wastePercent: '0', materialActive: 1, stockQty: '5.000' },
+    ],
+  })
+  assert.equal(stockLimit(recipeDish), 2)
+
+  const hybridDish = service({ ...recipeDish, inventoryManagement: 1, inventory: 10 })
+  assert.equal(stockLimit(hybridDish), 2)
+
+  const topMat = {
+    serviceId: 30,
+    name: 'Xúc xích',
+    unit: 'cái',
+    price: 7000,
+    toppingQty: '1.000',
+    zMaterialId: 5,
+    inventoryManagement: 0,
+    inventory: 0,
+    active: 1,
+    materialName: 'Xúc xích',
+    materialUnit: 'cái',
+    materialStock: '4.000',
+    materialActive: 1,
+  }
+  assert.equal(toppingLimit(topMat, 3), 3)
+  assert.equal(toppingLimit({ ...topMat, materialStock: '0.500' }, 3), 0)
+  assert.equal(toppingLimit({ ...topMat, active: 0 }, 3), 0)
+})
+
+test('gio hang co topping: tach dong theo to hop topping, tinh tong va xoa dung dong', () => {
+  const dish = service({ id: 10, name: 'Mì trứng', price: 20_000 })
+  let cart: CartLine[] = []
+  cart = addToCart(cart, dish, 1, [{ serviceId: 91, quantity: 1, name: 'Xúc xích', price: 7_000 }])
+  cart = addToCart(cart, dish, 1, [{ serviceId: 92, quantity: 2, name: 'Trứng chiên', price: 5_000 }])
+  assert.equal(cart.length, 2)
+  assert.equal(cartTotal(cart, [dish]), 20_000 + 7_000 + 20_000 + 2 * 5_000)
+
+  const firstKey = cartLineKey(cart[0])
+  cart = setCartQuantity(cart, dish, 2, firstKey)
+  assert.equal(cart[0].quantity, 2)
+  assert.equal(cart[1].quantity, 1)
+
+  cart = removeFromCart(cart, dish.id, firstKey)
+  assert.equal(cart.length, 1)
+  assert.equal(cart[0].toppings?.[0].serviceId, 92)
+})
+
+test('cartIssues: bat thieu nguyen lieu gop chung giua cac mon trong gio', () => {
+  const noodle = { materialId: 1, materialName: 'Mì gói', unit: 'gói', qty: '1.000', wastePercent: '0', materialActive: 1, stockQty: '2.000' }
+  const a = service({ id: 1, name: 'Mì trứng', recipe: [noodle] })
+  const b = service({ id: 2, name: 'Mì bò', recipe: [noodle] })
+  const cart: CartLine[] = [
+    { serviceId: 1, quantity: 2 },
+    { serviceId: 2, quantity: 1 },
+  ]
+  const issues = cartIssues(cart, [a, b])
+  assert.equal(issues.length, 1)
+  assert.equal(issues[0].reason, 'stock')
+  assert.match(issues[0].name, /Mì gói/)
+})
+
+test('staffOrderPayload + fingerprint + settleItems voi topping', () => {
+  const cartA: CartLine[] = [
+    {
+      serviceId: 10,
+      quantity: 1,
+      toppings: [
+        { serviceId: 92, quantity: 2 },
+        { serviceId: 91, quantity: 1 },
+      ],
+    },
+  ]
+  const payload = staffOrderPayload(member, cartA, 'idem-top')
+  assert.deepEqual(payload.items, [
+    {
+      serviceId: 10,
+      quantity: 1,
+      toppings: [
+        { serviceId: 91, quantity: 1 },
+        { serviceId: 92, quantity: 2 },
+      ],
+    },
+  ])
+
+  const cartB: CartLine[] = [
+    {
+      serviceId: 10,
+      quantity: 1,
+      toppings: [{ serviceId: 91, quantity: 1 }, { serviceId: 92, quantity: 1 }],
+    },
+  ]
+  assert.notEqual(
+    JSON.stringify(staffOrderFingerprint(member, cartA)),
+    JSON.stringify(staffOrderFingerprint(member, cartB)),
+  )
+
+  const resp = created({
+    items: [
+      {
+        detailId: 101,
+        serviceId: 10,
+        quantity: 1,
+        amount: 20_000,
+        toppings: [{ detailId: 102, serviceId: 91, quantity: 1, amount: 7_000 }],
+      },
+    ],
+  })
+  assert.deepEqual(
+    flattenCreatedLines(resp).map((l) => [l.detailId, l.isTopping]),
+    [
+      [101, false],
+      [102, true],
+    ],
+  )
+  assert.deepEqual(settleItems(resp), [
+    { detailId: 101, quantity: 1, amount: 20_000 },
+    { detailId: 102, quantity: 1, amount: 7_000 },
+  ])
 })

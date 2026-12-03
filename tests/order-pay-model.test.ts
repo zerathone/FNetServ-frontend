@@ -5,6 +5,7 @@ import {
   MACHINE_STATUS,
   SERVICE_EXCEPT_RIGHT,
   USER_GROUP,
+  acceptedUnpaidGates,
   classifyPayError,
   classifyPayResult,
   describeAlertReason,
@@ -14,6 +15,8 @@ import {
   payGates,
   payItems,
   payPayload,
+  primaryAcceptedUnpaidAction,
+  primaryServiceAction,
   removeAlert,
   upsertAlert,
   type DeductAlert,
@@ -245,4 +248,48 @@ test('khach vang lai tai quay (dong treo cua "Goi mon ho"): chi thu tien mat ken
   assert.equal(dryRunPayload('cash', seated, 5).paymentMethod, 'cash')
   assert.equal(dryRunPayload('cash', seated, 5).hostName, 'PC-07')
   assert.equal(dryRunPayload('cash', orderOf(), 5).paymentMethod, 'cash')
+})
+
+test('primaryServiceAction / primaryAcceptedUnpaidAction: nut chinh khop phuong thuc va loai don', () => {
+  // Don thuong chua chon hinh thuc => Thanh toan la primary
+  const zeroOrder = orderOf({ servicePaid: 0 })
+  assert.equal(primaryServiceAction(zeroOrder, payGates(zeroOrder, member, true)), 'cash')
+
+  // Don khach chon can tru (ServicePaid=5) => Can tru la primary
+  const deductOrder = orderOf({ servicePaid: 5 })
+  assert.equal(primaryServiceAction(deductOrder, payGates(deductOrder, member, true)), 'deduct')
+
+  // Don khach chon tien mat (ServicePaid=4) => Thanh toan la primary
+  const cashOrder = orderOf({ servicePaid: 4 })
+  assert.equal(primaryServiceAction(cashOrder, payGates(cashOrder, member, true)), 'cash')
+
+  // Khach vang lai chua gan tai khoan (khong thu ngay duoc, chi duyet) => Chap nhan la primary
+  const walkIn = orderOf({ userId: 0 })
+  assert.equal(primaryServiceAction(walkIn, payGates(walkIn, member, true)), 'accept')
+
+  // May ngat ket noi => khong co nut thu/duyet nao kha dung
+  assert.equal(primaryServiceAction(zeroOrder, payGates(zeroOrder, { ...member, status: MACHINE_STATUS.DISCONNECT }, true)), null)
+
+  // Don da duyet chua thu: can tru => Can tru primary; tien mat / mac dinh => Thanh toan primary
+  assert.equal(
+    primaryAcceptedUnpaidAction(
+      { lockedMethod: 'deduct' },
+      acceptedUnpaidGates({ lockedMethod: 'deduct', hostName: 'PC01' }, true),
+    ),
+    'deduct',
+  )
+  assert.equal(
+    primaryAcceptedUnpaidAction(
+      { lockedMethod: 'cash' },
+      acceptedUnpaidGates({ lockedMethod: 'cash', hostName: 'PC01' }, true),
+    ),
+    'cash',
+  )
+  assert.equal(
+    primaryAcceptedUnpaidAction(
+      { lockedMethod: null },
+      acceptedUnpaidGates({ lockedMethod: null, hostName: 'PC01' }, true),
+    ),
+    'cash',
+  )
 })
