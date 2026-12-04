@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardText, DownloadSimple, MagnifyingGlass, UploadSimple } from '@phosphor-icons/react'
 import { getMaterials, toggleMaterialActive, type MaterialRow } from '../../api/inventory'
+import { getServicesWithRecipe } from '../../api/services'
 import {
   Button,
   FilterHeaderCell,
@@ -18,6 +19,8 @@ import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
 import { MaterialBatchDialog } from './MaterialBatchDialog'
 import { MaterialEditor, StockDialog } from './MaterialDialogs'
+import { buildMaterialUsage } from './materialUsageModel'
+import { MaterialUsageTags } from './MaterialUsageTags'
 import {
   describeInventoryError,
   formatQty,
@@ -84,6 +87,11 @@ export function MaterialsTab() {
     },
     onError: (error) => pushToast(describeInventoryError(error), 'error'),
   })
+
+  // Món đang dùng từng nguyên liệu: đảo từ công thức của danh sách món (cùng khoá với trang Dịch vụ ⇒ dùng chung cache).
+  // Lỗi / server cũ chưa trả `recipe` ⇒ cột chỉ hiện "—", không ảnh hưởng danh sách nguyên liệu.
+  const servicesQuery = useQuery({ queryKey: ['services', 'catalog'], queryFn: getServicesWithRecipe })
+  const usageByMaterial = useMemo(() => buildMaterialUsage(servicesQuery.data ?? []), [servicesQuery.data])
 
   const source = useMemo(() => query.data?.rows ?? [], [query.data])
   const counts = useMemo(() => {
@@ -291,6 +299,7 @@ export function MaterialsTab() {
                   menuLabel="Lọc theo trạng thái tồn"
                   clearLabel="Bỏ lọc trạng thái tồn"
                 />
+                <th>Dùng trong món</th>
                 <th className="inv-table__sale">Đang dùng</th>
                 <th aria-label="Thao tác" />
               </tr>
@@ -332,6 +341,9 @@ export function MaterialsTab() {
                     <StatusBadge tone={STATE_TONE[materialStockState(m)]}>
                       {MATERIAL_STOCK_LABEL[materialStockState(m)]}
                     </StatusBadge>
+                  </td>
+                  <td>
+                    <MaterialUsageTags usages={usageByMaterial.get(m.materialId) ?? []} />
                   </td>
                   <td className="inv-table__sale">
                     <span

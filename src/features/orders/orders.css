@@ -88,10 +88,84 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--space-1);
-  flex: 1;
+  /* Phần CHÍNH: giãn chiếm hết chỗ trống, cỡ cơ sở = nội dung (không xuống dòng) để dải "Top món" nhường chỗ trước. */
+  flex: 1 1 auto;
   border-left: 1px solid var(--color-border-default);
   padding-left: var(--space-2);
 }
+
+/* Dải "Top món" bên phải mỗi thanh thống kê (phần PHỤ nên co gọn theo nội dung): cột icon (căn giữa cả hai chiều) + lưới tag
+   (số thứ tự, tên món, số lượng). Tag xếp theo thứ tự ưu tiên TRÁI → PHẢI rồi TRÊN → DƯỚI (flex-wrap): đủ chỗ thì nằm một hàng,
+   dải bị co hẹp thì tự xuống thêm hàng (không bóp tag). Mỗi tag tối đa 10rem — tên dài cắt bằng "…" (tooltip xem đủ). */
+.order-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  /* Phần PHỤ: không giãn, và khi thanh bị co thì CO TRƯỚC (hệ số co 100 ≫ 1 của `.order-summary__breakdown`) — dải chính bên trái
+     chỉ bị ép xuống dòng khi dải này đã co hết cỡ. Chỉ có trần (max-width), không có sàn (min-width: 0). */
+  flex: 0 100 auto;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 40%;
+  margin-left: auto;
+  border-left: 1px solid var(--color-border-default);
+  padding-left: var(--space-2);
+}
+
+.order-top__label {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  cursor: help;
+}
+
+.order-top--paid .order-top__label { color: var(--color-success); }
+.order-top--pending .order-top__label { color: var(--color-warning); }
+
+.order-top__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block: var(--space-1);
+  overflow: hidden;
+}
+
+.order-top__tag {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 10rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.25rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.order-top__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.order-top__qty {
+  flex: none;
+  font-weight: 700;
+}
+
+.order-top--paid .order-top__qty { color: var(--color-success); }
+.order-top--pending .order-top__qty { color: var(--color-warning); }
 
 /* Hint số tiền tổng bên dưới label "Đơn chờ" */
 .order-summary__total-hint {
@@ -603,6 +677,12 @@
   width: 100%;
 }
 
+/* Cảnh báo đơn chờ quá ngưỡng nằm cùng hàng với ô tìm kiếm, chiếm phần còn lại; hẹp thì xuống hàng dưới. */
+.order-filters__alert {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
 .order-panel {
   min-height: 20rem;
   display: grid;
@@ -1002,6 +1082,16 @@
 
   .order-summary__card {
     flex-direction: column;
+  }
+
+  .order-top {
+    flex: none;
+    max-width: none;
+    margin-left: 0;
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--color-border-default);
+    padding-top: var(--space-2);
   }
 
   .order-summary__breakdown {

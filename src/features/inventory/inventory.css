@@ -124,6 +124,19 @@
   vertical-align: middle;
 }
 
+/* Cột "Dùng trong món": tag món xuống dòng khi hẹp (tag dùng kiểu `.service-recipe__tag` của services.css). */
+.inv-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 12rem;
+}
+
+.inv-usage .inv-usage__tag {
+  max-width: 16rem;
+}
+
 .inv-table__actions {
   display: flex;
   flex-wrap: wrap;

@@ -95,6 +95,8 @@ import {
   type TagStockTone,
 } from '../services/serviceStockEstimate'
 import { StaffOrderDialog } from './StaffOrderDialog'
+import { OrderTopServices } from './OrderTopServices'
+import { completedLinesInWindow, topServicesByQuantity } from './orderTopModel'
 import '../services/services.css'
 import './orders.css'
 import './staffOrder.css'
@@ -1020,6 +1022,27 @@ export function OrderWorkspace() {
   // tổng "Doanh thu". Chỉ đổi cách hiển thị tổng trên máy này; số liệu từng hình thức và báo cáo không đổi.
   const deductInRevenue = useRevenuePrefs((state) => state.deductInRevenue)
   const setDeductInRevenue = useRevenuePrefs((state) => state.setDeductInRevenue)
+  // Top món: thanh trên = dòng đã thu trong CÙNG khung với ô Doanh thu (ca / 24 giờ, cùng quy tắc cấn trừ); thanh dưới = mọi dòng
+  // đang nằm trong tổng "Đơn chờ" (đơn thường + topping, đã chấp nhận chưa thu, đã trả QR chờ món), theo ô lọc máy/khách như tổng đó.
+  const topPaidServices = useMemo(
+    () =>
+      topServicesByQuantity(
+        completedLinesInWindow(completedTodayQuery.data ?? [], {
+          shiftStart: isShiftWindow(completedStats?.windowSource) ? completedStats?.shiftStart : undefined,
+          deductInRevenue,
+        }),
+      ),
+    [completedTodayQuery.data, completedStats?.windowSource, completedStats?.shiftStart, deductInRevenue],
+  )
+  const topPendingServices = useMemo(
+    () =>
+      topServicesByQuantity([
+        ...groupedOrders.flatMap((order) => [order, ...order.children]),
+        ...qrGroups.flatMap((group) => group.lines),
+        ...acceptedUnpaidGroups.flatMap((group) => group.lines),
+      ]),
+    [groupedOrders, qrGroups, acceptedUnpaidGroups],
+  )
   const deductRow = completedStats?.completed.byType.find((row) => row.key === 'deduct')
   const revenueAmount = completedStats
     ? completedStats.completed.amount - (deductInRevenue ? 0 : (deductRow?.amount ?? 0))
@@ -1207,6 +1230,8 @@ export function OrderWorkspace() {
               </div>
             </div>
           ) : null}
+          <OrderTopServices label="Top thanh toán" items={topPaidServices} tone="paid" />
+
         </div>
 
         <div className="order-summary__card">
@@ -1268,6 +1293,7 @@ export function OrderWorkspace() {
               <strong>{qrGroups.length}</strong>
             </button>
           </div>
+          <OrderTopServices label="Top đang yêu cầu" items={topPendingServices} tone="pending" />
         </div>
       </div>
 
@@ -1338,6 +1364,15 @@ export function OrderWorkspace() {
             Xóa bộ lọc
           </Button>
         ) : null}
+        {/* Cảnh báo đơn chờ quá ngưỡng đỏ: cùng hàng với ô tìm kiếm (chỉ khi đang hiện danh sách đơn chờ, như trước). */}
+        {showServicePanel && overDanger.total > 0 ? (
+          <div className="order-filters__alert">
+            <InlineAlert tone="warning">
+              Có {overDanger.total} đơn chờ quá {queueCfg.danger} phút
+              {overDanger.holding > 0 ? ` (${overDanger.holding} đơn đang giữ nguyên liệu)` : ''}.
+            </InlineAlert>
+          </div>
+        ) : null}
       </div>
 
       {showServicePanel ? (
@@ -1396,12 +1431,6 @@ export function OrderWorkspace() {
             </div>
           ) : null}
 
-          {overDanger.total > 0 ? (
-            <InlineAlert tone="warning">
-              Có {overDanger.total} đơn chờ quá {queueCfg.danger} phút
-              {overDanger.holding > 0 ? ` (${overDanger.holding} đơn đang giữ nguyên liệu)` : ''}.
-            </InlineAlert>
-          ) : null}
           {servicesQuery.isLoading || acceptedUnpaidQuery.isLoading ? (
             <StateView title="Đang tải đơn chờ" />
           ) : servicesQuery.isError ? (
