@@ -438,9 +438,24 @@ function getExactUser(items: UserAccount[] | undefined, machine: WorkstationRunt
   )
 }
 
+// Lý do server trả về khi KHÔNG gửi được lệnh tới 1 máy (WsControlResult.reason) — nói rõ cho thu ngân
+// thay vì chỉ "n/m máy thành công". Mã lạ: hiện nguyên mã để còn tra log.
+const WS_FAILURE_REASON_LABEL: Record<string, string> = {
+  offline: 'máy không kết nối',
+  not_available: 'máy chưa ở trạng thái Sẵn sàng',
+  send_failed: 'gửi lệnh thất bại',
+}
+
 function resultMessage(results: WsControlResult[]) {
   const succeeded = results.filter((item) => item.ok).length
-  return `${succeeded}/${results.length} máy nhận lệnh thành công`
+  const base = `${succeeded}/${results.length} máy nhận lệnh thành công`
+  const failed = results.filter((item) => !item.ok)
+  if (failed.length === 0) return base
+  const shown = failed
+    .slice(0, 3)
+    .map((item) => `${item.hostName}: ${WS_FAILURE_REASON_LABEL[item.reason] ?? (item.reason || 'không rõ lý do')}`)
+  const more = failed.length > shown.length ? ` (+${failed.length - shown.length} máy khác)` : ''
+  return `${base}. Không gửi được — ${shown.join('; ')}${more}`
 }
 
 const GROUP_CHART_ORIENTATION_STORAGE_KEY = 'fnet.workstations.group-chart-orientation.v2'

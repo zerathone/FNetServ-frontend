@@ -63,6 +63,7 @@ export function ToastHost() {
 
   return (
     <div
+      className="toast-host"
       style={{
         position: 'fixed',
         top: 16,

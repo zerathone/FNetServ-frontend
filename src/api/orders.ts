@@ -3,6 +3,8 @@ import { withShiftScope, type ShiftScope, type StatsWindowSource } from '../feat
 
 export type PendingOrder = {
   serviceDetailId: number
+  /** servicetb.ServiceId — dùng để tra công thức / tồn kho chính xác. Server cũ có thể chưa trả. */
+  serviceId?: number
   userId: number
   userName: string
   serviceName: string
@@ -267,10 +269,24 @@ export type StaffOrderPayload = {
   /** ≤ 50 ký tự (`paymenttb.zOid`) — xem `lib/idempotency.ts`. */
   idem: string
   /** Server KHÔNG nhận giá/số tiền từ client — chỉ serviceId + số lượng 1..99, tối đa 50 dòng. */
-  items: Array<{ serviceId: number; quantity: number }>
+  items: Array<{
+    serviceId: number
+    quantity: number
+    toppings?: Array<{ serviceId: number; quantity: number }>
+  }>
 }
 
-export type StaffOrderLine = { detailId: number; serviceId: number; quantity: number; amount: number }
+export type StaffOrderToppingLine = { detailId: number; serviceId: number; quantity: number; amount: number }
+
+export type StaffOrderLine = {
+  detailId: number
+  serviceId: number
+  quantity: number
+  amount: number
+  isTopping?: number
+  parentDetailId?: number
+  toppings?: StaffOrderToppingLine[]
+}
 
 /** Tạo dòng `Accept=0, ServicePaid=0` — CHƯA có phiếu, CHƯA trừ kho. `detailId` đi tiếp bước 2. */
 export type StaffOrderResponse = {

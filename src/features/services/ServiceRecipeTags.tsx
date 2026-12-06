@@ -1,7 +1,6 @@
-import { CookingPot, Plus } from '@phosphor-icons/react'
-import type { RecipeLine } from '../../api/inventory'
+import { CookingPot, LineVertical, Plus } from '@phosphor-icons/react'
 import type { ServiceItem } from '../../api/services'
-import { toppingTagState } from './serviceStockEstimate'
+import { formatAmount, recipeTagState, toppingTagState, worstTagTone, type TagStockTone } from './serviceStockEstimate'
 
 // Tối đa bao nhiêu tag hiện thẳng trên dòng; phần còn lại gộp vào tag "+N" (rê chuột xem đủ).
 const MAX_TAGS = 3
@@ -13,15 +12,15 @@ function formatQty(raw: string) {
   return Number.isFinite(value) ? new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(value) : raw
 }
 
-function describeLine(line: RecipeLine) {
-  const parts = [`${line.materialName}: ${formatQty(line.qty)}${line.unit ? ` ${line.unit}` : ''}`]
-  if (Number(line.wastePercent) > 0) parts.push(`hao hụt ${formatQty(line.wastePercent)}%`)
-  if (line.materialActive === 0) parts.push('nguyên liệu đã ngừng dùng')
-  return parts.join(' · ')
+function toneClass(tone: TagStockTone): string {
+  if (tone === 'danger') return 'is-danger'
+  if (tone === 'warning') return 'is-warning'
+  return ''
 }
 
 /**
  * Công thức thu gọn của món: icon nồi + mỗi nguyên liệu một tag `<số lượng> x <tên nguyên liệu>`, dồn phải.
+ * Nguyên liệu hết tồn / không đủ 1 phần tô `danger`, chạm mức cảnh báo tô `warning`, ngừng dùng gạch ngang.
  *
  * Dữ liệu đến cùng danh sách (`GET /services?include=recipe`, server gộp 1 câu SQL) — component này KHÔNG gọi mạng.
  * `service.recipe` rỗng/`undefined` (món chưa có công thức, dòng hệ thống, server cũ chưa trả field) ⇒ không hiện gì.
@@ -31,20 +30,39 @@ export function ServiceRecipeTags({ service }: { service: ServiceItem }) {
   if (lines.length === 0) return null
   const shown = lines.slice(0, MAX_TAGS)
   const hidden = lines.slice(MAX_TAGS)
+  const hiddenStates = hidden.map(recipeTagState)
+  const moreTone = worstTagTone(hiddenStates.map((s) => s.tone))
 
   return (
     <div className="service-recipe" role="group" aria-label="Công thức">
-      {shown.map((line) => (
-        <span
-          className={`service-recipe__tag${line.materialActive === 0 ? ' is-inactive' : ''}`}
-          key={line.materialId}
-          title={describeLine(line)}
-        >
-          {formatQty(line.qty)} x {line.materialName}
-        </span>
-      ))}
+      {shown.map((line) => {
+        const state = recipeTagState(line)
+        const remaining =
+          !state.inactive && state.tone === 'warning' && line.stockQty !== undefined
+            ? formatQty(line.stockQty)
+            : null
+        const classes = ['service-recipe__tag', state.inactive ? 'is-inactive' : toneClass(state.tone)]
+          .filter(Boolean)
+          .join(' ')
+        return (
+          <span className={classes} key={line.materialId} title={state.detail}>
+            <span className="service-recipe__tag-label">
+              {formatQty(line.qty)} x {line.materialName}
+            </span>
+            {remaining !== null ? (
+              <>
+                <LineVertical className="service-recipe__sep" size={12} weight="bold" aria-hidden="true" />
+                <span className="service-recipe__tag-stock">{remaining}</span>
+              </>
+            ) : null}
+          </span>
+        )
+      })}
       {hidden.length > 0 ? (
-        <span className="service-recipe__tag service-recipe__tag--more" title={hidden.map(describeLine).join('\n')}>
+        <span
+          className={['service-recipe__tag', 'service-recipe__tag--more', toneClass(moreTone)].filter(Boolean).join(' ')}
+          title={hiddenStates.map((s) => s.detail).join('\n')}
+        >
           +{hidden.length}
         </span>
       ) : null}
@@ -56,7 +74,7 @@ export function ServiceRecipeTags({ service }: { service: ServiceItem }) {
 
 /**
  * Món bán kèm của món (user chốt 2026-11-25): mỗi món một tag `<tên>` + icon dấu cộng (`Plus`) cuối dòng, dồn phải; hết hàng theo kho
- * (nguyên liệu gắn kèm hoặc tồn thành phẩm) ⇒ tag cảnh báo, món bán kèm đã ngừng bán ⇒ gạch ngang. Rê chuột xem tồn / giá.
+ * (nguyên liệu gắn kèm hoặc tồn thành phẩm) ⇒ tag `danger`, chạm ngưỡng cảnh báo ⇒ `warning`, ngừng bán ⇒ gạch ngang. Rê chuột xem tồn / giá.
  * KHÔNG gọi mạng: dữ liệu đến cùng danh sách (`?include=topping`). `toppings` rỗng/`undefined` ⇒ không hiện gì.
  */
 export function ServiceToppingTags({ service }: { service: ServiceItem }) {
@@ -64,23 +82,34 @@ export function ServiceToppingTags({ service }: { service: ServiceItem }) {
   if (toppings.length === 0) return null
   const shown = toppings.slice(0, MAX_TOPPING_TAGS)
   const hidden = toppings.slice(MAX_TOPPING_TAGS)
+  const hiddenStates = hidden.map(toppingTagState)
+  const moreTone = worstTagTone(hiddenStates.map((s) => s.tone))
+
   return (
     <div className="service-topping" role="group" aria-label="Món bán kèm">
       {shown.map((topping) => {
         const state = toppingTagState(topping)
-        const classes = ['service-recipe__tag', 'service-topping__tag']
-        if (state.inactive) classes.push('is-inactive')
-        else if (state.out) classes.push('is-out')
+        const classes = ['service-recipe__tag', 'service-topping__tag', state.inactive ? 'is-inactive' : toneClass(state.tone)]
+          .filter(Boolean)
+          .join(' ')
+        // Như tag công thức: chỉ hiện "| <còn lại>" khi chạm mức cảnh báo (số phần còn theo kho).
+        const remaining = !state.inactive && state.low && state.portions !== null ? formatAmount(state.portions) : null
         return (
-          <span className={classes.join(' ')} key={topping.serviceId} title={state.detail}>
-            {topping.name}
+          <span className={classes} key={topping.serviceId} title={state.detail}>
+            <span className="service-recipe__tag-label">{topping.name}</span>
+            {remaining !== null ? (
+              <>
+                <LineVertical className="service-recipe__sep" size={12} weight="bold" aria-hidden="true" />
+                <span className="service-recipe__tag-stock">{remaining}</span>
+              </>
+            ) : null}
           </span>
         )
       })}
       {hidden.length > 0 ? (
         <span
-          className="service-recipe__tag service-recipe__tag--more"
-          title={hidden.map((topping) => toppingTagState(topping).detail).join('\n')}
+          className={['service-recipe__tag', 'service-recipe__tag--more', toneClass(moreTone)].filter(Boolean).join(' ')}
+          title={hiddenStates.map((s) => s.detail).join('\n')}
         >
           +{hidden.length}
         </span>

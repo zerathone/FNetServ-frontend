@@ -182,6 +182,41 @@ export function acceptedUnpaidGates(
   return { cashReason, deductReason }
 }
 
+export type ServicePrimaryAction = 'accept' | 'cash' | 'deduct' | null
+
+/**
+ * Nút chính (`variant="primary"`) của thẻ đơn dịch vụ đang chờ:
+ * - khách đã chọn cấn trừ và cấn trừ khả dụng ⇒ `deduct`;
+ * - tiền mặt khả dụng ⇒ `cash`;
+ * - chỉ cấn trừ khả dụng ⇒ `deduct`;
+ * - không thu tiền ngay được nhưng duyệt được (vd khách vãng lai chưa gắn tài khoản) ⇒ `accept`.
+ */
+export function primaryServiceAction(
+  order: Pick<GroupedOrder, 'servicePaid'>,
+  gates: PayGates,
+): ServicePrimaryAction {
+  if (order.servicePaid === SERVICE_PAID_DEDUCT && gates.deduct.enabled) return 'deduct'
+  if (gates.cash.enabled) return 'cash'
+  if (gates.deduct.enabled) return 'deduct'
+  if (gates.accept.enabled) return 'accept'
+  return null
+}
+
+export type AcceptedUnpaidPrimaryAction = 'cash' | 'deduct' | null
+
+/** Nút chính (`variant="primary"`) của thẻ đơn đã duyệt chưa thu tiền: ưu tiên phương thức khách chọn hoặc khả dụng. */
+export function primaryAcceptedUnpaidAction(
+  group: { lockedMethod: 'cash' | 'deduct' | null },
+  gates: { cashReason?: string; deductReason?: string },
+): AcceptedUnpaidPrimaryAction {
+  const canCash = !gates.cashReason
+  const canDeduct = !gates.deductReason
+  if (group.lockedMethod === 'deduct' && canDeduct) return 'deduct'
+  if (canCash) return 'cash'
+  if (canDeduct) return 'deduct'
+  return null
+}
+
 /** Dòng gửi `/service/payrequest`: món chính + topping cùng một lần (parity Qt `expandSelectedRows`). */
 export function payItems(order: GroupedOrder, overrides: QtyOverrides = {}) {
   return [order, ...order.children].map((line) => ({

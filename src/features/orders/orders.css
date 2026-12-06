@@ -88,10 +88,84 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--space-1);
-  flex: 1;
+  /* Phần CHÍNH: giãn chiếm hết chỗ trống, cỡ cơ sở = nội dung (không xuống dòng) để dải "Top món" nhường chỗ trước. */
+  flex: 1 1 auto;
   border-left: 1px solid var(--color-border-default);
   padding-left: var(--space-2);
 }
+
+/* Dải "Top món" bên phải mỗi thanh thống kê (phần PHỤ nên co gọn theo nội dung): cột icon (căn giữa cả hai chiều) + lưới tag
+   (số thứ tự, tên món, số lượng). Tag xếp theo thứ tự ưu tiên TRÁI → PHẢI rồi TRÊN → DƯỚI (flex-wrap): đủ chỗ thì nằm một hàng,
+   dải bị co hẹp thì tự xuống thêm hàng (không bóp tag). Mỗi tag tối đa 10rem — tên dài cắt bằng "…" (tooltip xem đủ). */
+.order-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  /* Phần PHỤ: không giãn, và khi thanh bị co thì CO TRƯỚC (hệ số co 100 ≫ 1 của `.order-summary__breakdown`) — dải chính bên trái
+     chỉ bị ép xuống dòng khi dải này đã co hết cỡ. Chỉ có trần (max-width), không có sàn (min-width: 0). */
+  flex: 0 100 auto;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 40%;
+  margin-left: auto;
+  border-left: 1px solid var(--color-border-default);
+  padding-left: var(--space-2);
+}
+
+.order-top__label {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  cursor: help;
+}
+
+.order-top--paid .order-top__label { color: var(--color-success); }
+.order-top--pending .order-top__label { color: var(--color-warning); }
+
+.order-top__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block: var(--space-1);
+  overflow: hidden;
+}
+
+.order-top__tag {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 10rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.25rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.order-top__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.order-top__qty {
+  flex: none;
+  font-weight: 700;
+}
+
+.order-top--paid .order-top__qty { color: var(--color-success); }
+.order-top--pending .order-top__qty { color: var(--color-warning); }
 
 /* Hint số tiền tổng bên dưới label "Đơn chờ" */
 .order-summary__total-hint {
@@ -439,14 +513,43 @@
    nên không còn tranh chỗ ngang như cách cũ (ô ± từng phải ép cả dòng xuống cột dọc để không đụng
    tên món). Căn giữa theo chiều dọc vì cột phải thường chỉ có 1 dòng, ngắn hơn cột trái (tên+giá). */
 .order-card__line {
-  align-items: center;
+  align-items: start;
 }
 
 .order-card__line-main {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
+}
+
+.order-card__line-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  min-width: 0;
+}
+
+.order-card__line-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+}
+
+.order-card__recipe {
+  margin-top: 2px;
+  min-width: 0;
+}
+
+.order-card__recipe .service-recipe {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.order-card__recipe .service-recipe__icon {
+  order: -1;
 }
 
 /* Q-SEC2-1: cảnh báo đơn giá thấp hơn bảng giá — xuống dòng trên màn hẹp, không cắt chữ. */
@@ -471,6 +574,32 @@
   gap: 1px;
   flex-shrink: 0;
   text-align: right;
+}
+
+/* Cảnh báo tồn kho thấp (món quản lý tồn, không công thức, không phải món kèm) — dòng dưới ô số lượng. */
+.order-card__line-qty .order-card__low-stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Món kèm sắp hết: "× SL | ⚠ Còn N" trên cùng một hàng, ngăn cách bằng vạch dọc. */
+.order-card__line-qty--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.order-card__line-qty .order-card__low-stock--sep {
+  margin-top: 0;
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-border-default);
 }
 
 /* Không còn thành tiền ngay dưới -- số lượng là nội dung chính của cột này nên cho to/đậm hơn mức
@@ -529,30 +658,6 @@
   appearance: none;
 }
 
-/* task topping-kho R1: món có topping/công thức — ô số lượng hiện nhưng khóa, kèm lý do bên dưới dòng món. */
-.order-qty--locked .order-qty__input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.order-card__qty-note {
-  margin: 2px 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  text-align: right;
-}
-
-/* task topping-kho W1: đơn qtyLocked đã chờ quá ngưỡng đỏ — nguyên liệu đã trừ vẫn bị giữ. */
-.order-card__holds-material {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  color: var(--color-danger);
-  background: var(--color-danger-surface);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-}
-
 .order-confirm-ack {
   display: flex;
   align-items: center;
@@ -570,6 +675,12 @@
 .order-search {
   max-width: 26rem;
   width: 100%;
+}
+
+/* Cảnh báo đơn chờ quá ngưỡng nằm cùng hàng với ô tìm kiếm, chiếm phần còn lại; hẹp thì xuống hàng dưới. */
+.order-filters__alert {
+  flex: 1 1 18rem;
+  min-width: 0;
 }
 
 .order-panel {
@@ -641,16 +752,36 @@
 .order-card {
   min-width: 0;
   display: grid;
-  /* Cột món (thứ 3) có TRẦN 16rem -- không giãn chiếm hết chỗ trống; phần dư chia cho danh tính, tổng đơn
-     và tiến trình (các cột nhiều thông tin) bằng fr. */
-  grid-template-columns: 1.25rem minmax(6.5rem, 9rem) minmax(12rem, 16rem) minmax(9rem, 10rem) minmax(12rem, 1fr) 7.5rem;
+  /* Cột món (thứ 3) đủ rộng để chứa tên món + tag công thức/nguyên liệu + trạng thái topping mà không ép chật. */
+  grid-template-columns: 1.25rem minmax(7rem, 9.5rem) minmax(16rem, 1.35fr) minmax(9rem, 10.5rem) minmax(11rem, 0.9fr) 7.75rem;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
   background: var(--color-surface-default);
   box-shadow: var(--shadow-sm);
+  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+
+.order-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.order-card.has-stock-warning {
+  border-color: color-mix(in srgb, var(--color-warning) 42%, var(--color-border-default));
+  box-shadow: var(--shadow-sm), inset 3px 0 0 var(--color-warning);
+}
+
+.order-card.has-stock-danger {
+  border-color: color-mix(in srgb, var(--color-danger) 48%, var(--color-border-default));
+  box-shadow: var(--shadow-sm), inset 3px 0 0 var(--color-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-card {
+    transition: none;
+  }
 }
 
 /* Ô chọn: cột đúng bằng bề rộng checkbox toàn cục (1.25rem, controls.css); cột danh tính kéo sang trái
@@ -776,8 +907,9 @@
 }
 
 .order-card__items {
-  padding-left: var(--space-2);
+  padding-left: var(--space-3);
   border-left: 1px solid var(--color-border-default);
+  gap: var(--space-1);
 }
 
 .order-card__items > div {
@@ -787,12 +919,62 @@
 }
 
 .order-card__topping {
+  margin-left: 2px;
   padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border-default);
   color: var(--color-text-secondary);
 }
 
 .order-card__topping strong {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
   font-weight: 550;
+}
+
+.order-card__topping .order-card__line-title {
+  align-items: baseline;
+}
+
+.order-card__topping .order-card__topping-price {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.order-card__topping .order-card__topping-price::before {
+  content: '·';
+  margin-right: var(--space-2);
+  opacity: 0.7;
+}
+
+.order-card__topping .order-card__line-qty-value {
+  font-size: var(--font-size-md) !important;
+  font-weight: 600;
+}
+
+.order-card__topping--warning {
+  border-left-color: var(--color-warning);
+}
+
+.order-card__topping--warning strong {
+  color: var(--color-warning);
+}
+
+.order-card__topping--warning .order-card__line-qty-value {
+  color: var(--color-warning) !important;
+}
+
+.order-card__topping--danger {
+  border-left-color: var(--color-danger);
+}
+
+.order-card__topping--danger strong {
+  color: var(--color-danger-text);
+}
+
+.order-card__topping--danger .order-card__line-qty-value {
+  color: var(--color-danger-text) !important;
 }
 
 .order-card__total {
@@ -900,6 +1082,16 @@
 
   .order-summary__card {
     flex-direction: column;
+  }
+
+  .order-top {
+    flex: none;
+    max-width: none;
+    margin-left: 0;
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--color-border-default);
+    padding-top: var(--space-2);
   }
 
   .order-summary__breakdown {

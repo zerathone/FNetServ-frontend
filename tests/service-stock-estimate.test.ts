@@ -3,12 +3,17 @@ import test from 'node:test'
 import type { RecipeLine } from '../src/api/inventory.ts'
 import type { ServiceItem, ServiceTopping } from '../src/api/services.ts'
 import {
+  buildServiceLookup,
   hasRecipeConfig,
   hasToppingConfig,
+  orderLineStockInfo,
   recipeCapacity,
+  recipeTagState,
+  serviceOrderStockStatus,
   serviceStockView,
   toppingCapacity,
   toppingTagState,
+  worstTagTone,
 } from '../src/features/services/serviceStockEstimate.ts'
 
 function line(patch: Partial<RecipeLine> = {}): RecipeLine {
@@ -142,4 +147,146 @@ test('hasRecipeConfig / hasToppingConfig: bo loc cong thuc va ban kem', () => {
   assert.equal(hasToppingConfig(service()), false)
   assert.equal(hasToppingConfig(service({ toppings: [] })), false)
   assert.equal(hasToppingConfig(service({ toppings: [topping()] })), true)
+})
+
+test('recipeTagState: danger khi het / khong du 1 phan, warning khi cham muc canh bao, inactive uu tien', () => {
+  const ok = recipeTagState(line({ qty: '1.000', stockQty: '5.000', minStockQty: '2.000' }))
+  assert.equal(ok.tone, 'normal')
+  assert.equal(ok.inactive, false)
+
+  const legacy = recipeTagState(line({ qty: '1.000', stockQty: undefined }))
+  assert.equal(legacy.tone, 'normal')
+
+  const warn = recipeTagState(line({ qty: '1.000', stockQty: '2.000', minStockQty: '2.000' }))
+  assert.equal(warn.tone, 'warning')
+  assert.match(warn.detail, /sắp hết/)
+
+  const noThreshold = recipeTagState(line({ qty: '1.000', stockQty: '2.000', minStockQty: '0.000' }))
+  assert.equal(noThreshold.tone, 'normal')
+
+  const out = recipeTagState(line({ qty: '1.000', stockQty: '0.000', minStockQty: '5.000' }))
+  assert.equal(out.tone, 'danger')
+  assert.match(out.detail, /hết tồn/)
+
+  const notEnough = recipeTagState(line({ qty: '2.000', stockQty: '1.500', minStockQty: '5.000' }))
+  assert.equal(notEnough.tone, 'danger')
+  assert.match(notEnough.detail, /không đủ 1 phần/)
+
+  const inactive = recipeTagState(line({ materialActive: 0, qty: '1.000', stockQty: '0.000' }))
+  assert.equal(inactive.inactive, true)
+  assert.equal(inactive.tone, 'normal')
+  assert.match(inactive.detail, /ngừng dùng/)
+})
+
+test('toppingTagState: phan biet danger (het) va warning (sap het)', () => {
+  const outMat = toppingTagState(topping({ materialStock: '0.000', materialMinStock: '3.000' }))
+  assert.equal(outMat.tone, 'danger')
+  assert.equal(outMat.out, true)
+
+  const warnMat = toppingTagState(topping({ materialStock: '3.000', materialMinStock: '3.000' }))
+  assert.equal(warnMat.tone, 'warning')
+  assert.equal(warnMat.low, true)
+  assert.match(warnMat.detail, /sắp hết/)
+
+  const warnInv = toppingTagState(
+    topping({ zMaterialId: 0, inventoryManagement: 1, inventory: 2, warningInventory: 2 }),
+  )
+  assert.equal(warnInv.tone, 'warning')
+  assert.equal(warnInv.low, true)
+})
+
+test('worstTagTone: uu tien danger > warning > normal', () => {
+  assert.equal(worstTagTone(['normal', 'normal']), 'normal')
+  assert.equal(worstTagTone(['normal', 'warning']), 'warning')
+  assert.equal(worstTagTone(['warning', 'danger', 'normal']), 'danger')
+})
+
+test('serviceOrderStockStatus: uoc luong phan con lai + canh bao sap het / het hang', () => {
+  const okRecipe = serviceOrderStockStatus(
+    service({
+      recipe: [line({ qty: '1.000', stockQty: '6.000', minStockQty: '2.000' })],
+    }),
+  )
+  assert.equal(okRecipe.tone, 'normal')
+  assert.equal(okRecipe.soldOut, false)
+  assert.equal(okRecipe.stockText, 'còn ~6 phần')
+
+  const lowRecipe = serviceOrderStockStatus(
+    service({
+      recipe: [line({ qty: '1.000', stockQty: '2.000', minStockQty: '2.000' })],
+    }),
+  )
+  assert.equal(lowRecipe.tone, 'warning')
+  assert.equal(lowRecipe.low, true)
+  assert.equal(lowRecipe.stockText, 'còn ~2 phần')
+
+  const outRecipe = serviceOrderStockStatus(
+    service({
+      recipe: [line({ qty: '2.000', stockQty: '1.000', minStockQty: '2.000' })],
+    }),
+  )
+  assert.equal(outRecipe.tone, 'danger')
+  assert.equal(outRecipe.soldOut, true)
+  assert.equal(outRecipe.stockText, 'còn ~0 phần')
+
+  const lowManaged = serviceOrderStockStatus(
+    service({ inventoryManagement: 1, inventory: 3, warningInventory: 5 }),
+  )
+  assert.equal(lowManaged.tone, 'warning')
+  assert.equal(lowManaged.stockText, 'tồn 3')
+
+  const lowMaterialSvc = serviceOrderStockStatus(
+    service({
+      id: 30,
+      name: 'Xúc xích',
+      material: { materialId: 8, name: 'Xúc xích', unit: 'cây', stockQty: '2.000', minStockQty: '3.000', active: 1 },
+    }),
+  )
+  assert.equal(lowMaterialSvc.tone, 'warning')
+  assert.equal(lowMaterialSvc.low, true)
+})
+
+test('orderLineStockInfo: tra cuu mon cong thuc va mon kem (id + fallback ten)', () => {
+  const dish = service({
+    id: 10,
+    name: 'Mì xào xúc xích',
+    recipe: [
+      line({ materialId: 1, materialName: 'Mì gói', qty: '1.000', stockQty: '5.000', minStockQty: '2.000' }),
+      line({ materialId: 2, materialName: 'Xúc xích', qty: '1.000', stockQty: '2.000', minStockQty: '3.000' }),
+    ],
+    toppings: [
+      topping({
+        serviceId: 30,
+        name: 'Xúc xích',
+        materialStock: '0.000',
+        materialMinStock: '3.000',
+      }),
+    ],
+  })
+  const standaloneTopping = service({
+    id: 31,
+    name: 'Trứng chiên',
+    material: { materialId: 9, name: 'Trứng', unit: 'quả', stockQty: '2.000', minStockQty: '5.000', active: 1 },
+  })
+  const lookup = buildServiceLookup([dish, standaloneTopping])
+
+  const mainInfo = orderLineStockInfo({ serviceId: 10, serviceName: 'Mì xào xúc xích' }, lookup)
+  assert.equal(mainInfo.hasRecipe, true)
+  assert.equal(mainInfo.tone, 'warning')
+  assert.equal(mainInfo.badgeLabel, 'Sắp hết')
+
+  const topOut = orderLineStockInfo(
+    { serviceId: 30, serviceName: 'Xúc xích', isTopping: true, parentServiceId: 10 },
+    lookup,
+  )
+  assert.equal(topOut.tone, 'danger')
+  assert.equal(topOut.badgeLabel, 'Hết')
+
+  // Server cu khong tra serviceId -> fallback theo ten
+  const legacyStandalone = orderLineStockInfo(
+    { serviceName: 'Trứng chiên', isTopping: true, parentServiceName: 'Mì xào xúc xích' },
+    lookup,
+  )
+  assert.equal(legacyStandalone.tone, 'warning')
+  assert.equal(legacyStandalone.badgeLabel, 'Sắp hết')
 })

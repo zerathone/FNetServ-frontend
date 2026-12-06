@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarBlank, CaretLeft, CaretRight, X } from '@phosphor-icons/react'
+import { ArrowRight, CalendarBlank, CaretDown, CaretLeft, CaretRight, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 
 type DateRangePickerProps = {
@@ -66,21 +66,55 @@ function formatValue(value: string, placeholder: string) {
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
-/** Hai ô chọn giờ + phút (24h) cho một đầu khoảng. `value` dạng 'HH:mm'; sai định dạng ⇒ 00:00. */
-function TimeSelects({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+type TimeSide = 'from' | 'to'
+type TimePart = 'hour' | 'minute'
+type ActiveTimeTarget = { side: TimeSide; part: TimePart }
+
+function parseTimeParts(value: string): { hour: number; minute: number } {
   const match = /^(\d{1,2}):(\d{2})/.exec(value)
-  const hour = match ? Math.min(23, Number(match[1])) : 0
-  const minute = match ? Math.min(59, Number(match[2])) : 0
+  return {
+    hour: match ? Math.min(23, Number(match[1])) : 0,
+    minute: match ? Math.min(59, Number(match[2])) : 0,
+  }
+}
+
+/** Hai nút mở bảng chọn giờ (00–23) + phút (00–59) theo dạng lưới inline bên dưới. */
+function TimeField({
+  label,
+  value,
+  activePart,
+  onToggle,
+}: {
+  label: string
+  value: string
+  activePart: TimePart | null
+  onToggle: (part: TimePart) => void
+}) {
+  const { hour, minute } = parseTimeParts(value)
   return (
-    <span className="ds-date-picker__time ds-date-range__time">
+    <span className="ds-date-range__time">
       <span className="ds-date-range__time-label">{label}</span>
-      <select aria-label={`${label} — giờ`} value={hour} onChange={(e) => onChange(`${pad2(Number(e.target.value))}:${pad2(minute)}`)}>
-        {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{pad2(h)}</option>)}
-      </select>
-      :
-      <select aria-label={`${label} — phút`} value={minute} onChange={(e) => onChange(`${pad2(hour)}:${pad2(Number(e.target.value))}`)}>
-        {Array.from({ length: 60 }, (_, m) => <option key={m} value={m}>{pad2(m)}</option>)}
-      </select>
+      <button
+        type="button"
+        className={`ds-date-range__time-trigger${activePart === 'hour' ? ' is-active' : ''}`}
+        aria-label={`${label} — giờ`}
+        aria-expanded={activePart === 'hour'}
+        onClick={() => onToggle('hour')}
+      >
+        <span>{pad2(hour)}</span>
+        <CaretDown className="ds-date-range__time-caret" size={12} weight="bold" aria-hidden="true" />
+      </button>
+      <span className="ds-date-range__time-colon" aria-hidden="true">:</span>
+      <button
+        type="button"
+        className={`ds-date-range__time-trigger${activePart === 'minute' ? ' is-active' : ''}`}
+        aria-label={`${label} — phút`}
+        aria-expanded={activePart === 'minute'}
+        onClick={() => onToggle('minute')}
+      >
+        <span>{pad2(minute)}</span>
+        <CaretDown className="ds-date-range__time-caret" size={12} weight="bold" aria-hidden="true" />
+      </button>
     </span>
   )
 }
@@ -158,6 +192,7 @@ export function DateRangePicker({
   const [draftToDate, setDraftToDate] = useState<string | undefined>()
   /** Ngày đang hover — dùng để preview range trước khi confirm (Ant Design pattern) */
   const [hoverDate, setHoverDate] = useState<string | undefined>()
+  const [activeTime, setActiveTime] = useState<ActiveTimeTarget | null>(null)
   const [viewMonth, setViewMonth] = useState(() => {
     const start = parseDate(fromDate) ?? new Date()
     return new Date(start.getFullYear(), start.getMonth(), 1)
@@ -167,10 +202,18 @@ export function DateRangePicker({
     if (!open) return
 
     const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setActiveTime(null)
+        setOpen(false)
+      }
     }
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Escape') return
+      if (activeTime) {
+        setActiveTime(null)
+        return
+      }
+      setOpen(false)
     }
 
     document.addEventListener('mousedown', closeOnOutsideClick)
@@ -179,7 +222,7 @@ export function DateRangePicker({
       document.removeEventListener('mousedown', closeOnOutsideClick)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [open])
+  }, [open, activeTime])
 
   const openPicker = (nextBoundary: RangeBoundary) => {
     const selectedValue = nextBoundary === 'start' ? fromDate : toDate
@@ -216,6 +259,7 @@ export function DateRangePicker({
     setDraftFromDate(undefined)
     setDraftToDate(undefined)
     setHoverDate(undefined)
+    setActiveTime(null)
     setOpen(false)
   }
 
@@ -227,7 +271,14 @@ export function DateRangePicker({
     setDraftFromDate(undefined)
     setDraftToDate(undefined)
     setHoverDate(undefined)
+    setActiveTime(null)
     setOpen(false)
+  }
+
+  const toggleTimeTarget = (side: TimeSide, part: TimePart) => {
+    setActiveTime((current) =>
+      current && current.side === side && current.part === part ? null : { side, part },
+    )
   }
 
   const clear = () => {
@@ -352,8 +403,62 @@ export function DateRangePicker({
 
           {showTime ? (
             <div className="ds-date-range__times">
-              <TimeSelects label="Từ giờ" value={fromTime} onChange={(value) => onFromTimeChange?.(value)} />
-              <TimeSelects label="Đến giờ" value={toTime} onChange={(value) => onToTimeChange?.(value)} />
+              <div className="ds-date-range__times-row">
+                <TimeField
+                  label="Từ giờ"
+                  value={fromTime}
+                  activePart={activeTime?.side === 'from' ? activeTime.part : null}
+                  onToggle={(part) => toggleTimeTarget('from', part)}
+                />
+                <TimeField
+                  label="Đến giờ"
+                  value={toTime}
+                  activePart={activeTime?.side === 'to' ? activeTime.part : null}
+                  onToggle={(part) => toggleTimeTarget('to', part)}
+                />
+              </div>
+
+              {activeTime ? (() => {
+                const isFrom = activeTime.side === 'from'
+                const isHour = activeTime.part === 'hour'
+                const targetLabel = isFrom ? 'Từ giờ' : 'Đến giờ'
+                const { hour, minute } = parseTimeParts(isFrom ? fromTime : toTime)
+                const currentValue = isHour ? hour : minute
+                const optionCount = isHour ? 24 : 60
+                const onChangeTime = isFrom ? onFromTimeChange : onToTimeChange
+                return (
+                  <div
+                    className="ds-date-range__time-panel"
+                    role="group"
+                    aria-label={`${targetLabel} — ${isHour ? 'chọn giờ' : 'chọn phút'}`}
+                  >
+                    <div
+                      className={`ds-date-range__time-grid ${
+                        isHour ? 'ds-date-range__time-grid--hours' : 'ds-date-range__time-grid--minutes'
+                      }`}
+                    >
+                      {Array.from({ length: optionCount }, (_, num) => {
+                        const isSelected = num === currentValue
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            className={`ds-date-range__time-option${isSelected ? ' is-selected' : ''}`}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              const next = isHour ? `${pad2(num)}:${pad2(minute)}` : `${pad2(hour)}:${pad2(num)}`
+                              onChangeTime?.(next)
+                              setActiveTime(null)
+                            }}
+                          >
+                            {pad2(num)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })() : null}
             </div>
           ) : null}
 

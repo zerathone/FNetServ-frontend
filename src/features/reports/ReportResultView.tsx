@@ -1,6 +1,8 @@
 // Hiển thị kết quả /rptv2 — tách từ DynamicReportPage để các trang báo cáo gộp (features/reports)
 // và DynamicReportPage dùng chung MỘT bản. Hằng số cột nằm ở reportColumns.ts.
+import { useMemo } from 'react'
 import { HIDDEN_COLUMN_INDEXES, NUMERIC_COLUMN_INDEXES, REPORT_COLUMNS, ROW_LABELED_REPORTS, V41_PIVOT_COLUMNS } from './reportColumns'
+import { PagedReportTableCard } from './PagedReportTableCard'
 
 type DataRow = unknown[] | Record<string, unknown>
 
@@ -45,44 +47,53 @@ type TableProps = {
   numericIndexes?: number[]
   /** Them cot cuoi (header da nam trong fixedColumns) = tong cac cot so lieu cua tung dong. */
   rowTotal?: boolean
+  printAll?: boolean
 }
 
 // Render mot bang tu mang object hoac mang mang.
 // fixedColumns (khi co): dung ten cot co dinh + LUON hien header du khi dataArray rong --
 // map gia tri theo VI TRI (Object.values/row[]), khong theo ten key JSON (key JSON la ten
 // bien C++ noi bo, khong phai ten cot nguoi dung xem, xem REPORT_COLUMNS o tren).
-function ReportTable({ dataArray, title, fixedColumns, rowLabels, hiddenIndexes, numericIndexes, rowTotal }: TableProps) {
+function ReportTable({ dataArray, title, fixedColumns, rowLabels, hiddenIndexes, numericIndexes, rowTotal, printAll }: TableProps) {
+  const pivotRows = useMemo(
+    () =>
+      rowLabels
+        ? rowLabels.map((label, rowIdx) => {
+            const row = Array.isArray(dataArray) ? dataArray[rowIdx] : undefined
+            return { label, values: row ? rowValues(row) : [] }
+          })
+        : null,
+    [rowLabels, dataArray],
+  )
+
   // Bang pivot (WEEKLY/MONTHLY CASH): dong co dinh theo rowLabels, cot dau tien la ten dong
   // (header rong), cac cot con lai lay tu fixedColumns[1..]. Luon du so dong ke ca thieu data.
-  if (rowLabels && fixedColumns) {
+  if (pivotRows && fixedColumns) {
     const dataColumns = fixedColumns.slice(1)
     return (
-      <div className="table-card" style={{ marginBottom: '24px', overflowX: 'auto' }}>
-        {title && <h3 className="endpoint-title" style={{ padding: '16px 16px 0' }}>{title}</h3>}
-        <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
-          <thead>
-            <tr>
-              {fixedColumns.map((h, i) => (
-                <th key={i} className={i > 0 ? 'cell-number' : undefined}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rowLabels.map((label, rowIdx) => {
-              const row = Array.isArray(dataArray) ? dataArray[rowIdx] : undefined
-              const values = row ? rowValues(row) : []
-              return (
+      <PagedReportTableCard rows={pivotRows} title={title} printAll={printAll}>
+        {(visiblePivotRows) => (
+          <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
+            <thead>
+              <tr>
+                {fixedColumns.map((h, i) => (
+                  <th key={i} className={i > 0 ? 'cell-number' : undefined}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visiblePivotRows.map((entry, rowIdx) => (
                 <tr key={rowIdx}>
-                  <td>{label}</td>
+                  <td>{entry.label}</td>
                   {dataColumns.map((_, colIdx) => (
-                    <td key={colIdx} className="cell-number">{numberText(values[colIdx])}</td>
+                    <td key={colIdx} className="cell-number">{numberText(entry.values[colIdx])}</td>
                   ))}
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </PagedReportTableCard>
     )
   }
 
@@ -112,49 +123,50 @@ function ReportTable({ dataArray, title, fixedColumns, rowLabels, hiddenIndexes,
   const numericIdx = new Set(numericIndexes ?? [])
 
   return (
-    <div className="table-card" style={{ marginBottom: '24px', overflowX: 'auto' }}>
-      {title && <h3 className="endpoint-title" style={{ padding: '16px 16px 0' }}>{title}</h3>}
-      <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
-        <thead>
-          <tr>
-            {headers.map((h, i) => (
-              <th key={i} className={fixedColumns && (numericIdx.has(visibleIdx[i]) || (rowTotal && i === headers.length - 1)) ? 'cell-number' : undefined}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {!hasData ? (
+    <PagedReportTableCard rows={hasData ? dataArray : []} title={title} printAll={printAll}>
+      {(visibleRows) => (
+        <table className="data-table" style={{ whiteSpace: 'nowrap' }}>
+          <thead>
             <tr>
-              <td colSpan={headers.length} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                Chưa có dữ liệu
-              </td>
+              {headers.map((h, i) => (
+                <th key={i} className={fixedColumns && (numericIdx.has(visibleIdx[i]) || (rowTotal && i === headers.length - 1)) ? 'cell-number' : undefined}>{h}</th>
+              ))}
             </tr>
-          ) : (
-            dataArray.map((row, idx) => (
-              <tr key={idx}>
-                {fixedColumns ? (
-                  headers.map((_, i) => {
-                    if (rowTotal && i === headers.length - 1) {
-                      return <td key={i} className="cell-number" style={{ fontWeight: 600 }}>{sumRowValues(row)}</td>
-                    }
-                    const raw = rowValues(row)[visibleIdx[i]]
-                    return numericIdx.has(visibleIdx[i]) ? (
-                      <td key={i} className="cell-number">{numberText(raw)}</td>
-                    ) : (
-                      <td key={i}>{cellText(raw)}</td>
-                    )
-                  })
-                ) : isArrayOfArrays ? (
-                  (row as unknown[]).map((cell, cellIdx) => <td key={cellIdx}>{cellText(cell)}</td>)
-                ) : (
-                  headers.map((h, i) => <td key={i}>{cellText((row as Record<string, unknown>)[h])}</td>)
-                )}
+          </thead>
+          <tbody>
+            {!hasData ? (
+              <tr>
+                <td colSpan={headers.length} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                  Chưa có dữ liệu
+                </td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
+            ) : (
+              visibleRows.map((row, idx) => (
+                <tr key={idx}>
+                  {fixedColumns ? (
+                    headers.map((_, i) => {
+                      if (rowTotal && i === headers.length - 1) {
+                        return <td key={i} className="cell-number" style={{ fontWeight: 600 }}>{sumRowValues(row)}</td>
+                      }
+                      const raw = rowValues(row)[visibleIdx[i]]
+                      return numericIdx.has(visibleIdx[i]) ? (
+                        <td key={i} className="cell-number">{numberText(raw)}</td>
+                      ) : (
+                        <td key={i}>{cellText(raw)}</td>
+                      )
+                    })
+                  ) : isArrayOfArrays ? (
+                    (row as unknown[]).map((cell, cellIdx) => <td key={cellIdx}>{cellText(cell)}</td>)
+                  ) : (
+                    headers.map((h, i) => <td key={i}>{cellText((row as Record<string, unknown>)[h])}</td>)
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      )}
+    </PagedReportTableCard>
   )
 }
 
@@ -163,9 +175,10 @@ type ResultViewProps = {
   /** Chi co nghia voi type 41 (0 hang ngay, 1 hang tuan, 2 hang thang). */
   timeDisplay?: number
   data: unknown
+  printAll?: boolean
 }
 
-export function ReportResultView({ type, timeDisplay = 0, data }: ResultViewProps) {
+export function ReportResultView({ type, timeDisplay = 0, data, printAll = false }: ResultViewProps) {
   const isV41Pivot = type === 41 && (timeDisplay === 1 || timeDisplay === 2)
   // Pivot type 41 tuan/thang: them cot "Tong" cuoi bang (cong theo tung dong, ke ca dong "Doanh thu").
   const fixedColumns = isV41Pivot
@@ -179,15 +192,15 @@ export function ReportResultView({ type, timeDisplay = 0, data }: ResultViewProp
   const rowLabels = ROW_LABELED_REPORTS[type]
 
   if (rowLabels) {
-    return <ReportTable dataArray={Array.isArray(data) ? (data as DataRow[]) : []} fixedColumns={fixedColumns} rowLabels={rowLabels} />
+    return <ReportTable dataArray={Array.isArray(data) ? (data as DataRow[]) : []} fixedColumns={fixedColumns} rowLabels={rowLabels} printAll={printAll} />
   }
   if (!data) {
-    if (fixedColumns) return <ReportTable dataArray={[]} fixedColumns={fixedColumns} hiddenIndexes={hiddenIndexes} numericIndexes={numericIndexes} rowTotal={isV41Pivot} />
+    if (fixedColumns) return <ReportTable dataArray={[]} fixedColumns={fixedColumns} hiddenIndexes={hiddenIndexes} numericIndexes={numericIndexes} rowTotal={isV41Pivot} printAll={printAll} />
     return <p className="status-text">Chưa có dữ liệu</p>
   }
 
   if (Array.isArray(data)) {
-    return <ReportTable dataArray={data as DataRow[]} fixedColumns={fixedColumns} hiddenIndexes={hiddenIndexes} numericIndexes={numericIndexes} rowTotal={isV41Pivot} />
+    return <ReportTable dataArray={data as DataRow[]} fixedColumns={fixedColumns} hiddenIndexes={hiddenIndexes} numericIndexes={numericIndexes} rowTotal={isV41Pivot} printAll={printAll} />
   }
 
   if (typeof data === 'object') {
@@ -204,6 +217,7 @@ export function ReportResultView({ type, timeDisplay = 0, data }: ResultViewProp
                 fixedColumns={fixedColumns}
                 hiddenIndexes={hiddenIndexes}
                 numericIndexes={numericIndexes}
+                printAll={printAll}
               />
             )
           }

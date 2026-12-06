@@ -1713,6 +1713,11 @@
   width: 21rem;
 }
 
+/* Có chọn giờ:phút ("dd/mm/yyyy HH:mm → dd/mm/yyyy HH:mm") cần rộng hơn. */
+.report-filter-bar > .ds-date-range--time {
+  width: min(29rem, 100%);
+}
+
 .report-filter-bar > .ds-field {
   flex: 0 0 auto;
   min-width: 10rem;

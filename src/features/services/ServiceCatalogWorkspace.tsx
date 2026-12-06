@@ -24,7 +24,7 @@ import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
 import { FinishedTab } from '../inventory/FinishedTab'
 import { ImportVoucherDialog, StocktakeVoucherDialog } from '../inventory/FinishedVoucherDialogs'
-import { diffBadge, formatInt, MAX_BATCH_LINES, stockDiff } from '../inventory/finishedStockModel'
+import { formatInt, MAX_BATCH_LINES } from '../inventory/finishedStockModel'
 import { UnitsDialog } from '../inventory/MaterialDialogs'
 import { GroupsDialog, PendingOrdersDialog, ServiceEditorDialog } from './ServiceCatalogDialogs'
 import { ServiceRecipeTags, ServiceToppingTags } from './ServiceRecipeTags'
@@ -61,9 +61,9 @@ const TAB_OPTIONS: readonly SegmentedOption<Tab>[] = [
 // Bộ lọc trạng thái bán: mở bán (đang bán) | ngừng bán.
 type SaleFilter = 'all' | 'on' | 'off'
 
-type ServiceSortKey = 'price' | 'stock' | 'expected'
+type ServiceSortKey = 'price' | 'stock'
 
-/** Món không quản lý tồn không có số tồn / dự kiến ⇒ null ⇒ luôn xếp cuối dù tăng hay giảm. */
+/** Món không quản lý tồn không có số tồn ⇒ null ⇒ luôn xếp cuối dù tăng hay giảm. */
 const SERVICE_SORT: Record<ServiceSortKey, (s: ServiceItem) => SortValue> = {
   price: (s) => s.price,
   // Cùng số với cột hiển thị: món vừa quản lý tồn vừa có công thức lấy số nhỏ hơn (serviceStockEstimate.ts).
@@ -72,7 +72,6 @@ const SERVICE_SORT: Record<ServiceSortKey, (s: ServiceItem) => SortValue> = {
     const view = serviceStockView(s)
     return view.kind === 'managed' ? view.amount : s.inventory
   },
-  expected: (s) => (s.inventoryManagement === 1 ? s.inventoryExpected : null),
 }
 
 function formatMoney(value: number) {
@@ -603,7 +602,6 @@ export function ServiceCatalogWorkspace() {
                   <th>Nhóm</th>
                   <SortHeaderCell label="Giá bán" sortKey="price" sort={sort} onSort={changeSort} className="is-num" />
                   <SortHeaderCell label="Tồn kho" sortKey="stock" sort={sort} onSort={changeSort} />
-                  <SortHeaderCell label="Dự kiến / Chênh lệch" sortKey="expected" sort={sort} onSort={changeSort} />
                   <th className="service-table__sale">Mở bán</th>
                   <th aria-label="Thao tác" />
                 </tr>
@@ -616,7 +614,6 @@ export function ServiceCatalogWorkspace() {
                   const stock = serviceStockLabel(
                     stockView.kind === 'managed' ? { ...service, inventory: stockView.amount } : service,
                   )
-                  const diffTag = diffBadge(stockDiff(service))
                   const system = isReadonlyService(service)
                   const stopped = isDiscontinued(service)
                   return (
@@ -687,21 +684,6 @@ export function ServiceCatalogWorkspace() {
                             </>
                           )}
                         </div>
-                      </td>
-                      <td>
-                        {/* Dự kiến = tồn sổ sách; Chênh lệch = Dự kiến − Thực tế (âm danger, dương warning, 0 để trống). Server cũ chưa trả inventoryExpected ⇒ —. */}
-                        {service.inventoryManagement === 1 && service.inventoryExpected !== undefined ? (
-                          <div className="service-table__stock">
-                            <span>{formatInt(service.inventoryExpected)}</span>
-                            {diffTag ? (
-                              <StatusBadge tone={diffTag.tone} dot={false} title="Dự kiến − Thực tế">
-                                {diffTag.text}
-                              </StatusBadge>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <span className="svc-muted">—</span>
-                        )}
                       </td>
                       <td className="service-table__sale">
                         <span
