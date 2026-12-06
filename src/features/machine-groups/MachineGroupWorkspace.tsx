@@ -35,6 +35,7 @@ import {
   validateMachineGroupDraft,
   zeroPriceUserGroupIds,
 } from './machineGroupModel'
+import { AutoGroupMachinesDialog } from './AutoGroupMachinesDialog'
 import { UpdateMachineListDialog } from './UpdateMachineListDialog'
 import './machine-groups.css'
 
@@ -75,6 +76,7 @@ export function MachineGroupWorkspace() {
   const [description, setDescription] = useState('')
   const [anonymPrice, setAnonymPrice] = useState<number | null>(null)
   const [updateListOpen, setUpdateListOpen] = useState(false)
+  const [autoGroupOpen, setAutoGroupOpen] = useState(false)
 
   const groupsQuery = useQuery({
     queryKey: ['machine-groups'],
@@ -307,6 +309,19 @@ export function MachineGroupWorkspace() {
                 void registeredQuery.refetch()
               }}
             />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!canUpdateList || !groupsQuery.data}
+              title={
+                !canUpdateList
+                  ? 'Cần quyền Cập nhật danh sách máy (9414).'
+                  : 'Đề xuất chia nhóm theo chữ cái đầu của tên máy (MAY-01, PC-01, VIP-123…).'
+              }
+              onClick={() => setAutoGroupOpen(true)}
+            >
+              Tự chia nhóm theo tên máy
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -704,6 +719,16 @@ export function MachineGroupWorkspace() {
           tác nếu nhóm vẫn còn tài khoản hoạt động.
         </InlineAlert>
       </ConfirmAction>
+
+      <AutoGroupMachinesDialog
+        open={autoGroupOpen}
+        groups={source}
+        priceGroups={priceGroups}
+        maxGroups={MAX_GROUPS}
+        canCreateGroup={canAdd && canModifyPrice}
+        canMoveMachines={canUpdateList}
+        onClose={() => setAutoGroupOpen(false)}
+      />
 
       <UpdateMachineListDialog
         open={updateListOpen}
