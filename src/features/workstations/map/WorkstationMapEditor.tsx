@@ -8,6 +8,7 @@ import {
   Eraser,
   FloppyDisk,
   TextT,
+  Trash,
   UploadSimple,
   Wall,
 } from '@phosphor-icons/react'
@@ -139,6 +140,8 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     pcCount: number
     otherCount: number
   } | null>(null)
+  // Đang hỏi xác nhận "Xóa tất cả" (kèm số lượng sẽ xóa). null = không có hộp thoại.
+  const [clearAllConfirm, setClearAllConfirm] = useState<{ pcCount: number; otherCount: number } | null>(null)
   const painting = useRef(false)
   const importInputRef = useRef<HTMLInputElement>(null)
   // Vừa đặt nhãn mới ⇒ đưa con trỏ vào ô "Nội dung" để gõ ngay (xem effect bên dưới).
@@ -152,10 +155,22 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     labelInputRef.current.select()
   })
 
-  const setTool = useCallback((next: Tool) => {
-    toolRef.current = next
-    setToolState(next)
+  // Điểm đầu của đoạn tường đang vẽ bằng Shift+bấm (chỉ có nghĩa với công cụ tường ngang / dọc).
+  const wallAnchorRef = useRef<{ c: number; r: number } | null>(null)
+  const [wallAnchor, setWallAnchorState] = useState<{ c: number; r: number } | null>(null)
+  const setWallAnchor = useCallback((next: { c: number; r: number } | null) => {
+    wallAnchorRef.current = next
+    setWallAnchorState(next)
   }, [])
+
+  const setTool = useCallback(
+    (next: Tool) => {
+      toolRef.current = next
+      setToolState(next)
+      setWallAnchor(null)
+    },
+    [setWallAnchor],
+  )
 
   const commit = useCallback((change: (layout: MapLayout) => MapLayout) => {
     const current = draftRef.current
@@ -314,6 +329,38 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     if (selected && commit((l) => moveItem(l, selected, { c, r }))) setSelected({ c, r })
   }
 
+  /**
+   * Shift+bấm với công cụ tường ngang / dọc: lần 1 chọn ô đầu (đặt luôn tường ở ô đó), lần 2 chọn ô cuối ⇒ lấp mọi ô TRỐNG
+   * từ đầu tới cuối, gồm cả hai đầu. Tường ngang giữ nguyên HÀNG của ô đầu, tường dọc giữ nguyên CỘT của ô đầu.
+   * Ô đã có phần tử khác thì bỏ qua (không ghi đè). Trả về true nếu sự kiện đã được xử lý ở đây.
+   */
+  const applyWallRange = (c: number, r: number) => {
+    const current = toolRef.current
+    if (current.kind !== 'decor' || (current.type !== 'wall_h' && current.type !== 'wall_v')) return false
+    const anchor = wallAnchorRef.current
+    if (!anchor) {
+      commit((l) => placeItem(l, { t: current.type, c, r }))
+      setWallAnchor({ c, r })
+      return true
+    }
+    const horizontal = current.type === 'wall_h'
+    const from = horizontal ? Math.min(anchor.c, c) : Math.min(anchor.r, r)
+    const to = horizontal ? Math.max(anchor.c, c) : Math.max(anchor.r, r)
+    let placed = 0
+    commit((l) => {
+      let next = l
+      for (let i = from; i <= to; i += 1) {
+        const after = placeItem(next, { t: current.type, c: horizontal ? i : anchor.c, r: horizontal ? anchor.r : i })
+        if (after !== next) placed += 1
+        next = after
+      }
+      return next
+    })
+    if (placed === 0) pushToast('Không có ô trống nào trên đoạn này để đặt tường', 'info')
+    setWallAnchor(null)
+    return true
+  }
+
   const handleCellDrop = (c: number, r: number, payload: MapDragPayload) => {
     if (payload.kind === 'move') {
       if (commit((l) => moveItem(l, { c: payload.c, r: payload.r }, { c, r }))) setSelected({ c, r })
@@ -340,7 +387,7 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     // Hộp thoại xác nhận render qua portal nhưng phím vẫn nổi bọt lên đây — đừng xóa / bỏ chọn phần tử phía sau nó.
-    if (arrangeConfirm) return
+    if (arrangeConfirm || clearAllConfirm) return
     // Đang gõ / chọn trong ô nhập (vd bảng thuộc tính nhãn): Delete/Backspace thuộc về ô đó, không xóa phần tử.
     // RIÊNG Esc vẫn bỏ chọn (đóng bảng thuộc tính nhãn) — bảng có ghi chú "Esc để thoát".
     if (
@@ -387,6 +434,22 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
       return
     }
     applyArrange(next)
+  }
+
+  /** "Xóa tất cả": bỏ mọi phần tử, GIỮ số cột / hàng và thiết lập. Chỉ đổi bản đang sửa — "Hoàn tác thay đổi" quay về bản đã lưu. */
+  const askClearAll = () => {
+    const layout = draftRef.current
+    if (!layout || layout.items.length === 0) return
+    const pcCount = layout.items.filter(isPc).length
+    setClearAllConfirm({ pcCount, otherCount: layout.items.length - pcCount })
+  }
+
+  const applyClearAll = () => {
+    commit((l) => (l.items.length === 0 ? l : { ...l, items: [] }))
+    setSelected(null)
+    setTool(SELECT_TOOL)
+    setClearAllConfirm(null)
+    pushToast('Đã xóa mọi phần tử trên sơ đồ. Bấm "Lưu sơ đồ" để áp dụng, hoặc "Hoàn tác thay đổi" để lấy lại.', 'info')
   }
 
   const applyArrange = (next: { shape: ArrangeShape; layout: MapLayout; groups: number; pcs: number }) => {
@@ -516,6 +579,44 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     }
     saveMutation.mutate({ rev: baseRev, layout })
   }
+
+  /** Hướng dẫn thao tác theo công cụ / phần tử đang chọn — hiện ở dòng trạng thái dưới thanh công cụ. */
+  const selectedName = !selectedItem
+    ? ''
+    : isPc(selectedItem)
+      ? `máy ${selectedItem.host}`
+      : isLabel(selectedItem)
+        ? 'nhãn'
+        : (DECOR_DEFS.find((def) => def.type === selectedItem.t)?.label ?? 'phần tử').toLowerCase()
+  const toolHint = (() => {
+    switch (tool.kind) {
+      case 'pc':
+        return `Đang đặt máy ${tool.host}: bấm một ô trống trên sơ đồ để đặt vào. Đặt xong sẽ tự chọn máy chưa xếp kế tiếp để bấm ô khác đặt tiếp. Esc để dừng.`
+      case 'group': {
+        const group = unplacedGroups.find((g) => g.id === tool.groupId)
+        return `Đang đặt nhóm ${group?.name ?? ''}${group ? ` (${group.hosts.length} máy)` : ''}: bấm ô trống đầu tiên, các máy sẽ xếp liền nhau từ ô đó. Esc để hủy.`
+      }
+      case 'decor': {
+        const name = (DECOR_DEFS.find((def) => def.type === tool.type)?.label ?? 'phần tử').toLowerCase()
+        if (tool.type === 'wall_h' || tool.type === 'wall_v') {
+          const axis = tool.type === 'wall_h' ? 'hàng' : 'cột'
+          if (wallAnchor) {
+            return `Đã chọn ô đầu (cột ${wallAnchor.c + 1}, hàng ${wallAnchor.r + 1}): Shift+bấm ô kết thúc để đặt cả đoạn (giữ nguyên ${axis} của ô đầu, ô đã có phần tử khác sẽ bỏ qua). Esc để hủy.`
+          }
+          return `Đang đặt ${name}: bấm ô trống để đặt, giữ chuột rê qua nhiều ô để vẽ liền, hoặc Shift+bấm ô đầu rồi Shift+bấm ô cuối để đặt cả đoạn. Esc để dừng.`
+        }
+        return `Đang đặt ${name}: bấm ô trống để đặt vào, giữ chuột và rê qua nhiều ô để đặt liên tiếp, hoặc bấm tiếp ô khác. Esc để dừng.`
+      }
+      case 'label':
+        return 'Đang đặt nhãn: bấm một ô trống để đặt, sau đó gõ nội dung ở bảng thuộc tính bên phải. Esc để hủy.'
+      case 'erase':
+        return 'Đang xóa: bấm vào phần tử trên sơ đồ để xóa, hoặc giữ chuột và rê qua nhiều phần tử để xóa liên tiếp. Esc để dừng xóa.'
+      default:
+        return selectedItem
+          ? `Đang chọn ${selectedName}: bấm ô trống để dời tới đó, Delete để xóa, Esc để bỏ chọn.`
+          : 'Chọn máy, nhóm hoặc đồ vật ở bảng bên phải rồi bấm ô để đặt vào; hoặc bấm một phần tử trên sơ đồ để dời / xóa.'
+    }
+  })()
 
   const removeOrphans = () => {
     commit((layout) => ({
@@ -653,7 +754,12 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
           ) : null}
         </div>
       </div>
-      {dirty ? <small className="wsmap-palette__hint">Có thay đổi chưa lưu.</small> : null}
+      {editable || dirty ? (
+        <small className="wsmap-palette__hint wsmap-editor__status" role="status" aria-live="polite">
+          {editable ? <span className={`wsmap-editor__tool-hint${tool.kind === 'select' ? '' : ' is-active'}`}>{toolHint}</span> : null}
+          {dirty ? <span className="wsmap-editor__dirty">Có thay đổi chưa lưu.</span> : null}
+        </small>
+      ) : null}
 
       <div className="wsmap-editor">
         <div className="wsmap-editor__canvas" tabIndex={0} aria-label="Lưới sơ đồ máy trạm">
@@ -665,7 +771,9 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
             renderPc={(item) => <MapPcTile host={item.host} orphan={!knownHosts.has(hostKey(item.host))} />}
             onCellPointerDown={
               editable
-                ? (c, r) => {
+                ? (c, r, shiftKey) => {
+                    if (shiftKey && applyWallRange(c, r)) return
+                    setWallAnchor(null)
                     painting.current = true
                     applyTool(c, r, false)
                   }
@@ -853,7 +961,7 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
                       className={`wsmap-palette__item${activeKey === `decor:${def.type}` ? ' is-active' : ''}`}
                       title={
                         def.type === 'wall_h' || def.type === 'wall_v'
-                          ? `${def.label} — giữ chuột và rê qua nhiều ô để vẽ liền một đoạn`
+                          ? `${def.label} — giữ chuột và rê qua nhiều ô để vẽ liền một đoạn, hoặc Shift+bấm ô đầu rồi Shift+bấm ô cuối để đặt cả đoạn`
                           : isWallPiece(def.type)
                             ? def.label
                             : undefined
@@ -907,6 +1015,16 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
                   <Eraser size={16} weight="bold" aria-hidden="true" />
                   Xóa
                 </button>
+                <button
+                  type="button"
+                  className="wsmap-palette__item wsmap-palette__item--danger"
+                  disabled={draft.items.length === 0}
+                  title="Xóa mọi máy, tường, đồ vật và nhãn trên sơ đồ (giữ số cột / hàng). Chưa lưu cho tới khi bấm Lưu sơ đồ."
+                  onClick={askClearAll}
+                >
+                  <Trash size={16} weight="bold" aria-hidden="true" />
+                  Xóa tất cả
+                </button>
               </div>
               <p className="wsmap-palette__hint">
                 <Wall size={12} aria-hidden="true" /> Không chọn gì: bấm một phần tử để chọn (hiện nút ✕), bấm ô trống để dời nó tới
@@ -952,6 +1070,40 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
               </li>
               <li>
                 Lưới <strong>{arrangeConfirm.layout.cols}</strong> cột × <strong>{arrangeConfirm.layout.rows}</strong> hàng
+              </li>
+            </ul>
+            <InlineAlert tone="warning">
+              Chưa lưu lên máy chủ cho tới khi bấm "Lưu sơ đồ". Bấm "Hoàn tác thay đổi" để quay về bản đã lưu.
+            </InlineAlert>
+          </div>
+        ) : null}
+      </Dialog>
+      <Dialog
+        open={clearAllConfirm !== null}
+        title="Xóa tất cả trên sơ đồ"
+        description="Sơ đồ đang sửa sẽ được làm trống hoàn toàn."
+        size="sm"
+        onClose={() => setClearAllConfirm(null)}
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setClearAllConfirm(null)}>
+              Hủy
+            </Button>
+            <Button type="button" variant="danger" onClick={applyClearAll}>
+              Xóa tất cả
+            </Button>
+          </>
+        }
+      >
+        {clearAllConfirm ? (
+          <div className="wsmap-confirm">
+            <p>Sẽ xóa:</p>
+            <ul>
+              <li>
+                <strong>{clearAllConfirm.pcCount}</strong> máy trên sơ đồ
+              </li>
+              <li>
+                <strong>{clearAllConfirm.otherCount}</strong> tường / đồ vật / nhãn
               </li>
             </ul>
             <InlineAlert tone="warning">

@@ -21,7 +21,7 @@ type MapCanvasProps = {
   mode: 'edit' | 'view'
   selected?: { c: number; r: number } | null
   renderPc: (item: MapPcItem) => ReactNode
-  onCellPointerDown?: (c: number, r: number) => void
+  onCellPointerDown?: (c: number, r: number, shiftKey: boolean) => void
   onCellPointerEnter?: (c: number, r: number) => void
   onCellDrop?: (c: number, r: number, payload: MapDragPayload) => void
   onRemove?: (c: number, r: number) => void
@@ -85,7 +85,7 @@ export function MapCanvas({
           className={`wsmap__cell${item && isLabel(item) ? ' wsmap__cell--label' : ''}${isSelected ? ' is-selected' : ''}`}
           onPointerDown={(event) => {
             if (event.button !== 0) return
-            onCellPointerDown?.(c, r)
+            onCellPointerDown?.(c, r, event.shiftKey)
           }}
           onPointerEnter={() => onCellPointerEnter?.(c, r)}
           onDragOver={(event) => {

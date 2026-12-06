@@ -537,6 +537,20 @@
   font-size: var(--font-size-xs);
 }
 
+.wsmap-editor__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+}
+
+.wsmap-editor__tool-hint.is-active {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.wsmap-editor__dirty { margin-left: auto; }
+
 .wsmap-wall-swatch {
   display: inline-block;
   width: 1rem;
