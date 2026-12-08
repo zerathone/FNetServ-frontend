@@ -188,6 +188,8 @@ export function notificationTarget(notification: OperationNotification) {
     case 'client_message':
     case 'workstation_warning':
     case 'workstation_offline':
+    // ws-alert-classify: nhiều máy rớt cùng lúc — xem danh sách máy để biết máy nào.
+    case 'workstation_mass_disconnect':
     // Task 6.6: chưa có phiếu để tra — việc cần làm là tới chỗ máy khách đang ngồi.
     case 'qr_payment_failed':
     case 'charge_request':
@@ -222,6 +224,8 @@ export function notificationTitle(notification: OperationNotification) {
       return 'Khách rời máy còn nợ dịch vụ'
     case 'workstation_offline':
       return 'Máy trạm vừa ngắt kết nối'
+    case 'workstation_mass_disconnect':
+      return 'Mất kết nối hàng loạt'
     case 'payment_recorded':
       return 'Có giao dịch mới được ghi nhận'
     case 'qr_payment_failed':

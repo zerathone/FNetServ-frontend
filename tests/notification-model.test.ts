@@ -107,3 +107,23 @@ test('operation notification actions route to authoritative frontend workspaces'
   )
   assert.match(notificationDescription(notification({ count: 3 })), /lặp 3 lần/)
 })
+
+test('ws-alert-classify: mass disconnect routes to workstations, has a fallback title, server title wins', () => {
+  const mass = notification({ type: 'workstation_mass_disconnect', domain: 'workstation', severity: 'urgent', hostName: '' })
+  assert.equal(notificationTarget(mass), '/workstations')
+  assert.equal(notificationTitle(mass), 'Mất kết nối hàng loạt')
+  assert.equal(notificationIsDisplayable(mass), true)
+  assert.equal(
+    notificationTitle({ ...mass, title: '3 máy mất kết nối cùng lúc — nghi sự cố mạng hoặc máy chủ' }),
+    '3 máy mất kết nối cùng lúc — nghi sự cố mạng hoặc máy chủ',
+  )
+  // `attention` (máy chưa có phiên) vẫn đi cùng trang đích + tiêu đề server như `urgent`.
+  const attention = notification({
+    type: 'workstation_warning',
+    domain: 'workstation',
+    severity: 'attention',
+    title: 'PC05 — client mất kết nối, máy vẫn bật (chưa có phiên)',
+  })
+  assert.equal(notificationTarget(attention), '/workstations')
+  assert.equal(notificationTitle(attention), 'PC05 — client mất kết nối, máy vẫn bật (chưa có phiên)')
+})

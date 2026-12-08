@@ -86,6 +86,28 @@ test('groupSummary counts enabled types', () => {
   assert.equal(on, total - 1)
 })
 
+test('ws-alert-classify: workstation_warning carries attention, mass disconnect is a workstation type', () => {
+  const warning = NOTIFICATION_GROUPS.flatMap((group) => group.types).find((item) => item.type === 'workstation_warning')!
+  assert.deepEqual(warning.severities, ['urgent', 'attention'])
+
+  assert.equal(groupOfType('workstation_mass_disconnect')?.id, 'workstation')
+  const mass = groupOfType('workstation_mass_disconnect')!.types.find((item) => item.type === 'workstation_mass_disconnect')!
+  assert.equal(mass.label, 'Mất kết nối hàng loạt')
+  assert.deepEqual(mass.severities, ['urgent'])
+
+  // Máy chưa có phiên => server gửi `attention`: vẫn toast + có âm báo như mọi mức khác `info`.
+  const attention = notification({ type: 'workstation_warning', domain: 'workstation', severity: 'attention' })
+  assert.equal(shouldAlert(prefs(), attention), true)
+  assert.equal(shouldPlaySound(prefs({ sound: true }), attention), true)
+  assert.equal(shouldAlert(prefs({ types: { workstation_warning: false } }), attention), false)
+  assert.equal(shouldAlert(prefs({ groups: { workstation: false } }), attention), false)
+
+  // Tắt riêng "Cảnh báo" không tắt "Mất kết nối hàng loạt"; tắt nhóm thì tắt cả hai.
+  const massItem = notification({ type: 'workstation_mass_disconnect', domain: 'workstation', severity: 'urgent' })
+  assert.equal(shouldAlert(prefs({ types: { workstation_warning: false } }), massItem), true)
+  assert.equal(shouldAlert(prefs({ groups: { workstation: false } }), massItem), false)
+})
+
 test('catalog has no duplicate type across groups', () => {
   const seen = new Set<string>()
   for (const group of NOTIFICATION_GROUPS) {

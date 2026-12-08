@@ -45,7 +45,9 @@ export const NOTIFICATION_GROUPS: NotificationGroupDef[] = [
     label: 'Máy trạm & khách',
     hint: 'Cảnh báo máy, mất kết nối, tin nhắn từ khách',
     types: [
-      { type: 'workstation_warning', label: 'Cảnh báo', hint: 'Máy trạm gửi cảnh báo', severities: ['urgent'] },
+      // ws-alert-classify: `urgent` khi máy đang tính tiền, `attention` khi máy chưa có phiên.
+      { type: 'workstation_warning', label: 'Cảnh báo', hint: 'Máy trạm gửi cảnh báo', severities: ['urgent', 'attention'] },
+      { type: 'workstation_mass_disconnect', label: 'Mất kết nối hàng loạt', hint: 'Nhiều máy đang tính tiền rớt cùng lúc, nghi sự cố mạng hoặc máy chủ', severities: ['urgent'] },
       { type: 'client_message', label: 'Khách gửi tin nhắn', hint: 'Tin nhắn từ máy trạm', severities: ['attention'] },
       { type: 'workstation_offline', label: 'Máy trạm ngắt kết nối', hint: 'Máy vừa tắt, cần dọn chỗ ngồi', severities: ['info'] },
     ],
