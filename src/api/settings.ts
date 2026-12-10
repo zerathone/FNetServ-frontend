@@ -275,6 +275,11 @@ export interface ClientRuntimeSettings {
   hwMonitor: boolean
   hubWeb: boolean
   ipStrict: boolean
+  /**
+   * task ws-failsafe: số phút máy trạm đang có phiên tự khởi động lại khi mất kết nối máy chủ (0 = tắt, ghi chỉ nhận 0 hoặc
+   * 3..120). Máy chủ cũ không trả trường này ⇒ undefined. Đọc/ghi qua `api/failsafe.ts`.
+   */
+  failsafeResetMinutes?: number
 }
 
 export type ClientRuntimeUpdate = Partial<ClientRuntimeSettings>

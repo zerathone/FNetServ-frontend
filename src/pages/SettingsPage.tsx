@@ -46,6 +46,7 @@ import { ChatSettingsSection } from '../features/chat/ChatSettingsSection'
 import { BackupScheduleSection } from '../features/settings/BackupScheduleSection'
 import { ClientDisplaySection } from '../features/settings/ClientDisplaySection'
 import { ClientRuntimeSection } from '../features/settings/ClientRuntimeSection'
+import { FailsafeSection } from '../features/settings/FailsafeSection'
 import { PaymentMethodsSection } from '../features/settings/PaymentMethodsSection'
 import { QrFlagsSection } from '../features/settings/QrFlagsSection'
 import { RefundSection } from '../features/settings/RefundSection'
@@ -642,6 +643,9 @@ export function SettingsPage() {
 
           {/* Vận hành máy trạm (task settings-opts): form riêng, PUT /settings/client-runtime (chỉ admin). */}
           {section === 'workstation' ? <ClientRuntimeSection isAdmin={isAdmin} /> : null}
+
+          {/* Chống ngắt kết nối máy chủ (task ws-failsafe B1): CHỈ ADMIN thấy; ghi luật qua PUT /settings/client-runtime, bảo trì qua POST /failsafe/maintenance. */}
+          {section === 'workstation' && isAdmin ? <FailsafeSection isAdmin={isAdmin} /> : null}
 
           {/* Kênh chat Messenger: form riêng (PUT /settings/chat riêng, chỉ admin) nên KHÔNG lồng trong form máy trạm. */}
           {section === 'workstation' ? (

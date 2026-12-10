@@ -79,6 +79,52 @@
   gap: var(--space-3);
 }
 
+/* task ws-failsafe — khối "Chống ngắt kết nối máy chủ": ô luật, trạng thái, bảo trì. */
+.failsafe-block {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.failsafe-block__title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md, 1rem);
+  font-weight: 600;
+}
+
+.failsafe-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-3);
+}
+
+.failsafe-status__item {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+}
+
+.failsafe-status__label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.failsafe-kid {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
 .ops-flash {
   animation: ops-flash 2.2s ease-out;
   border-radius: var(--radius-lg);

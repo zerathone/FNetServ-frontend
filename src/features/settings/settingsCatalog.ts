@@ -82,6 +82,9 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
 
   { section: 'workstation', anchor: 'client-runtime', label: 'Vận hành máy trạm (tự khởi động lại, giám sát phần cứng, hub web, kiểm tra IP)', keywords: ['tự khởi động lại', 'khởi động lại máy trạm', 'máy treo', 'treo máy', 'paused reset', 'watcher', 'chống gian lận', 'giám sát phần cứng', 'phần cứng', 'nhiệt độ', 'hub web', 'hub máy trạm', 'kiểm tra ip', 'địa chỉ ip', 'ip nghiêm ngặt', 'nat', 'client_ip_mismatch', 'client', 'tu khoi dong lai', 'may tram', 'giam sat phan cung', 'kiem tra ip'] },
 
+  // Chống ngắt kết nối máy chủ (task ws-failsafe B1) — chỉ ADMIN thấy khối này; người khác tìm ra sẽ rơi về đầu mục Máy trạm.
+  { section: 'workstation', anchor: 'failsafe', label: 'Chống ngắt kết nối máy chủ (máy trạm tự khởi động lại khi mất kết nối)', keywords: ['chống ngắt kết nối', 'chống cắt mạng', 'cắt mạng', 'rút dây mạng', 'ngắt kết nối máy chủ', 'mất kết nối máy chủ', 'tự khởi động lại', 'tự reset', 'reset máy trạm', 'netcut', 'chống gian lận', 'bảo trì máy chủ', 'bảo trì', 'tắt máy chủ', 'failsafe', 'chong ngat ket noi', 'chong cat mang', 'bao tri may chu', 'bao tri'] },
+
   // Phương thức thanh toán
   { section: 'payment', anchor: 'combo-payment', label: 'Thanh toán combo tại máy trạm', keywords: ['combo', 'qr', 'chuyển khoản', 'tiền mặt', 'cấn trừ', 'phương thức thanh toán', 'nút thanh toán', 'mua combo'] },
   { section: 'payment', anchor: 'counter-payment', label: 'Nạp tiền tại thu ngân (chuyển khoản)', keywords: ['chuyển khoản', 'nạp tiền', 'thu ngân', 'quầy', 'bật tắt chuyển khoản', 'nút chuyển khoản'] },
