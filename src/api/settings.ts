@@ -337,6 +337,31 @@ export const getOrderConfig = () => apiGet<OrderConfig>('/settings/order')
 export const updateOrderConfig = (patch: OrderConfigPatch) => apiPut<OrderConfig, OrderConfigPatch>('/settings/order', patch)
 
 /**
+ * task login-config — object cấu hình form đăng nhập máy trạm (INT_LOGIN_CONFIG, `/settings/login`). GET: mọi nhân
+ * viên; PUT: chỉ quản trị viên, gửi TỪNG PHẦN. `web` (form đăng nhập web bật/tắt) CHỈ ĐỌC — server bỏ qua nếu gửi.
+ * Máy trạm nhận giá trị khi kết nối lại / ở lần mở form đăng nhập kế (không đẩy ngay cho máy đang kết nối).
+ */
+export const LOGIN_POSITION_LEFT = 0
+export const LOGIN_POSITION_CENTER = 1
+export const LOGIN_POSITION_RIGHT = 2
+export type LoginPosition = typeof LOGIN_POSITION_LEFT | typeof LOGIN_POSITION_CENTER | typeof LOGIN_POSITION_RIGHT
+
+export interface LoginConfig {
+  v: number
+  /** 1 = máy chủ đang dùng form đăng nhập web, 0 = form cũ (MFC). Chỉ đọc. */
+  web: 0 | 1
+  /** 1 = hiện mã QR đăng ký hội viên trên form đăng nhập. */
+  qrReg: 0 | 1
+  /** Vị trí form đăng nhập trên màn hình máy trạm. */
+  pos: LoginPosition
+}
+
+export type LoginConfigPatch = { qrReg?: 0 | 1; pos?: LoginPosition }
+
+export const getLoginConfig = () => apiGet<LoginConfig>('/settings/login')
+export const updateLoginConfig = (patch: LoginConfigPatch) => apiPut<LoginConfig, LoginConfigPatch>('/settings/login', patch)
+
+/**
  * Ghi dòng "Ghi chú" cố định của phiếu nạp tiền vào option 139 (parity hộp thoại cấu hình in phiếu của MFC).
  * Đã có cấu hình ⇒ chỉ đổi `note`. Chưa có ⇒ server tạo mới từ `printer` + `paperType` (bảng MFC: A4=0,
  * POS58=1, POS80=2) + `cafeInfo`. Máy chủ giới hạn `note` ≤ 40 ký tự.

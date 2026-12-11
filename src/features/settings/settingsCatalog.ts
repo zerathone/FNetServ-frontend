@@ -76,6 +76,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'workstation', anchor: 'chat-history', label: 'Lịch sử giao tiếp các phiên trước', keywords: ['chat', 'tin nhắn', 'xóa lịch sử', 'lưu lịch sử', 'phiên mới'] },
   { section: 'workstation', anchor: 'auto-off', label: 'Tự tắt máy Sẵn sàng sau N phút', keywords: ['tự tắt máy', 'máy rảnh', 'máy sẵn sàng', 'tiết kiệm điện', 'shutdown'] },
   { section: 'workstation', anchor: 'auto-close-app', label: 'Tự đóng ứng dụng trên máy Sẵn sàng', keywords: ['đóng game', 'đóng ứng dụng', 'máy sẵn sàng', 'máy rảnh', 'kill app'] },
+  { section: 'workstation', anchor: 'login-config', label: 'Đăng nhập máy trạm (mã QR đăng ký hội viên, vị trí form đăng nhập)', keywords: ['form đăng nhập', 'màn hình đăng nhập', 'đăng nhập máy trạm', 'vị trí form', 'bên trái', 'ở giữa', 'bên phải', 'mã qr đăng ký', 'qr đăng ký hội viên', 'đăng ký hội viên', 'đăng ký tài khoản', 'login', 'dang nhap may tram', 'vi tri form dang nhap', 'ma qr dang ky'] },
   { section: 'workstation', anchor: 'chat-channel', label: 'Kênh chat Messenger', keywords: ['messenger', 'facebook', 'zalo', 'chat khách', 'nhắn tin', 'kênh chat'] },
 
   { section: 'workstation', anchor: 'client-display', label: 'Hiển thị trên máy trạm (đơn giá, thời gian còn lại)', keywords: ['hiện giá', 'ẩn giá', 'đơn giá', 'giá tiền', 'giá nhóm máy', 'thời gian còn lại', 'giá một giờ', 'client'] },

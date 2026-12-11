@@ -53,6 +53,7 @@ import { RefundSection } from '../features/settings/RefundSection'
 import { RemoteControlSection } from '../features/settings/RemoteControlSection'
 import { RolesFeatureSection } from '../features/settings/RolesFeatureSection'
 import { WebBlockAutoSection } from '../features/settings/WebBlockAutoSection'
+import { LoginConfigSection } from '../features/settings/LoginConfigSection'
 import { OrderSettingsSection } from '../features/orders/OrderSettingsSection'
 import { ShopCounterSection } from '../features/settings/ShopCounterSection'
 import { ShiftModeSection } from '../features/shifts/ShiftModeSection'
@@ -646,6 +647,9 @@ export function SettingsPage() {
 
           {/* Chống ngắt kết nối máy chủ (task ws-failsafe B1): CHỈ ADMIN thấy; ghi luật qua PUT /settings/client-runtime, bảo trì qua POST /failsafe/maintenance. */}
           {section === 'workstation' && isAdmin ? <FailsafeSection isAdmin={isAdmin} /> : null}
+
+          {/* Đăng nhập máy trạm (task login-config): hiện QR đăng ký + vị trí form, form riêng, PUT /settings/login (chỉ admin). */}
+          {section === 'workstation' ? <LoginConfigSection isAdmin={isAdmin} /> : null}
 
           {/* Kênh chat Messenger: form riêng (PUT /settings/chat riêng, chỉ admin) nên KHÔNG lồng trong form máy trạm. */}
           {section === 'workstation' ? (
