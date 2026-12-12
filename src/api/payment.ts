@@ -246,6 +246,56 @@ export type RefundPaymentPayload = {
   idem: string
 }
 
+// Tra soát giao dịch nạp tiền: đối chiếu phiếu với sổ cái `ballance` (xem ServerSide DAOPaymentAudit).
+export type PaymentAuditState = 'credited' | 'missing' | 'not_eligible' | 'not_found'
+
+export type PaymentAuditResult = {
+  state: PaymentAuditState
+  reason: string
+  voucherId: number
+  userId: number
+  userName?: string
+  amount: number
+  paymentType: number
+  // Chỉ có khi state = 'credited': số dư trước/sau của dòng sổ cái đã ghi.
+  ledger?: {
+    id: number
+    time: string
+    valueMain: number
+    valueSub: number
+    preMain: number
+    postMain: number
+    preSub: number
+    postSub: number
+  }
+}
+
+export type PaymentRepairResult = {
+  voucherId: number
+  userId: number
+  amount: number
+  promoAmount: number
+  promoVoucherId: number
+  promoVoucherReused: boolean
+  promoNote: string
+  preMain: number
+  preSub: number
+  postMain: number
+  postSub: number
+  userOnline: boolean
+  remainTime: number
+}
+
+export function auditPayment(voucherId: number) {
+  return apiPost<PaymentAuditResult, { voucherId: number }>('/payment/audit', { voucherId })
+}
+
+export function repairPayment(voucherId: number) {
+  return apiPost<PaymentRepairResult, { voucherId: number }>('/payment/audit/repair', {
+    voucherId,
+  })
+}
+
 export async function refundPayment(payload: RefundPaymentPayload) {
   return apiPost<
     {

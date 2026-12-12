@@ -1,4 +1,4 @@
-import {  useMemo, useState, type FormEvent } from 'react'
+import {  useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, EyeSlash, MagnifyingGlass, XCircle } from '@phosphor-icons/react'
 import {
@@ -8,7 +8,13 @@ import {
   getVoucherLogs,
   type VoucherLog,
 } from '../../api/logs'
-import { refundPayment } from '../../api/payment'
+import {
+  auditPayment,
+  refundPayment,
+  repairPayment,
+  type PaymentAuditResult,
+  type PaymentRepairResult,
+} from '../../api/payment'
 import { getUsers, type UserAccount } from '../../api/users'
 import { Select,
   Button,
@@ -32,6 +38,7 @@ import {
   VOUCHER_TRUNCATE_ENABLED,
   hasServiceDetails,
   hasTransferDetails,
+  isVoucherAuditable,
   isVoucherRefundable,
   mayHaveChangePCDetails,
   paymentTypeLabel,
@@ -81,7 +88,21 @@ export function TransactionWorkspace() {
   const [page, setPage] = useState(0)
   const [debtView, setDebtView] = useState(false)
   const [truncateOpen, setTruncateOpen] = useState(false)
-  const [selectedVoucher, setSelectedVoucher] = useState<VoucherLog | null>(null)
+  const [selectedVoucher, setSelectedVoucherState] = useState<VoucherLog | null>(null)
+  const [auditResult, setAuditResult] = useState<PaymentAuditResult | null>(null)
+  const [repairResult, setRepairResult] = useState<PaymentRepairResult | null>(null)
+  const [repairOpen, setRepairOpen] = useState(false)
+  // Đổi/đóng phiếu đang xem thì bỏ kết quả tra soát cũ, tránh hiện nhầm sang phiếu khác.
+  // Phiếu đang xem, để bỏ kết quả của request trả về TRỄ sau khi người dùng đã đổi/đóng phiếu
+  // (không thì "Cộng lại" bị gắn nhầm sang phiếu khác).
+  const selectedVoucherIdRef = useRef<number | null>(null)
+  const setSelectedVoucher = (voucher: VoucherLog | null) => {
+    selectedVoucherIdRef.current = voucher ? voucher.voucherId : null
+    setSelectedVoucherState(voucher)
+    setAuditResult(null)
+    setRepairResult(null)
+    setRepairOpen(false)
+  }
   const [refundTarget, setRefundTarget] = useState<VoucherLog | null>(null)
   const [refundMethod, setRefundMethod] = useState<RefundMethod>('cash')
   const refundIntent = useIdempotentIntent('transaction-refund')
@@ -170,6 +191,39 @@ export function TransactionWorkspace() {
       void invalidateMoneyQueries(queryClient)
     },
     onError: (error: Error) => pushToast(error.message, 'error'),
+  })
+
+  const auditMutation = useMutation({
+    mutationFn: (voucher: VoucherLog) => auditPayment(voucher.voucherId),
+    onSuccess: (result) => {
+      if (selectedVoucherIdRef.current !== result.voucherId) return
+      setRepairResult(null)
+      setAuditResult(result)
+    },
+    onError: (error: Error) => pushToast(error.message, 'error'),
+  })
+
+  const repairMutation = useMutation({
+    mutationFn: (voucher: VoucherLog) => repairPayment(voucher.voucherId),
+    onSuccess: (result) => {
+      setRepairOpen(false)
+      // Tiền đã cộng ở BE dù người dùng đã đổi phiếu: vẫn báo toast + làm mới, chỉ không gắn kết quả vào phiếu khác.
+      if (selectedVoucherIdRef.current === result.voucherId) {
+        setAuditResult(null)
+        setRepairResult(result)
+      }
+      pushToast(
+        `Đã cộng lại ${formatMoney(result.amount)} cho giao dịch #${result.voucherId}${
+          result.userOnline ? ' · Đã gửi số dư mới xuống máy trạm' : ''
+        }.`,
+        'success',
+      )
+      void invalidateMoneyQueries(queryClient)
+    },
+    onError: (error: Error) => {
+      setRepairOpen(false)
+      pushToast(error.message, 'error')
+    },
   })
 
   const submitIdentitySearch = (event: FormEvent) => {
@@ -487,6 +541,17 @@ export function TransactionWorkspace() {
               >
                 Đóng
               </Button>
+              {isVoucherAuditable(selectedVoucher) &&
+              hasRight(R_REFUND_TRANSACTION) ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={auditMutation.isPending || repairMutation.isPending}
+                  onClick={() => auditMutation.mutate(selectedVoucher)}
+                >
+                  Tra soát
+                </Button>
+              ) : null}
               {isVoucherRefundable(selectedVoucher) &&
               hasRight(R_REFUND_TRANSACTION) ? (
                 <Button
@@ -529,6 +594,88 @@ export function TransactionWorkspace() {
                 <dd>{formatMoney(selectedVoucher.amount)}</dd>
               </div>
             </dl>
+
+            {auditResult ? (
+              <section className="transaction-detail__section">
+                <h3>Tra soát giao dịch</h3>
+                {auditResult.state === 'credited' && auditResult.ledger ? (
+                  <>
+                    <InlineAlert tone="success">
+                      Giao dịch đã được cộng vào tài khoản (ghi sổ lúc {auditResult.ledger.time}).
+                    </InlineAlert>
+                    <div className="transaction-detail__rows">
+                      <div>
+                        <span>Tài khoản chính</span>
+                        <strong>
+                          {formatMoney(auditResult.ledger.preMain)} →{' '}
+                          {formatMoney(auditResult.ledger.postMain)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Khuyến mãi</span>
+                        <strong>
+                          {formatMoney(auditResult.ledger.preSub)} →{' '}
+                          {formatMoney(auditResult.ledger.postSub)}
+                        </strong>
+                      </div>
+                    </div>
+                  </>
+                ) : auditResult.state === 'missing' ? (
+                  <>
+                    <InlineAlert tone="warning">
+                      Giao dịch CHƯA được cộng vào tài khoản (không có dòng nào trong sổ biến
+                      động số dư).
+                    </InlineAlert>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      disabled={repairMutation.isPending}
+                      onClick={() => setRepairOpen(true)}
+                    >
+                      Cộng lại vào tài khoản
+                    </Button>
+                  </>
+                ) : (
+                  <InlineAlert tone="warning">
+                    {auditResult.reason || 'Giao dịch không thuộc diện tra soát.'}
+                  </InlineAlert>
+                )}
+              </section>
+            ) : null}
+
+            {repairResult ? (
+              <section className="transaction-detail__section">
+                <h3>Kết quả cộng lại</h3>
+                <InlineAlert tone="success">
+                  Đã cộng lại {formatMoney(repairResult.amount)} vào tài khoản hội viên.
+                  {repairResult.userOnline
+                    ? ' Hội viên đang online: đã gửi số dư mới xuống máy trạm.'
+                    : ''}
+                </InlineAlert>
+                <div className="transaction-detail__rows">
+                  <div>
+                    <span>Tài khoản chính</span>
+                    <strong>
+                      {formatMoney(repairResult.preMain)} → {formatMoney(repairResult.postMain)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Khuyến mãi</span>
+                    <strong>
+                      {formatMoney(repairResult.preSub)} → {formatMoney(repairResult.postSub)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Khuyến mãi đã cộng</span>
+                    <strong>
+                      {repairResult.promoAmount > 0
+                        ? `${formatMoney(repairResult.promoAmount)} (phiếu #${repairResult.promoVoucherId})`
+                        : repairResult.promoNote || 'Không có'}
+                    </strong>
+                  </div>
+                </div>
+              </section>
+            ) : null}
 
             {hasServiceDetails(selectedVoucher.paymentType) ? (
               <section className="transaction-detail__section">
@@ -629,6 +776,43 @@ export function TransactionWorkspace() {
       {VOUCHER_TRUNCATE_ENABLED ? (
         <TruncateVoucherDialog open={truncateOpen} onClose={() => setTruncateOpen(false)} />
       ) : null}
+
+      <ConfirmAction
+        open={repairOpen && selectedVoucher !== null}
+        title="Cộng lại tiền vào tài khoản"
+        description="Cộng lại số tiền của giao dịch vào tài khoản chính của hội viên, kèm khuyến mãi của khoản nạp (tính theo chính sách hiện hành). Không tạo phiếu nạp mới nên doanh thu không đổi."
+        confirmLabel="Cộng lại"
+        danger
+        pending={repairMutation.isPending}
+        onCancel={() => {
+          if (!repairMutation.isPending) setRepairOpen(false)
+        }}
+        onConfirm={() => {
+          if (selectedVoucher) repairMutation.mutate(selectedVoucher)
+        }}
+      >
+        {selectedVoucher ? (
+          <div className="transaction-refund">
+            <dl>
+              <div>
+                <dt>Giao dịch</dt>
+                <dd>#{selectedVoucher.voucherId}</dd>
+              </div>
+              <div>
+                <dt>Khách hàng</dt>
+                <dd>{selectedVoucher.userName || '—'}</dd>
+              </div>
+              <div>
+                <dt>Số tiền nạp</dt>
+                <dd>{formatMoney(selectedVoucher.amount)}</dd>
+              </div>
+            </dl>
+            <InlineAlert tone="warning">
+              Nếu hội viên đang online, số dư mới sẽ được gửi xuống máy trạm sau khi cộng.
+            </InlineAlert>
+          </div>
+        ) : null}
+      </ConfirmAction>
 
       <ConfirmAction
         open={refundTarget !== null}

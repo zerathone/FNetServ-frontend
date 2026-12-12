@@ -110,6 +110,18 @@ export function mayHaveChangePCDetails(type: number) {
   return type === PAYMENT_TYPES.TIME_FEE || type === PAYMENT_TYPES.TRANSFER_FEE
 }
 
+// Phiếu nạp tiền hội viên (tiền mặt / chuyển khoản / QR) mới tra soát được — khớp DAOPaymentAudit::isAuditableType.
+export function isVoucherAuditable(voucher: VoucherLog) {
+  // 'recall' = phiếu đã hoàn tiền: tra soát sẽ cộng lần hai → không cho.
+  return (
+    voucher.amount > 0 &&
+    voucher.voucherNo !== 'recall' &&
+    (voucher.paymentType === PAYMENT_TYPES.TIME_FEE ||
+      voucher.paymentType === PAYMENT_TYPES.MEMBER_RECHARGE_ONLINE ||
+      voucher.paymentType === PAYMENT_TYPES.MEMBER_RECHARGE_QR)
+  )
+}
+
 export function isVoucherRefundable(voucher: VoucherLog) {
   if (voucher.amount <= 0 || voucher.voucherNo === 'recall') return false
   return (
