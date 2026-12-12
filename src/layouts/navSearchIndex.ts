@@ -5,6 +5,8 @@ import {
   SETTINGS_SECTIONS,
   settingsPath,
 } from '../features/settings/settingsCatalog'
+// task manage-shell: khóa/ẩn theo manifest — ngoài mode `manage` gateOf luôn trả 'open' nên chỉ mục không đổi.
+import { gateOf, type Gate } from '../shell/manage/manageShellPolicy'
 
 /** Bỏ dấu tiếng Việt + hạ chữ thường để gõ "lam tron" vẫn ra "Làm tròn". */
 export function normalizeSearchText(text: string) {
@@ -75,6 +77,14 @@ export type NavSearchEntry = {
   hayNorm: string
   /** Từ khoá gốc (có dấu) để hiện gợi ý "khớp: …" khi nhãn không chứa từ gõ. */
   keywords: string[]
+  /** task manage-shell: mục bị khóa trong mode `manage` (hiện kèm ổ khóa; đích sẽ là màn "tính năng bị khóa"). */
+  locked?: boolean
+}
+
+/** Gộp nhiều trạng thái: có `hidden` ⇒ hidden, có `locked` ⇒ locked, còn lại open. */
+function mergeGates(...gates: Gate[]): Gate {
+  if (gates.includes('hidden')) return 'hidden'
+  return gates.includes('locked') ? 'locked' : 'open'
 }
 
 function makeTrail(parts: Array<string | undefined>) {
@@ -96,6 +106,8 @@ export function buildNavSearchEntries(
 
   const entries: NavSearchEntry[] = []
   for (const [to, group] of byPath) {
+    const pageGate = gateOf('route', to)
+    if (pageGate === 'hidden') continue
     const primary = group.find((item) => item.workspaceId === currentWorkspaceId) ?? group[0]
     const keywords = [
       ...(NAV_KEYWORDS[to] ?? []),
@@ -113,6 +125,7 @@ export function buildNavSearchEntries(
       labelNorm: normalizeSearchText(primary.label),
       hayNorm: normalizeSearchText([primary.label, trail, ...keywords].join(' | ')),
       keywords,
+      ...(pageGate === 'locked' ? { locked: true } : {}),
     })
   }
 
@@ -120,6 +133,12 @@ export function buildNavSearchEntries(
   const settingsPage = entries.find((entry) => entry.to === '/settings')
   if (settingsPage) {
     for (const item of SETTINGS_SEARCH_ENTRIES) {
+      const settingGate = mergeGates(
+        item.section ? gateOf('settingsTab', item.section) : 'open',
+        item.anchor ? gateOf('settingsBlock', item.anchor) : 'open',
+        item.to ? gateOf('route', item.to) : 'open',
+      )
+      if (settingGate === 'hidden') continue
       // Khối nằm ở trang khác (vd "Thông báo trên máy chủ" ở /notification-settings): dùng `to` + tên trang.
       const sectionLabel = item.section
         ? SETTINGS_SECTIONS.find((section) => section.id === item.section)?.label
@@ -135,6 +154,7 @@ export function buildNavSearchEntries(
         labelNorm: normalizeSearchText(item.label),
         hayNorm: normalizeSearchText([item.label, trail, ...item.keywords].join(' | ')),
         keywords: item.keywords,
+        ...(settingGate === 'locked' ? { locked: true } : {}),
       })
     }
   }

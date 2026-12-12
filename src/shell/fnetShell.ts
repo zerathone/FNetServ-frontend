@@ -33,7 +33,8 @@ export type FnetShellBuildInfo = {
 export type FnetShell = Readonly<{
   apiVersion: 1
   host: 'display-shell'
-  mode: 'report'
+  // task manage-shell (hợp đồng §14 mục 1): thêm mode `manage`; giá trị khác vẫn bị từ chối ở evaluateShell.
+  mode: 'report' | 'manage'
   backendUrl: string
   initialRoute: string
   build?: FnetShellBuildInfo
@@ -56,6 +57,8 @@ export type ShellState =
   | { kind: 'none' }
   /** Vỏ hợp lệ, chế độ `report`. */
   | { kind: 'report'; shell: FnetShell }
+  /** Vỏ hợp lệ, chế độ `manage` (task manage-shell). */
+  | { kind: 'manage'; shell: FnetShell }
   /** Có vỏ nhưng không dùng được (sai phiên bản / thiếu phiên). KHÔNG được gọi `ready()`. */
   | { kind: 'error'; message: string; detail: string }
 
@@ -74,7 +77,9 @@ function evaluateShell(): ShellState {
       detail: 'Giao diện báo cáo này chỉ hỗ trợ vỏ phiên bản 1. Hãy cập nhật phần mềm quản lý rồi mở lại báo cáo.',
     }
   }
-  if (raw.mode !== 'report') {
+  // task manage-shell: dòng cũ `if (raw.mode !== 'report')` được mở rộng cho `manage` (giữ lại dạng comment).
+  // if (raw.mode !== 'report') {
+  if (raw.mode !== 'report' && raw.mode !== 'manage') {
     return {
       kind: 'error',
       message: 'Chế độ vỏ không được hỗ trợ',
@@ -96,6 +101,7 @@ function evaluateShell(): ShellState {
       detail: 'Vỏ báo cáo không cho biết địa chỉ máy chủ dữ liệu. Hãy đóng cửa sổ và mở lại báo cáo từ phần mềm quản lý.',
     }
   }
+  if (raw.mode === 'manage') return { kind: 'manage', shell: raw as unknown as FnetShell }
   return { kind: 'report', shell: raw as unknown as FnetShell }
 }
 
@@ -115,9 +121,19 @@ export function isReportMode(): boolean {
   return getShellState().kind === 'report'
 }
 
+/** Vỏ hợp lệ ở chế độ `manage` (task manage-shell). Chỉ dùng cho manifest khóa — không gắn thêm hành vi nào khác. */
+export function isManageMode(): boolean {
+  return getShellState().kind === 'manage'
+}
+
+/**
+ * Vỏ hợp lệ (cả `report` lẫn `manage`): nguồn `backendUrl`, phiên, xuất PDF/Excel qua vỏ. Dòng cũ chỉ trả cho `report`
+ * (giữ lại dạng comment); `manage` cần đúng các khả năng đó vì chạy báo cáo ở vai trò Phân tích.
+ */
 export function getFnetShell(): FnetShell | undefined {
   const state = getShellState()
-  return state.kind === 'report' ? state.shell : undefined
+  // return state.kind === 'report' ? state.shell : undefined
+  return state.kind === 'report' || state.kind === 'manage' ? state.shell : undefined
 }
 
 /** Địa chỉ REST do vỏ cấp (đã bỏ dấu `/` cuối); `undefined` khi không có vỏ hợp lệ ⇒ `API_BASE_URL` giữ hành vi cũ. */

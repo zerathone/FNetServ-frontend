@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { MagnifyingGlass, X } from '@phosphor-icons/react'
+import { LockBadge } from '../shell/manage/LockedFeature' // task manage-shell: ổ khóa cho mục bị khóa (chỉ có khi entry.locked)
 import type { NavSearchEntry, NavSearchResult } from './navSearchIndex'
 import type { NavSearchState as SearchState } from './useNavSearch'
 
@@ -160,6 +161,7 @@ export function NavSearchResults({ search, getIcon, onSelect }: NavSearchResults
               {hint ? <em>khớp: {hint}</em> : null}
             </span>
             {entry.kind === 'setting' ? <span className="nav-search__tag">Cài đặt</span> : null}
+            {entry.locked ? <LockBadge /> : null}
           </button>
         )
       })}

@@ -41,7 +41,9 @@ import {
   validateRetentionSettings,
   validateSystemSettings,
 } from '../features/settings/settingsModel'
-import { parseSettingsSection, SETTINGS_SECTIONS } from '../features/settings/settingsCatalog'
+import { parseSettingsSection, SETTINGS_SECTIONS, type SettingsSection } from '../features/settings/settingsCatalog'
+import { GatedBlock, LockBadge, LockedFeature } from '../shell/manage/LockedFeature'
+import { gateOf, LOCKED_HINT } from '../shell/manage/manageShellPolicy'
 import { ChatSettingsSection } from '../features/chat/ChatSettingsSection'
 import { BackupScheduleSection } from '../features/settings/BackupScheduleSection'
 import { ClientDisplaySection } from '../features/settings/ClientDisplaySection'
@@ -93,9 +95,15 @@ export function SettingsPage() {
   const hasRight = useAuthStore((state) => state.hasRight)
   // Mục đang mở nằm trên URL (?section=&focus=) để thanh tìm kiếm menu deep-link được vào từng cài đặt con.
   const [searchParams, setSearchParams] = useSearchParams()
-  const section = parseSettingsSection(searchParams.get('section'))
+  // task manage-shell: tab bị khóa/tắt theo manifest (ngoài mode `manage` gateOf luôn 'open' ⇒ `section` đúng như cũ).
+  // Dòng cũ: const section = parseSettingsSection(searchParams.get('section'))
+  const parsedSection = parseSettingsSection(searchParams.get('section'))
+  const requestedSection = gateOf('settingsTab', parsedSection) === 'hidden' ? 'general' : parsedSection
+  const sectionLocked = gateOf('settingsTab', requestedSection) === 'locked'
+  // `section` = mục THỰC SỰ được dựng. Tab khóa ⇒ null ⇒ không section nào mount ⇒ không gọi API của tab đó.
+  const section: SettingsSection | null = sectionLocked ? null : requestedSection
   const focusAnchor = searchParams.get('focus')
-  const setSection = (next: typeof section) => setSearchParams({ section: next }, { replace: true })
+  const setSection = (next: SettingsSection) => setSearchParams({ section: next }, { replace: true })
   const [systemFunctionsOpen, setSystemFunctionsOpen] = useState(false)
   const [shutdownScheduleOpen, setShutdownScheduleOpen] = useState(false)
 
@@ -421,12 +429,17 @@ export function SettingsPage() {
         <nav className="settings-tabs" aria-label="Danh mục cài đặt">
           <Segmented
             ariaLabel="Danh mục cài đặt"
-            value={section}
-            options={SETTINGS_SECTIONS.map((item) => ({
-              value: item.id,
-              label: item.label,
-              title: item.description,
-            }))}
+            value={requestedSection}
+            options={SETTINGS_SECTIONS.filter((item) => gateOf('settingsTab', item.id) !== 'hidden').map((item) => {
+              const locked = gateOf('settingsTab', item.id) === 'locked'
+              return {
+                value: item.id,
+                label: item.label,
+                // Tab khóa: ổ khóa + chú thích; vẫn chọn được (nội dung thay bằng LockedFeature).
+                title: locked ? `${item.label} - ${LOCKED_HINT}` : item.description,
+                ...(locked ? { icon: <LockBadge /> } : {}),
+              }
+            })}
             onChange={(next) => {
               setSection(next)
               setSecurityError('')
@@ -446,6 +459,14 @@ export function SettingsPage() {
               title="Không tải được cài đặt"
               description={(sectionError.error as Error).message}
               action={<Button onClick={() => queriesForSection.forEach((query) => query.refetch())}>Thử lại</Button>}
+            />
+          ) : null}
+
+          {/* task manage-shell: tab khóa (đơn hàng / ca làm việc / sơ đồ máy trạm) — không có section nào được dựng ở dưới. */}
+          {sectionLocked ? (
+            <LockedFeature
+              heading="h2"
+              title={SETTINGS_SECTIONS.find((item) => item.id === requestedSection)?.label ?? 'Cài đặt'}
             />
           ) : null}
 
@@ -561,7 +582,12 @@ export function SettingsPage() {
           ) : null}
 
           {/* Công tắc Vai trò nhân viên (task staff-roles SR-3): form riêng, POST /settings/roles (chỉ admin). */}
-          {section === 'general' ? <RolesFeatureSection isAdmin={isAdmin} /> : null}
+          {/* task manage-shell: khối bị khóa ⇒ thẻ thu gọn, RolesFeatureSection KHÔNG mount (không query). Ngoài mode manage GatedBlock = fragment. */}
+          {section === 'general' ? (
+            <GatedBlock anchor="roles-feature" title="Vai trò nhân viên">
+              <RolesFeatureSection isAdmin={isAdmin} />
+            </GatedBlock>
+          ) : null}
 
           {section === 'workstation' && wsGeneralQuery.data && wsShutdownQuery.data && wsCloseAppQuery.data ? (
             <form className="settings-section" onSubmit={saveWorkstation}>
@@ -654,7 +680,9 @@ export function SettingsPage() {
           {/* Kênh chat Messenger: form riêng (PUT /settings/chat riêng, chỉ admin) nên KHÔNG lồng trong form máy trạm. */}
           {section === 'workstation' ? (
             <div id="setting-chat-channel">
-              <ChatSettingsSection isAdmin={isAdmin} />
+              <GatedBlock anchor="chat-channel" title="Kênh chat Messenger" parentHasId>
+                <ChatSettingsSection isAdmin={isAdmin} />
+              </GatedBlock>
             </div>
           ) : null}
 
@@ -823,7 +851,9 @@ export function SettingsPage() {
               {/* Task settings-opts: sao lưu, danh sách chặn web tự cập nhật, điều khiển từ xa — mỗi khối một form, PUT chỉ admin. */}
               <BackupScheduleSection isAdmin={isAdmin} />
               <WebBlockAutoSection isAdmin={isAdmin} />
-              <RemoteControlSection isAdmin={isAdmin} />
+              <GatedBlock anchor="remote-control" title="Điều khiển từ xa">
+                <RemoteControlSection isAdmin={isAdmin} />
+              </GatedBlock>
             </div>
           ) : null}
         </div>

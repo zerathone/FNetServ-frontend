@@ -6,6 +6,7 @@
 //   http://localhost:5173/?fnetShellDev=/analysis/income-summary
 // Stub lấy token/quyền từ phiên đang lưu (chỉ ĐỌC sessionStorage['fnet-auth']; không ghi), trỏ backendUrl về Vite proxy `/api`.
 // Thêm `&fnetShellDevVersion=2` để thử màn lỗi sai phiên bản, `&fnetShellDevToken=none` để thử màn thiếu phiên.
+// Thêm `&fnetShellDevMode=manage` (vd `/?fnetShellDev=/users/legacy&fnetShellDevMode=manage`) để thử chế độ `manage`.
 // Mỗi lần `ready()` chạy sẽ log `[fnet-shell:dev] ready() được gọi` (phải thấy ĐÚNG một lần).
 
 if (import.meta.env.DEV && typeof window !== 'undefined') {
@@ -24,7 +25,8 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
     const stub = Object.freeze({
       apiVersion: version,
       host: 'display-shell',
-      mode: 'report',
+      // task manage-shell: `&fnetShellDevMode=manage` thử chế độ Quản lý (mặc định vẫn `report`). `&fnetShellDevMode=xyz` thử màn lỗi mode lạ.
+      mode: params.get('fnetShellDevMode') ?? 'report',
       backendUrl: '/api',
       initialRoute: devRoute.startsWith('/') ? devRoute : '/analysis/income-summary',
       session: {

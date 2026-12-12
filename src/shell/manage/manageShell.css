@@ -1,0 +1,229 @@
+/* task manage-shell — giao diện riêng của chế độ `manage`: dùng lại khung `.app-shell` (topbar 4rem / sidebar 15rem) của web, chỉ bổ sung
+   ổ khóa, màn LockedFeature, thẻ khối khóa, màn lỗi. Chỉ dùng token của design-system (không màu thô). Chỉ tác động tới class `manage-*`
+   hoặc `--locked` nên mode `report` / app thường không đổi. */
+
+.manage-shell {
+  color: var(--color-text-primary);
+}
+
+/* Màn lỗi trước khi có phiên (không có topbar/sidebar). */
+.manage-shell--bare {
+  min-height: 100vh;
+  background: var(--color-canvas);
+}
+
+.manage-shell__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 34rem;
+  margin: var(--space-6) auto;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-default);
+  text-align: center;
+}
+
+.manage-shell__error-icon {
+  display: inline-flex;
+  color: var(--color-danger-text);
+}
+
+.manage-shell__error-title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.manage-shell__error-detail {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.manage-shell__error-technical {
+  margin: 0;
+  max-width: 100%;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.manage-shell__integrity-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  margin-bottom: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 40%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface-default));
+  color: var(--color-danger);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.manage-shell__integrity-warn svg {
+  flex-shrink: 0;
+}
+
+@media print {
+  .manage-shell__integrity-warn {
+    display: none !important;
+  }
+}
+
+/* Tên phòng máy ở topbar: cho phép dài hơn tên nhân viên nhưng vẫn cắt bằng dấu ba chấm. */
+.manage-topbar__shop strong {
+  max-width: 14rem;
+}
+
+/* Bộ chuyển vai trò Phân tích | Quản lý: nút đủ cao để bấm bằng chuột/cảm ứng (>= 40px) và không co khi topbar hẹp. */
+.app-topbar__end .ds-segmented {
+  flex: 0 0 auto;
+}
+
+.app-topbar__end .ds-segmented__item {
+  min-height: 2.5rem;
+}
+
+/* ---- Ổ khóa ---- */
+.manage-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+
+/* Mục sidebar bị khóa: là nút `aria-disabled` (không điều hướng) — nhãn mờ, con trỏ cấm, vẫn đủ tương phản để đọc. */
+button.workspace-nav__link--locked {
+  width: 100%;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: not-allowed;
+}
+
+button.workspace-nav__link--locked .workspace-nav__icon,
+button.workspace-nav__link--locked .workspace-nav__label {
+  opacity: 0.6;
+}
+
+button.workspace-nav__link--locked:hover {
+  background: var(--color-surface-hover);
+}
+
+button.workspace-nav__link--locked:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.app-shell--collapsed button.workspace-nav__link--locked {
+  grid-template-columns: 1fr;
+  position: relative;
+}
+
+/* Sidebar thu gọn chỉ còn icon + nhãn ngắn: ổ khóa gắn vào góc phải trên của nút. */
+.app-shell--collapsed button.workspace-nav__link--locked .manage-lock-badge {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.2rem;
+}
+
+/* Trên ngăn kéo (<= 900px) sidebar luôn bung đủ, giữ 3 cột. */
+@media (max-width: 900px) {
+  .app-shell--collapsed button.workspace-nav__link--locked {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  }
+
+  .app-shell--collapsed button.workspace-nav__link--locked .manage-lock-badge {
+    position: static;
+  }
+}
+
+.workspace-nav__locked-hint {
+  margin: 0 var(--space-2) var(--space-1) calc(var(--space-3) + 1.5rem + var(--space-2));
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+}
+
+.app-shell--collapsed .workspace-nav__locked-hint {
+  display: none;
+}
+
+/* ---- Màn "tính năng bị khóa" (thay cả trang) ---- */
+.manage-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 32rem;
+  margin: var(--space-6) auto;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-default);
+  text-align: center;
+}
+
+.manage-locked__icon {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.manage-locked__title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.manage-locked__text {
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* ---- Thẻ thu gọn thay cho khối bị khóa trong Cài đặt ---- */
+.manage-locked-block__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.manage-locked-block__icon {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.manage-locked-block__head h2,
+.manage-locked-block__head p {
+  margin: 0;
+}
+
+.manage-locked-block__head p {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* Công tắc bị khóa trong form: nhãn có ổ khóa cạnh bên. */
+.manage-locked-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.workspace-nav__link--locked {
+    transition: none;
+  }
+}

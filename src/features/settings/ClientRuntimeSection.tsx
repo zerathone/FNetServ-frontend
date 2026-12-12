@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getClientRuntime, updateClientRuntime, type ClientRuntimeUpdate } from '../../api/settings'
 import { Button, InlineAlert, StateView, Switch } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
+import { LockBadge } from '../../shell/manage/LockedFeature'
+import { gateOf } from '../../shell/manage/manageShellPolicy'
 import { SettingsConfirmDialog } from './SettingsConfirmDialog'
 import { OpsErrorState } from './SettingsOpsKit'
 import {
@@ -15,6 +17,16 @@ import {
 } from './settingsOpsModel'
 
 const QUERY_KEY = ['settings', 'client-runtime'] as const
+
+/** Nhãn công tắc bị khóa (mode `manage`): nhãn + ổ khóa cạnh bên. */
+function LockedLabel({ text }: { text: string }) {
+  return (
+    <span className="manage-locked-field-label">
+      {text}
+      <LockBadge />
+    </span>
+  )
+}
 
 type Draft = { pausedReset?: string; hwMonitor?: boolean; hubWeb?: boolean; ipStrict?: boolean }
 
@@ -35,6 +47,10 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
   const hwMonitor = draft.hwMonitor ?? data?.hwMonitor ?? true
   const hubWeb = draft.hubWeb ?? data?.hubWeb ?? false
   const ipStrict = draft.ipStrict ?? data?.ipStrict ?? false
+  // task manage-shell: công tắc bị khóa/tắt theo manifest (ngoài mode `manage` luôn 'open' ⇒ hành vi cũ). Công tắc không 'open'
+  // KHÔNG BAO GIỜ vào patch ⇒ lưu form giữ nguyên giá trị cũ của hai cờ này trên máy chủ.
+  const hubWebGate = gateOf('settingsField', 'client-runtime.hubWeb')
+  const ipStrictGate = gateOf('settingsField', 'client-runtime.ipStrict')
 
   // Chỉ gửi ô đã đổi: giá trị đang lưu ngoài miền (1, 2, trên 60) giữ nguyên nếu không ai sửa, không bị máy chủ từ chối.
   const patch: ClientRuntimeUpdate = {}
@@ -43,8 +59,8 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
       patch.pausedResetMinutes = pausedParsed
     }
     if (hwMonitor !== data.hwMonitor) patch.hwMonitor = hwMonitor
-    if (hubWeb !== data.hubWeb) patch.hubWeb = hubWeb
-    if (ipStrict !== data.ipStrict) patch.ipStrict = ipStrict
+    if (hubWebGate === 'open' && hubWeb !== data.hubWeb) patch.hubWeb = hubWeb
+    if (ipStrictGate === 'open' && ipStrict !== data.ipStrict) patch.ipStrict = ipStrict
   }
   const dirty = Object.keys(patch).length > 0
 
@@ -158,11 +174,12 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
                 </>
               }
             />
+            {hubWebGate === 'hidden' ? null : (
             <Switch
               checked={hubWeb}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, hubWeb: checked }))}
-              disabled={disabled}
-              label="Hub web trên máy trạm"
+              disabled={disabled || hubWebGate === 'locked'}
+              label={hubWebGate === 'locked' ? <LockedLabel text="Hub web trên máy trạm" /> : 'Hub web trên máy trạm'}
               description={
                 <>
                   Cho phép máy trạm mở trang hub web của phòng máy.
@@ -171,11 +188,19 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
                 </>
               }
             />
+            )}
+            {ipStrictGate === 'hidden' ? null : (
             <Switch
               checked={ipStrict}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, ipStrict: checked }))}
-              disabled={disabled}
-              label="Kiểm tra nghiêm ngặt địa chỉ IP máy trạm"
+              disabled={disabled || ipStrictGate === 'locked'}
+              label={
+                ipStrictGate === 'locked' ? (
+                  <LockedLabel text="Kiểm tra nghiêm ngặt địa chỉ IP máy trạm" />
+                ) : (
+                  'Kiểm tra nghiêm ngặt địa chỉ IP máy trạm'
+                )
+              }
               description={
                 <>
                   Bật = máy chủ từ chối yêu cầu từ máy trạm khi IP nguồn lệch IP của phiên. Tắt = chỉ ghi cảnh báo
@@ -186,6 +211,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
                 </>
               }
             />
+            )}
           </div>
           {HUB_WEB_CLIENT_LOCKED ? (
             <InlineAlert tone="info">
