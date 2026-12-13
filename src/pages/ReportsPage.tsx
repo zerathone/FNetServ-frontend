@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRevenueSummary } from '../api/reports'
 import { useAuthStore } from '../store/auth'
-import { isReportMode } from '../shell/fnetShell'
+// import { isReportMode } from '../shell/fnetShell'   // [manage-shell code-review #6] cũ: chỉ mode report
+import { isManageMode, isReportMode } from '../shell/fnetShell'
 import { DateRangePicker } from '../design-system/components/DateRangePicker'
 import { PagedReportTableCard } from '../features/reports/PagedReportTableCard'
 import { localTodayValue, reportQueryStaleTime } from '../features/reports/reportTimeRange'
@@ -42,7 +43,9 @@ export function ReportsPage() {
     enabled: isReady && canViewReport,
     // task report-shell: trong DisplayShell (chế độ report) không refetch khi quay lại cửa sổ/mạng — mặc định toàn app không hợp
     // query báo cáo (g_MySQLConn dùng chung). Khoảng ngày chứa hôm nay dùng staleTime=0 để không trả snapshot cũ.
-    ...(isReportMode()
+    // [manage-shell code-review #6] vai trò Phân tích của mode manage cũng mount /reports => cùng tối ưu (g_MySQLConn dùng chung).
+    // ...(isReportMode()
+    ...(isReportMode() || isManageMode()
       ? { refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: reportQueryStaleTime(to), retry: false }
       : {}),
   })
