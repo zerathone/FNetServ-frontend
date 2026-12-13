@@ -101,6 +101,22 @@
   cursor: not-allowed;
 }
 
+/* Thay đổi chưa lưu (cùng quy tắc trang Đặt máy trước): mới bật = xanh nhạt, mới tắt = đỏ nhạt; hết khi lưu.
+   box-shadow giả padding để tô rộng ra mà không làm xô bố cục. */
+.ds-switch-row.is-added,
+.ds-switch.is-added {
+  background: var(--color-success-surface);
+  box-shadow: 0 0 0 var(--space-2) var(--color-success-surface);
+  border-radius: var(--radius-sm);
+}
+
+.ds-switch-row.is-removed,
+.ds-switch.is-removed {
+  background: var(--color-danger-surface);
+  box-shadow: 0 0 0 var(--space-2) var(--color-danger-surface);
+  border-radius: var(--radius-sm);
+}
+
 .ds-switch-row__copy {
   display: grid;
   flex: 1 1 auto;

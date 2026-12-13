@@ -85,6 +85,7 @@ export function RemoteControlSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={wsServer}
+              savedChecked={data.wsServer}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, wsServer: checked }))}
               disabled={disabled}
               label="Máy chủ WebSocket"
@@ -92,6 +93,7 @@ export function RemoteControlSection({ isAdmin }: { isAdmin: boolean }) {
             />
             <Switch
               checked={wsVnc}
+              savedChecked={data.wsVnc}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, wsVnc: checked }))}
               disabled={disabled || vncLocked}
               className={vncLocked ? 'ops-switch-locked' : ''}

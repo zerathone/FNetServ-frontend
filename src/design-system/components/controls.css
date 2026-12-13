@@ -1933,6 +1933,17 @@ input[type="radio"]:disabled {
   white-space: nowrap;
 }
 
+/* Thay đổi chưa lưu: mới tick = xanh nhạt, mới bỏ tick = đỏ nhạt (cùng quy tắc trang Đặt máy trước). */
+.ds-checkbox-input__prefix.is-added {
+  background: var(--color-success-surface);
+  color: var(--color-text-primary);
+}
+
+.ds-checkbox-input__prefix.is-removed {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-text);
+}
+
 .ds-checkbox-input__prefix input[type='checkbox'] {
   width: 1rem;
   height: 1rem;

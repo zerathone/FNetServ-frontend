@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import './switch.css'
+import { unsavedClass } from './unsavedChange'
 
 export type SwitchProps = {
   checked: boolean
@@ -10,6 +11,8 @@ export type SwitchProps = {
   description?: ReactNode
   disabled?: boolean
   className?: string
+  /** Giá trị đã lưu: khác `checked` ⇒ tô nền xanh (mới bật) / đỏ (mới tắt) tới khi lưu. Vắng ⇒ không tô. */
+  savedChecked?: boolean
 }
 
 /**
@@ -24,11 +27,13 @@ export function Switch({
   description,
   disabled = false,
   className = '',
+  savedChecked,
   'aria-label': ariaLabel,
 }: SwitchProps) {
   const id = useId()
+  const change = unsavedClass(checked, savedChecked)
   const control = (
-    <span className="ds-switch">
+    <span className={`ds-switch${label ? '' : change}`}>
       <input
         id={id}
         className="ds-switch__input"
@@ -47,7 +52,7 @@ export function Switch({
 
   return (
     <label
-      className={`ds-switch-row${disabled ? ' is-disabled' : ''} ${className}`.trim()}
+      className={`ds-switch-row${disabled ? ' is-disabled' : ''}${change} ${className}`.trim()}
       htmlFor={id}
     >
       <span className="ds-switch-row__copy">

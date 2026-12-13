@@ -1,21 +1,27 @@
 // task manage-shell — cây render của chế độ `manage` (hợp đồng §14; design DESIGN_DISPLAY_SHELL_MANAGE.md §5). App.tsx rẽ vào đây
 // khi `window.fnetShell.mode === 'manage'`; mode `report` / không có vỏ thì file này không chạy.
 //
-// KHÔNG mount (so với app thường): ServerEventsProvider (WebSocket), MainLayout, ChatCenter, NotificationCenter, LicenseButton,
-// PaymentOnlineButton, PromoBannerCluster, trạng thái WS, đổi theme, ShiftTopbarChip, OrderPauseTopbar, ShiftGate, ShiftBlockNotice,
-// ChatToastHost, DebugMonitor, các poller badge menu. Theme cố định `light` (bootstrapShell), không localStorage.
+// KHÔNG mount (so với app thường): MainLayout, PaymentOnlineButton, PromoBannerCluster, trạng thái WS, ShiftTopbarChip,
+// OrderPauseTopbar, ShiftGate, ShiftBlockNotice, ChatToastHost, DebugMonitor, các poller badge menu.
+// user chốt 2026-12-13 (đảo lại thiết kế ban đầu): topbar có lại nút Thông tin (LicenseButton), góc phải có Tin nhắn + Thông báo + đổi
+// giao diện (không có Classic); vai trò Phân tích/Quản lý nằm ở ô "Vai trò" của sidebar như web (không còn tab ở topbar); tên phòng máy
+// ở sidebar cạnh đồng hồ. Để Tin nhắn/Thông báo chạy realtime, `ServerEventsProvider` (WebSocket) được mount SAU khi probe REST xong.
 // GIỮ: ToastHost (thông báo 403 RBAC từ api/client.ts) + React Query không refetch ngầm (g_MySQLConn là MỘT kết nối dùng chung).
 // Khóa/ẩn: xem manageShellPolicy.ts (khóa = giao diện, KHÔNG phải bảo mật).
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowClockwise, ChartLineUp, List, Warning, WarningCircle, X, UsersThree } from '@phosphor-icons/react'
-import { getLicenseInfo, getServerInfo } from '../../api/system'
+import { ArrowClockwise, List, Warning, WarningCircle, X } from '@phosphor-icons/react'
+import { getServerInfo } from '../../api/system'
 import { ToastHost } from '../../components/ToastHost'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
-import { Button, IconButton, Segmented, type SegmentedOption } from '../../design-system/components'
+import { Button, IconButton } from '../../design-system/components'
+import { ChatCenter } from '../../features/chat/ChatCenter'
+import { LicenseButton } from '../../features/license/LicenseButton'
+import { NotificationCenter } from '../../features/notifications/NotificationCenter'
 import { useAuthStore } from '../../store/auth'
+import { ServerEventsProvider } from '../../ws/ServerEventsProvider'
 import { bootstrapFnetShell } from '../bootstrapShell'
 import { getShellState, type FnetShell } from '../fnetShell'
 import { getShellDefaultRoute } from '../reportRoutes'
@@ -23,6 +29,7 @@ import { runReadyProbe } from '../shellReady'
 import { useShellNavStore } from '../shellNavStore'
 import { LockedFeature } from './LockedFeature'
 import { ManageNav } from './ManageNav'
+import { ManageThemeSwitch } from './ManageThemeSwitch'
 import { useAnalysisPages } from './useAnalysisPages'
 import { MANAGE_PAGE_LIST } from './managePages'
 import { isManageRootPath, landingOf, MANAGE_LANDING, resolveManageRoute, type ManageRole } from './manageRoutes'
@@ -166,23 +173,13 @@ type ProbeState =
   | { status: 'ok' }
   | { status: 'error'; reason: 'session' | 'network'; message: string }
 
-function ManageTopbar({
-  role,
-  roles,
-  onRoleChange,
-  queriesEnabled,
-}: {
-  role: ManageRole
-  roles: ManageRole[]
-  onRoleChange: (role: ManageRole) => void
-  queriesEnabled: boolean
-}) {
+function ManageTopbar({ role, queriesEnabled }: { role: ManageRole; queriesEnabled: boolean }) {
   const isAdmin = useAuthStore((state) => state.isAdmin)
   const staffName = useAuthStore((state) => state.staffName)
   const mobileOpen = useShellNavStore((state) => state.mobileOpen)
   const toggleMobile = useShellNavStore((state) => state.toggleMobile)
 
-  // Hai query rẻ, MỘT lần, không poll. `enabled` chờ probe xong để không bắn thêm request trước `ready()`.
+  // MỘT lần, không poll. `enabled` chờ probe xong để không bắn thêm request trước `ready()`.
   const serverInfoQuery = useQuery({
     queryKey: ['server-info'],
     queryFn: getServerInfo,
@@ -190,21 +187,6 @@ function ManageTopbar({
     retry: false,
     enabled: queriesEnabled,
   })
-  // Cùng queryKey với useLicenseInfo (dedupe cache) nhưng KHÔNG đặt refetchInterval 5 phút của hook đó — topbar không được poll.
-  const licenseQuery = useQuery({
-    queryKey: ['license-info'],
-    queryFn: getLicenseInfo,
-    staleTime: Infinity,
-    retry: false,
-    enabled: queriesEnabled,
-  })
-  const shopName = licenseQuery.data?.shopName || ''
-
-  const options: SegmentedOption<ManageRole>[] = roles.map((item) =>
-    item === 'analysis'
-      ? { value: item, label: 'Phân tích', icon: <ChartLineUp size={16} weight="duotone" aria-hidden="true" /> }
-      : { value: item, label: 'Quản lý', icon: <UsersThree size={16} weight="duotone" aria-hidden="true" /> },
-  )
 
   return (
     <header className="app-topbar">
@@ -228,22 +210,21 @@ function ManageTopbar({
             </div>
           ) : null}
         </div>
-        {shopName ? (
-          <div className="staff-summary manage-topbar__shop">
-            <span>Phòng máy</span>
-            <strong title={shopName}>{shopName}</strong>
-          </div>
-        ) : null}
         <div className="staff-summary">
           <span>{isAdmin ? 'Người dùng' : 'Nhân viên'}</span>
           <strong>{staffName || 'Phiên cục bộ'}</strong>
         </div>
+        {/* Các thành phần có request chỉ mount sau khi probe REST xong (không bắn gì trước `ready()`). */}
+        {queriesEnabled ? <LicenseButton /> : null}
       </div>
       <div className="app-topbar__end">
-        {/* Chỉ còn một vai trò khả dụng ⇒ ẩn bộ chuyển. */}
-        {roles.length > 1 ? (
-          <Segmented ariaLabel="Vai trò" value={role} options={options} onChange={onRoleChange} />
+        {queriesEnabled ? (
+          <>
+            <ChatCenter />
+            <NotificationCenter />
+          </>
         ) : null}
+        <ManageThemeSwitch />
       </div>
     </header>
   )
@@ -330,8 +311,10 @@ function ManageShellSession({ shell }: { shell: FnetShell }) {
       <a className="skip-link" href="#main-content">
         Bỏ qua điều hướng
       </a>
-      <ManageTopbar role={role} roles={roles} onRoleChange={(next) => navigate(landingOf(next))} queriesEnabled={probeOk} />
-      <ManageNav role={role} flagsEnabled={probeOk} />
+      {/* Realtime cho Tin nhắn/Thông báo: chỉ nối WebSocket sau khi probe xong; không render gì. */}
+      {probeOk ? <ServerEventsProvider>{null}</ServerEventsProvider> : null}
+      <ManageTopbar role={role} queriesEnabled={probeOk} />
+      <ManageNav role={role} roles={roles} onRoleChange={(next) => navigate(landingOf(next))} flagsEnabled={probeOk} />
       <main id="main-content" className="app-content" tabIndex={-1}>
         {showIntegrityWarn ? (
           <div className="manage-shell__integrity-warn" role="alert">

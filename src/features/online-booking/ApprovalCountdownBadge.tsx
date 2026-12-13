@@ -3,7 +3,7 @@ import { StatusBadge } from '../../design-system/components'
 import { formatCountdown } from './onlineBookingModel'
 
 // Nhãn đếm ngược hạn duyệt của đơn "chờ duyệt". Timer 1 giây nằm ở ĐÂY (component lá) thay vì ở gốc trang
-// Đặt máy online: trước đây `setNow` mỗi giây ở gốc kéo cả trang (gồm lịch theo máy từng máy một dòng) render lại.
+// Đặt máy trước: trước đây `setNow` mỗi giây ở gốc kéo cả trang (gồm lịch theo máy từng máy một dòng) render lại.
 export function ApprovalCountdownBadge({ deadline }: { deadline: string | null }) {
   const [now, setNow] = useState(() => Date.now())
 

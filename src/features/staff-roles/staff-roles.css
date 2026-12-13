@@ -40,6 +40,19 @@
   color: var(--color-text-secondary);
 }
 
+/* Thay đổi chưa lưu (giống trang Đặt máy trước): mới tick = xanh nhạt, bỏ tick quyền đang có = đỏ nhạt; hết khi lưu. */
+.rights-tree__row.is-added td,
+.rights-tree__row.is-added:hover td {
+  background: var(--color-success-surface);
+  color: var(--color-text-primary);
+}
+
+.rights-tree__row.is-removed td,
+.rights-tree__row.is-removed:hover td {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-text);
+}
+
 .rights-tree__locked {
   margin-left: var(--space-2);
   display: inline-flex;

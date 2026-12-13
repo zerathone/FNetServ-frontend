@@ -85,6 +85,7 @@ export function NotifyServerSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={enabled}
+              savedChecked={data.enabled}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, enabled: checked }))}
               disabled={disabled}
               label="Bật thông báo trên máy chủ"

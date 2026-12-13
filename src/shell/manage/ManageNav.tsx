@@ -2,13 +2,14 @@
 // `workspace-nav__*` / `nav-search*` của web; KHÔNG import MainLayout (kéo theo chat/license/poller) và KHÔNG có badge đếm (poller).
 // Mục `locked` = nút `aria-disabled` có ổ khóa (không điều hướng, bấm chỉ hiện chú thích); `hidden` = không render.
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  CaretLeft, CaretRight, ChartBar, ChartPie, Clock, Coins, CreditCard, CurrencyCircleDollar, Desktop, HandCoins, Notebook,
-  Storefront, Timer, Users, Wallet,
+  CaretDown, CaretLeft, CaretRight, ChartBar, ChartLineUp, ChartPie, Clock, Coins, CreditCard, CurrencyCircleDollar, Desktop,
+  HandCoins, Notebook, Storefront, Timer, Users, UsersThree, Wallet,
 } from '@phosphor-icons/react'
+import { useLicenseInfo } from '../../features/license/useLicenseInfo'
 import { getShiftCurrent } from '../../api/shift'
 import { getShopCounterSettings } from '../../api/settings'
 import { IconButton } from '../../design-system/components'
@@ -47,6 +48,102 @@ const REPORT_GROUP_LABELS: Record<string, string> = { new: 'Báo cáo V2', legac
 const REPORT_GROUP_BADGES: Record<string, string> = { new: 'V2', legacy: 'Cũ' }
 
 type MenuItem = { to: ManagePath } & ManagePageDef & { locked: boolean }
+
+const ROLE_META: Record<ManageRole, { label: string; icon: ReactNode }> = {
+  analysis: { label: 'Phân tích', icon: <ChartLineUp size={20} weight="duotone" /> },
+  management: { label: 'Quản lý', icon: <UsersThree size={20} weight="duotone" /> },
+}
+
+/** Tên phòng máy cạnh đồng hồ sidebar (như MainLayout). Tách thành component để chỉ gọi /system/license SAU khi probe xong. */
+function SidebarShopName() {
+  const shopName = useLicenseInfo().data?.shopName || ''
+  if (!shopName) return null
+  return (
+    <span className="app-sidebar__shop-name" title={shopName}>
+      {shopName}
+    </span>
+  )
+}
+
+/** Ô "Vai trò" dùng lại markup/class `workspace-switcher` của MainLayout. Chỉ một vai trò khả dụng ⇒ không hiện. */
+function RoleSwitcher({
+  role,
+  roles,
+  collapsed,
+  onChange,
+}: {
+  role: ManageRole
+  roles: ManageRole[]
+  collapsed: boolean
+  onChange: (role: ManageRole) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
+  if (roles.length < 2) return null
+  const current = ROLE_META[role]
+  return (
+    <div className="workspace-switcher" ref={rootRef}>
+      <span className="workspace-switcher__role-label">Vai trò</span>
+      <div className="workspace-switcher__control">
+        <button
+          type="button"
+          className="workspace-switcher__trigger"
+          title={collapsed ? current.label : undefined}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="workspace-switcher__label">{current.label}</span>
+          <span className="workspace-switcher__icon" aria-hidden="true">
+            {current.icon}
+          </span>
+          <CaretDown className="workspace-switcher__caret" size={14} weight="bold" aria-hidden="true" />
+        </button>
+        {open ? (
+          <div className="workspace-switcher__menu" role="listbox" aria-label="Không gian làm việc">
+            {roles.map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="option"
+                aria-selected={item === role}
+                className={
+                  item === role ? 'workspace-switcher__option workspace-switcher__option--active' : 'workspace-switcher__option'
+                }
+                onClick={() => {
+                  setOpen(false)
+                  onChange(item)
+                }}
+              >
+                <span className="workspace-switcher__option-label">{ROLE_META[item].label}</span>
+                <span className="workspace-switcher__icon" aria-hidden="true">
+                  {ROLE_META[item].icon}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
 
 /**
  * Cờ "chế độ ca bật" + "kho nguyên liệu bật" chỉ để ẩn/hiện mục menu. Mỗi cờ đúng MỘT request, KHÔNG poll
@@ -89,7 +186,17 @@ function manageMenuItems(shiftEnabled: boolean, materialEnabled: boolean): MenuI
   return items
 }
 
-export function ManageNav({ role, flagsEnabled }: { role: ManageRole; flagsEnabled: boolean }) {
+export function ManageNav({
+  role,
+  roles,
+  onRoleChange,
+  flagsEnabled,
+}: {
+  role: ManageRole
+  roles: ManageRole[]
+  onRoleChange: (role: ManageRole) => void
+  flagsEnabled: boolean
+}) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const shellState = getShellState()
@@ -206,6 +313,7 @@ export function ManageNav({ role, flagsEnabled }: { role: ManageRole; flagsEnabl
         <div className="app-sidebar__header">
           <div className="app-sidebar__header-row">
             <SidebarClock />
+            {flagsEnabled ? <SidebarShopName /> : null}
             <IconButton
               className="app-sidebar__collapse"
               label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
@@ -213,6 +321,7 @@ export function ManageNav({ role, flagsEnabled }: { role: ManageRole; flagsEnabl
               onClick={toggleCollapsed}
             />
           </div>
+          <RoleSwitcher role={role} roles={roles} collapsed={collapsed} onChange={onRoleChange} />
         </div>
 
         {showSearch ? (

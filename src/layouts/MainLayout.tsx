@@ -168,7 +168,7 @@ const workspaces: readonly Workspace[] = [
         icon: <Users size={24} weight="duotone" />,
       },
       { to: '/orders', label: 'Đơn dịch vụ', shortLabel: 'Đơn', icon: <CallBell size={24} weight="duotone" /> },
-      { to: '/online-booking', label: 'Đặt máy online', shortLabel: 'Đặt máy', icon: <CalendarPlus size={24} weight="duotone" /> },
+      { to: '/online-booking', label: 'Đặt máy trước', shortLabel: 'Đặt máy', icon: <CalendarPlus size={24} weight="duotone" /> },
       // Ca làm việc (S3/F2): admin hoặc nhân viên có quyền 9418 "Xem mọi ca làm việc" (rightAny).
       {
         to: '/shifts',
@@ -205,7 +205,7 @@ const workspaces: readonly Workspace[] = [
       { to: '/inventory', label: 'Nguyên liệu', shortLabel: 'Nguyên liệu', icon: <Warehouse size={24} weight="duotone" />, group: 'mg-sales', materialOnly: true },
       { to: '/combos', label: 'COMBO', shortLabel: 'CB', icon: <Ticket size={24} weight="duotone" />, group: 'mg-sales' },
       { to: '/promotions', label: 'Khuyến mãi', shortLabel: 'KM', icon: <SealPercent size={24} weight="duotone" />, group: 'mg-sales' },
-      { to: '/online-booking/settings', label: 'Đặt máy online', shortLabel: 'Đặt máy', icon: <CalendarCheck size={24} weight="duotone" />, group: 'mg-sales' },
+      { to: '/online-booking/settings', label: 'Đặt máy trước', shortLabel: 'Đặt máy', icon: <CalendarCheck size={24} weight="duotone" />, group: 'mg-sales' },
       { to: '/shifts', label: 'Ca làm việc', shortLabel: 'Ca', icon: <ClipboardText size={24} weight="duotone" />, group: 'mg-sales', shiftOnly: true },
       // Nhóm 3 — Máy trạm & ứng dụng
       { to: '/workstations', label: 'Máy trạm', shortLabel: 'Máy', icon: <Desktop size={24} weight="duotone" />, group: 'mg-machine' },

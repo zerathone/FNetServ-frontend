@@ -13,7 +13,7 @@ import {
   UsersThree,
 } from '@phosphor-icons/react'
 import { updateUserDetail, type UserDetail } from '../../api/users'
-import { Button, Dialog, Select } from '../../design-system/components'
+import { Button, Dialog, Select, unsavedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { CaptchaDialog } from './CaptchaDialog'
 import { DateInput, Field } from './CustomerFormFields'
@@ -242,7 +242,7 @@ function AccountDialogBody({
                   ) : null}
                 </>
               </Field>
-              <label className="customer-create-form__check">
+              <label className={`customer-create-form__check${unsavedClass(active, initial.active)}`}>
                 <input
                   type="checkbox"
                   checked={active}

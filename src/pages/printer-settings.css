@@ -51,6 +51,19 @@
 }
 
 /* "Chọn tất cả" dịch vụ gửi đến máy in (đầu danh sách, tách khỏi các nhóm bằng đường kẻ). */
+/* Thay đổi chưa lưu (cùng quy tắc trang Đặt máy trước): mới tick = xanh nhạt, mới bỏ tick = đỏ nhạt; hết khi lưu. */
+.printer-drawer__check.is-added,
+.printer-service-map__group > label.is-added {
+  background: var(--color-success-surface);
+  border-radius: var(--radius-sm);
+}
+
+.printer-drawer__check.is-removed,
+.printer-service-map__group > label.is-removed {
+  background: var(--color-danger-surface);
+  border-radius: var(--radius-sm);
+}
+
 .printer-service-map__all {
   display: flex;
   align-items: center;

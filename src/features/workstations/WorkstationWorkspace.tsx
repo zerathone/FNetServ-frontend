@@ -233,7 +233,7 @@ const USER_KIND_LABEL: Record<UserKind, string> = {
   admin: 'Admin',
 }
 
-// Tìm nhanh: giống trang Đặt máy online (combo chọn trường + ô nhập). "pc" dùng datalist gợi ý tên máy có sẵn.
+// Tìm nhanh: giống trang Đặt máy trước (combo chọn trường + ô nhập). "pc" dùng datalist gợi ý tên máy có sẵn.
 type WsSearchField = 'pc' | 'user' | 'note'
 const WS_SEARCH_PLACEHOLDER: Record<WsSearchField, string> = {
   pc: 'Nhập hoặc chọn tên máy',

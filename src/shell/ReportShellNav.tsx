@@ -10,6 +10,7 @@ import {
   Clock, Coins, HandCoins, Timer, Notebook, ChartPie,
 } from '@phosphor-icons/react'
 import { IconButton } from '../design-system/components'
+import { useLicenseInfo } from '../features/license/useLicenseInfo'
 import { REPORT_PAGES, reportPath, reportViewCodes } from '../features/reports/reportCatalog'
 import { SidebarClock } from '../layouts/SidebarClock'
 import { useAuthStore } from '../store/auth'
@@ -35,7 +36,19 @@ const DEFAULT_REPORT_ICON = <ChartPie size={24} weight="duotone" />
 const GROUP_LABELS: Record<string, string> = { new: 'Báo cáo V2', legacy: 'Thống kê' }
 const GROUP_BADGES: Record<string, string> = { new: 'V2', legacy: 'Cũ' }
 
+/** Tên phòng máy cạnh đồng hồ sidebar (đồng bộ MainLayout/ManageNav). Tách component để chỉ gọi /system/license SAU khi probe xong. */
+function SidebarShopName() {
+  const shopName = useLicenseInfo().data?.shopName || ''
+  if (!shopName) return null
+  return (
+    <span className="app-sidebar__shop-name" title={shopName}>
+      {shopName}
+    </span>
+  )
+}
+
 export function ReportShellNav() {
+  const probeOk = useShellNavStore((state) => state.probeOk)
   const shellState = getShellState()
   const shellBuild = shellState.kind === 'report' ? shellState.shell.build : undefined
   const isAdmin = useAuthStore((state) => state.isAdmin)
@@ -76,6 +89,7 @@ export function ReportShellNav() {
         <div className="app-sidebar__header">
           <div className="app-sidebar__header-row">
             <SidebarClock />
+            {probeOk ? <SidebarShopName /> : null}
             <IconButton
               className="app-sidebar__collapse"
               label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}

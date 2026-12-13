@@ -81,6 +81,7 @@ export function QrFlagsSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={pendingBook}
+              savedChecked={data.pendingBook}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, pendingBook: checked }))}
               disabled={disabled}
               label="Ghi sổ đơn thanh toán QR"
@@ -88,6 +89,7 @@ export function QrFlagsSection({ isAdmin }: { isAdmin: boolean }) {
             />
             <Switch
               checked={manualConfirm}
+              savedChecked={data.manualConfirm}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, manualConfirm: checked }))}
               disabled={disabled || manualLocked}
               className={manualLocked ? 'ops-switch-locked' : ''}

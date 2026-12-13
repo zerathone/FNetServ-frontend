@@ -670,8 +670,8 @@ export function OnlineBookingWorkspace() {
   return (
     <section className="ob-workspace">
       <PageHeader
-        eyebrow="Đặt máy online"
-        title="Quản lý đặt máy"
+        eyebrow="Đặt máy trước"
+        title="Quản lý đặt máy trước"
         actions={
           <>
             <Button

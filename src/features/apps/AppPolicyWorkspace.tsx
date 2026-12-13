@@ -17,6 +17,7 @@ import {
   RefreshButton,
   StateView,
   StatusBadge,
+  unsavedClass,
 } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
@@ -509,7 +510,12 @@ export function AppPolicyWorkspace() {
           </label>
 
           {activeType === 'restrict' ? (
-            <label className="app-policy-checkbox">
+            <label
+              className={`app-policy-checkbox${unsavedClass(
+                draft.applyToAvailable,
+                editing ? decodeRestrictType(editing.restrictType).applyToAvailable : undefined,
+              )}`}
+            >
               <input
                 type="checkbox"
                 checked={draft.applyToAvailable}

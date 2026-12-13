@@ -176,7 +176,7 @@ function ProtectedRoutes() {
           {/* Theo dõi hoạt động: có cả ở Thu ngân lẫn Quản lý → NGOÀI AdminRoute (như /workstations). */}
           <Route path="/health_monitor" element={<HealthMonitorPage />} />
           <Route path="/orders" element={<OrderQueuePage />} />
-          {/* OB-5: trang Quản lý đặt máy online — thu ngân có quyền R_ONLINE_BOOK_APPROVE/CANCEL hoặc
+          {/* OB-5: trang Quản lý đặt máy trước — thu ngân có quyền R_ONLINE_BOOK_APPROVE/CANCEL hoặc
               admin; trang tự kiểm quyền (ẩn nút), server là lớp chặn thật. NGOÀI AdminRoute như /orders. */}
           <Route path="/online-booking" element={<OnlineBookingPage />} />
           {/* Ca làm việc (task work-shift S3/F2): admin hoặc nhân viên có quyền "Xem mọi ca" → NGOÀI AdminRoute như
@@ -211,7 +211,7 @@ function ProtectedRoutes() {
             <Route path="/logs/server" element={<ServerLogPage />} />
             <Route path="/logs/webhistory" element={<WebHistoryPage />} />
             <Route path="/machine-groups" element={<MachineGroupsPage />} />
-            {/* OB-5: trang Thiết lập đặt máy online — CHỈ admin (design §12.6, không có quyền riêng). */}
+            {/* OB-5: trang Thiết lập đặt máy trước — CHỈ admin (design §12.6, không có quyền riêng). */}
             <Route path="/online-booking/settings" element={<OnlineBookingSettingsPage />} />
             <Route path="/user-groups" element={<UserGroupsPage />} />
             <Route path="/users/legacy" element={<LegacyUsersPage />} />

@@ -9,6 +9,9 @@ type ShellNavState = {
   collapsed: boolean
   /** Ngăn kéo sidebar đang mở — chỉ có nghĩa ở cửa sổ hẹp ≤ 900 px. */
   mobileOpen: boolean
+  /** Probe REST đã xong (ReportShellSession set) — sidebar chỉ gọi request phụ (tên phòng máy) sau mốc này, không bắn trước `ready()`. */
+  probeOk: boolean
+  setProbeOk: (ok: boolean) => void
   toggleCollapsed: () => void
   toggleMobile: () => void
   closeMobile: () => void
@@ -17,6 +20,8 @@ type ShellNavState = {
 export const useShellNavStore = create<ShellNavState>((set) => ({
   collapsed: false,
   mobileOpen: false,
+  probeOk: false,
+  setProbeOk: (ok) => set({ probeOk: ok }),
   toggleCollapsed: () => set((state) => ({ collapsed: !state.collapsed })),
   toggleMobile: () => set((state) => ({ mobileOpen: !state.mobileOpen })),
   closeMobile: () => set({ mobileOpen: false }),

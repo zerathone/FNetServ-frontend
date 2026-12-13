@@ -54,6 +54,7 @@ export function WebBlockAutoSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={value}
+              savedChecked={saved}
               onCheckedChange={setDraft}
               disabled={!isAdmin || mutation.isPending}
               label="Tự tải danh sách chặn web mỗi giờ"

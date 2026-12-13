@@ -293,9 +293,9 @@ function buildMockBoard(): BoardResponse {
 }
 
 function mockResolveQuote(payload: QuotePayload): QuoteResponse {
-  if (mockConfig.setting.enabled !== 1) mockFail('DISABLED', 'Tính năng đặt máy online đang tắt')
+  if (mockConfig.setting.enabled !== 1) mockFail('DISABLED', 'Tính năng đặt máy trước đang tắt')
   const machine = mockBoardMachines.find((m) => m.pc === payload.pc)
-  if (!machine) mockFail('NOT_BOOKABLE', 'Máy không nằm trong danh sách cho đặt online')
+  if (!machine) mockFail('NOT_BOOKABLE', 'Máy không nằm trong danh sách cho đặt trước')
   // task OB-R8: chỉ đơn đặt sát giờ mới bắt buộc máy đang tắt.
   if (mockRequiresOff(payload.from * 1000) && machine.pcState !== 'off') {
     mockFail('MACHINE_NOT_OFF', 'Máy đang bật — đặt sát giờ chỉ chọn được máy đang tắt')
@@ -497,7 +497,7 @@ export function moveBooking(payload: MovePayload): Promise<Booking> {
     if (booking.status !== 'confirmed') mockFail('BAD_STATUS', 'Chỉ đổi máy được cho đơn đã xác nhận')
     if (booking.pc === payload.pc) return mockDelay({ ...booking })
     const machine = mockBoardMachines.find((m) => m.pc === payload.pc)
-    if (!machine) mockFail('NOT_BOOKABLE', 'Máy không nằm trong danh sách cho đặt online')
+    if (!machine) mockFail('NOT_BOOKABLE', 'Máy không nằm trong danh sách cho đặt trước')
     if (mockRequiresOff(new Date(booking.from).getTime()) && machine.pcState !== 'off') {
       mockFail('MACHINE_NOT_OFF', 'Máy đang bật — đơn sắp tới giờ chỉ đổi được sang máy đang tắt')
     }

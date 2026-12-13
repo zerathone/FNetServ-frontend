@@ -3,14 +3,14 @@ import { getBookingList } from '../../api/onlineBooking'
 import { useWsStatusStore } from '../../store/wsStatus'
 
 export type BookingNavCounts = {
-  /** Đơn chờ duyệt (wait_approval) -- thẻ "Chờ duyệt" ở trang Đặt máy online. null = chưa tải xong. */
+  /** Đơn chờ duyệt (wait_approval) -- thẻ "Chờ duyệt" ở trang Đặt máy trước. null = chưa tải xong. */
   waiting: number | null
   /** Đơn đã duyệt, đang chờ khách đến nhận máy (confirmed, mọi ngày) -- thẻ "Đã duyệt". null = chưa tải xong. */
   confirmed: number | null
 }
 
 /**
- * 2 số cho mục Đặt máy online ở menu trái. Cùng queryKey/queryFn/chu kỳ poll với OnlineBookingWorkspace
+ * 2 số cho mục Đặt máy trước ở menu trái. Cùng queryKey/queryFn/chu kỳ poll với OnlineBookingWorkspace
  * (`total` của 2 truy vấn queue + confirmed) nên dùng chung cache và số khớp với 2 thẻ ở trang. Chưa có dữ
  * liệu -> null (không hiện chấm, và lần tải đầu không bị tính là "số thay đổi" để nháy).
  */

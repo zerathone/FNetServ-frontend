@@ -65,6 +65,7 @@ export function ClientDisplaySection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={showPrice}
+              savedChecked={query.data.showPrice}
               onCheckedChange={setShowPrice}
               disabled={!isAdmin}
               label="Hiện đơn giá"
@@ -72,6 +73,7 @@ export function ClientDisplaySection({ isAdmin }: { isAdmin: boolean }) {
             />
             <Switch
               checked={showRemainTime}
+              savedChecked={query.data.showRemainTime}
               onCheckedChange={setShowRemainTime}
               disabled={!isAdmin}
               label="Hiện thời gian còn lại"

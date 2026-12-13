@@ -31,6 +31,7 @@ import {
   RadioCards,
   Segmented,
   StateView,
+  unsavedClass,
 } from '../design-system/components'
 import { useAuthStore } from '../store/auth'
 import { pushToast } from '../store/toast'
@@ -544,7 +545,7 @@ export function SettingsPage() {
                   <MoneyInput label="Số dư tối thiểu để khấu trừ" value={userDeductPriceMin} onChange={setUserDeductPriceMin} hint="Hội viên: số dư tài khoản chính cần giữ lại khi thanh toán." />
                 </div>
                 <div className="settings-toggle-list settings-toggle-list--compact">
-                  <label id="setting-show-min">
+                  <label id="setting-show-min" className={unsavedClass(showPriceMin, priceMinQuery.data?.showPriceMin).trim()}>
                     <span><strong>Hiển thị mức nạp tối thiểu</strong><small>Hiển thị yêu cầu số tiền tối thiểu trên máy trạm khi khách đăng nhập.</small></span>
                     <input type="checkbox" checked={showPriceMin} onChange={(event) => setShowPriceMin(event.target.checked)} />
                   </label>
@@ -554,15 +555,15 @@ export function SettingsPage() {
               <section className="settings-group" aria-labelledby="settings-group-refund">
                 <h3 id="settings-group-refund" className="settings-group__title">Hoàn tiền và mất kết nối</h3>
                 <div className="settings-toggle-list settings-toggle-list--compact">
-                  <label id="setting-refund-online">
+                  <label id="setting-refund-online" className={unsavedClass(giveBackMoneyOnline, priceMinQuery.data?.giveBackMoneyOnline).trim()}>
                     <span><strong>Hoàn tiền khi ngừng sử dụng</strong><small>Áp dụng khi khách chủ động kết thúc phiên trực tuyến.</small></span>
                     <input type="checkbox" checked={giveBackMoneyOnline} onChange={(event) => setGiveBackMoneyOnline(event.target.checked)} />
                   </label>
-                  <label id="setting-refund-offline">
+                  <label id="setting-refund-offline" className={unsavedClass(giveBackMoneyNotOnline, priceMinQuery.data?.giveBackMoneyNotOnline).trim()}>
                     <span><strong>Hoàn tiền khi mất kết nối</strong><small>Áp dụng khi mất điện hoặc client mất kết nối.</small></span>
                     <input type="checkbox" checked={giveBackMoneyNotOnline} onChange={(event) => setGiveBackMoneyNotOnline(event.target.checked)} />
                   </label>
-                  <label id="setting-charge-warning">
+                  <label id="setting-charge-warning" className={unsavedClass(chargeMemberWarning, priceMinQuery.data?.chargeMemberWarning).trim()}>
                     <span><strong>Tiếp tục tính tiền khi mất kết nối</strong><small>Tiếp tục tính tiền hội viên khi máy trạm gửi cảnh báo mất kết nối.</small></span>
                     <input type="checkbox" checked={chargeMemberWarning} onChange={(event) => setChargeMemberWarning(event.target.checked)} />
                   </label>
@@ -616,15 +617,15 @@ export function SettingsPage() {
                 </Button>
               </div>
               <div className="settings-toggle-list">
-                <label id="setting-auto-relogin">
+                <label id="setting-auto-relogin" className={unsavedClass(autoRelogin, wsGeneralQuery.data?.autoRelogin).trim()}>
                   <span><strong>Tự đăng nhập lại</strong><small>Khôi phục phiên sau khi client rớt mạng.</small></span>
                   <input type="checkbox" checked={autoRelogin} onChange={(event) => setAutoRelogin(event.target.checked)} />
                 </label>
-                <label id="setting-lock-screen">
+                <label id="setting-lock-screen" className={unsavedClass(lockScreenStation, wsGeneralQuery.data?.lockScreenStation).trim()}>
                   <span><strong>Khóa màn hình khi không dùng</strong><small>Giữ client ở màn hình khóa trong trạng thái chờ.</small></span>
                   <input type="checkbox" checked={lockScreenStation} onChange={(event) => setLockScreenStation(event.target.checked)} />
                 </label>
-                <label id="setting-first-login-pwd">
+                <label id="setting-first-login-pwd" className={unsavedClass(firstLoginChangePwd, wsGeneralQuery.data?.firstLoginChangePwd).trim()}>
                   <span><strong>Đổi mật khẩu lần đầu</strong><small>Yêu cầu khách đổi mật khẩu sau lần đăng nhập đầu.</small></span>
                   <input type="checkbox" checked={firstLoginChangePwd} onChange={(event) => setFirstLoginChangePwd(event.target.checked)} />
                 </label>

@@ -273,6 +273,15 @@
   border-bottom: 0;
 }
 
+/* Thay đổi chưa lưu (cùng quy tắc trang Đặt máy trước): mới tick = xanh nhạt, mới bỏ tick = đỏ nhạt; hết khi lưu. */
+.settings-toggle-list label.is-added {
+  background: var(--color-success-surface);
+}
+
+.settings-toggle-list label.is-removed {
+  background: var(--color-danger-surface);
+}
+
 .settings-toggle-list label > span {
   display: grid;
   gap: var(--space-1);

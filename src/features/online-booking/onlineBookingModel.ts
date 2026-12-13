@@ -126,13 +126,13 @@ export const SLOT_SOURCE_LABEL: Record<SlotSource, string> = {
 
 /** PLAN_ONLINE_BOOKING.md §3.0 — map `failCode` sang câu tiếng Việt dễ hiểu. */
 const FAIL_CODE_LABEL: Record<FailCode, string> = {
-  DISABLED: 'Tính năng đặt máy online đang tắt.',
+  DISABLED: 'Tính năng đặt máy trước đang tắt.',
   TOO_SOON: 'Giờ bắt đầu quá sát, chọn giờ muộn hơn.',
   TOO_FAR: 'Giờ bắt đầu quá xa so với hiện tại.',
   // task OB-R8: sàn dưới nay là tham số `min_hours` — câu chính xác do server trả kèm, đây chỉ là câu dự phòng.
   BAD_HOURS: 'Thời lượng đặt không hợp lệ (theo bước 30 phút, trong khoảng cho phép của quán).',
   OUTSIDE_WINDOW: 'Ngoài khung giờ cho phép đặt.',
-  NOT_BOOKABLE: 'Máy này hiện không thể đặt online.',
+  NOT_BOOKABLE: 'Máy này hiện không thể đặt trước.',
   // task OB-R8: luật này nay có điều kiện (ngưỡng `require_off_within`) — đặt xa hơn ngưỡng thì máy bật vẫn chọn được.
   MACHINE_NOT_OFF: 'Máy đang bật — đặt sát giờ chỉ chọn được máy đang tắt.',
   MACHINE_BUSY: 'Máy đã được đặt trong khung giờ này.',

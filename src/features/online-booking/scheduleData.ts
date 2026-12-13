@@ -54,7 +54,7 @@ export const SCHEDULE_LEGEND: Array<{ tone: ScheduleTone; label: string }> = [
   { tone: 'closed', label: 'Huỷ / từ chối' },
 ]
 
-/** Gom máy theo nhóm (thứ tự theo /board); máy có đơn nhưng không còn trong /board (đã tắt đặt online, đã đổi máy…) vẫn hiện. */
+/** Gom máy theo nhóm (thứ tự theo /board); máy có đơn nhưng không còn trong /board (đã tắt đặt trước, đã đổi máy…) vẫn hiện. */
 export function groupMachines(board: BoardResponse | undefined, bookings: Booking[]): MachineGroupRow[] {
   const groups = new Map<string, Map<string, MachineCell>>()
   const cellOf = (groupName: string, pc: string): MachineCell => {

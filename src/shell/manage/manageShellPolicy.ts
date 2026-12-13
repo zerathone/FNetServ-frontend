@@ -17,7 +17,6 @@ export type Gate = 'open' | 'locked' | 'hidden'
 /** Route (đã chuẩn hoá, không query). Khoá kết thúc bằng `/*` khớp mọi đường dẫn con. Không có trong bảng ⇒ open. */
 export const ROUTE_GATES: Readonly<Record<string, Gate>> = {
   '/staff-roles': 'locked',
-  '/inventory': 'locked',
   '/combos': 'locked',
   '/online-booking/settings': 'locked',
   '/workstations': 'locked',
@@ -76,4 +75,4 @@ export function gateOf(kind: GateKind, id: string): Gate {
 }
 
 /** Chữ hiển thị chung cho mọi nơi báo khóa. */
-export const LOCKED_HINT = 'Chỉ mở ở bản đầy đủ (Electron)'
+export const LOCKED_HINT = 'Không áp dụng ở màn hình này'

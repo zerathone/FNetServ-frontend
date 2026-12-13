@@ -117,6 +117,7 @@ export function ShopCounterSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={checked}
+              savedChecked={enabled ?? undefined}
               onCheckedChange={setDraftEnabled}
               disabled={!isAdmin || mutation.isPending}
               label="Bán kèm và kho nguyên liệu"

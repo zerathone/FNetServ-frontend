@@ -333,7 +333,7 @@ function CloseFormDialog({ shift, onCancel, onClosed }: FormProps) {
               ) : null}
               {bookingCount > 0 ? (
                 <Button type="button" variant="secondary" onClick={() => goTo('/online-booking')}>
-                  Mở Đặt máy online
+                  Mở Đặt máy trước
                 </Button>
               ) : null}
             </div>

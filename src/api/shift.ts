@@ -116,7 +116,7 @@ export type ShiftTotals = {
  */
 export type ShiftDrift = { total: number; cash: number }
 
-/** Đặt máy online do chủ ca duyệt / đặt hộ (OB4, design 14b D20). Chỉ tham khảo, KHÔNG cộng vào doanh thu ca. */
+/** Đặt máy trước do chủ ca duyệt / đặt hộ (OB4, design 14b D20). Chỉ tham khảo, KHÔNG cộng vào doanh thu ca. */
 export type ShiftOnlineBook = {
   /** Số phiếu trừ ví (phiếu 39). */
   count: number

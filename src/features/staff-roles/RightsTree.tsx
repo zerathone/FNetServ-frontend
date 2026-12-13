@@ -12,6 +12,28 @@ type RightsTreeProps = {
   readOnly?: boolean
   /** Mã luôn tick + khoá (vd quyền do vai trò cung cấp); bỏ tick cha cũng không gỡ được chúng. Vắng ⇒ hành vi y hệt trang cũ. */
   lockedCodes?: ReadonlySet<string>
+  /**
+   * Mốc "đã lưu". Có ⇒ dòng đang khác mốc được tô nền như trang Đặt máy trước: mới tick chưa lưu = xanh (is-added),
+   * bỏ tick quyền đang có chưa lưu = đỏ (is-removed); hết khi lưu (mốc cập nhật). Vắng ⇒ không tô.
+   */
+  baseline?: ReadonlySet<string>
+}
+
+/** Dòng (cả nhánh con) so với mốc: chỉ thêm → 'added', chỉ bớt → 'removed', không đổi hoặc vừa thêm vừa bớt → null. */
+function changeOf(node: RightsNode, checked: ReadonlySet<string>, baseline: ReadonlySet<string>): 'added' | 'removed' | null {
+  let added = false
+  let removed = false
+  const walk = (n: RightsNode) => {
+    const now = checked.has(n.code)
+    const was = baseline.has(n.code)
+    if (now && !was) added = true
+    else if (!now && was) removed = true
+    n.children.forEach(walk)
+  }
+  walk(node)
+  if (added && !removed) return 'added'
+  if (removed && !added) return 'removed'
+  return null
 }
 
 /**
@@ -19,7 +41,7 @@ type RightsTreeProps = {
  * StaffRightsPage (xem rightsTreeModel.ts); thêm `lockedCodes` + `readOnly`. Bàn phím: mỗi checkbox và mũi tên bung/thu là
  * một điều khiển Tab được (Space bật/tắt, Enter/Space trên mũi tên bung/thu); dòng vẫn bấm được bằng chuột như cũ.
  */
-export function RightsTree({ functions, checked, onChange, readOnly = false, lockedCodes }: RightsTreeProps) {
+export function RightsTree({ functions, checked, onChange, readOnly = false, lockedCodes, baseline }: RightsTreeProps) {
   const { tree, nodeMap } = useMemo(() => buildRightsTree(functions), [functions])
   const [expandedCodes, setExpandedCodes] = useState<Set<string>>(new Set())
 
@@ -50,12 +72,13 @@ export function RightsTree({ functions, checked, onChange, readOnly = false, loc
       const isExpanded = expandedCodes.has(node.code)
       const locked = isFullyLocked(node, lockedCodes)
       const inert = readOnly || locked
+      const change = baseline ? changeOf(node, checked, baseline) : null
 
       rows.push(
         <tr
           key={node.code}
           onClick={() => handleToggle(node)}
-          className={inert ? 'rights-tree__row is-inert' : 'rights-tree__row'}
+          className={`rights-tree__row${inert ? ' is-inert' : ''}${change ? ` is-${change}` : ''}`}
           style={{ cursor: inert ? 'default' : 'pointer' }}
         >
           <td style={{ paddingLeft: `${depth * 2 + 0.5}rem` }}>
@@ -81,7 +104,7 @@ export function RightsTree({ functions, checked, onChange, readOnly = false, loc
                 className="rights-tree__checkbox"
                 checked={isChecked}
                 disabled={inert}
-                aria-label={`Quyền ${node.name} (mã ${node.code})`}
+                aria-label={`Quyền ${node.name}`}
                 ref={(el) => {
                   if (el) el.indeterminate = indet
                 }}
@@ -92,7 +115,6 @@ export function RightsTree({ functions, checked, onChange, readOnly = false, loc
               />
             </div>
           </td>
-          <td style={{ fontFamily: 'monospace', color: 'var(--text-muted)' }}>{node.code}</td>
           <td style={{ fontWeight: isChecked || indet ? 500 : 400 }}>
             {node.name}
             {locked ? (
@@ -116,7 +138,6 @@ export function RightsTree({ functions, checked, onChange, readOnly = false, loc
       <thead>
         <tr>
           <th style={{ width: '100px' }}>Chọn</th>
-          <th style={{ width: '100px' }}>Mã Quyền</th>
           <th>Tên Quyền Hạn</th>
         </tr>
       </thead>

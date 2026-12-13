@@ -4,7 +4,7 @@ import { Clock, Desktop, PencilSimple, Plus, Trash } from '@phosphor-icons/react
 import { deleteCombo, getComboCatalog, saveCombo, type Combo } from '../../api/combo'
 import { getMachineGroups } from '../../api/machine-groups'
 import { getServices } from '../../api/services'
-import { Select, Button, ConfirmAction, Dialog, IconButton, InlineAlert, PageHeader, StateView, StatusBadge } from '../../design-system/components'
+import { Select, Button, ConfirmAction, Dialog, IconButton, InlineAlert, PageHeader, StateView, StatusBadge, unsavedClass } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
 import './combos.css'
@@ -127,7 +127,9 @@ function ComboEditor({ combo, machineGroups, services, pending, onClose, onSave 
   }, [combo])
 
   if (!draft) return null
-  const set = <K extends keyof Combo>(key: K, value: Combo[K]) => setDraft({ ...draft, [key]: value })
+  // Bản đã lưu để tô nền thay đổi chưa lưu (COMBO mới chưa có mốc ⇒ không tô).
+  const saved = combo?.comboId ? combo : null
+  const set =<K extends keyof Combo>(key: K, value: Combo[K]) => setDraft({ ...draft, [key]: value })
   const syncUsage = (fromTime: number, toTime: number) => {
     setUsageFrom(fromTime)
     setUsageTo(toTime)
@@ -151,8 +153,8 @@ function ComboEditor({ combo, machineGroups, services, pending, onClose, onSave 
       <label className="ds-field"><span className="ds-field__label">Tiền tố tài khoản</span><input className="ds-input" value={draft.preAlias} maxLength={20} onChange={(e) => set('preAlias', e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))} /></label>
       <label className="ds-field"><span className="ds-field__label">Giá bán (đ)</span><input className="ds-input" type="number" min="0" value={draft.price} onChange={(e) => set('price', Number(e.target.value))} /></label>
       <label className="ds-field"><span className="ds-field__label">Số ngày hiệu lực</span><input className="ds-input" type="number" min="1" value={draft.numOfDay} onChange={(e) => set('numOfDay', Number(e.target.value))} /></label>
-      <label className="combo-check"><input type="checkbox" checked={draft.status === 1} onChange={(e) => set('status', e.target.checked ? 1 : 0)} /> Đang hoạt động</label>
-      <label className="combo-check"><input type="checkbox" checked={draft.display === 1} onChange={(e) => set('display', e.target.checked ? 1 : 0)} /> Bán tại máy trạm</label>
+      <label className={`combo-check${unsavedClass(draft.status === 1, saved ? saved.status === 1 : undefined)}`}><input type="checkbox" checked={draft.status === 1} onChange={(e) => set('status', e.target.checked ? 1 : 0)} /> Đang hoạt động</label>
+      <label className={`combo-check${unsavedClass(draft.display === 1, saved ? saved.display === 1 : undefined)}`}><input type="checkbox" checked={draft.display === 1} onChange={(e) => set('display', e.target.checked ? 1 : 0)} /> Bán tại máy trạm</label>
 
       <fieldset className="combo-form__wide combo-usage-settings">
         <legend>Cách sử dụng</legend>
@@ -179,7 +181,7 @@ function ComboEditor({ combo, machineGroups, services, pending, onClose, onSave 
         </div> : <small>Không giới hạn khung giờ bán.</small>}
       </fieldset>
 
-      <fieldset className="combo-form__wide"><legend>Ngày áp dụng</legend><div className="combo-weekdays">{WEEKDAYS.map(([label, bit]) => <label key={bit}><input type="checkbox" checked={(draft.weekday & bit) !== 0} onChange={(e) => set('weekday', e.target.checked ? draft.weekday | bit : draft.weekday & ~bit)} /> {label}</label>)}</div></fieldset>
+      <fieldset className="combo-form__wide"><legend>Ngày áp dụng</legend><div className="combo-weekdays">{WEEKDAYS.map(([label, bit]) => <label key={bit} className={unsavedClass((draft.weekday & bit) !== 0, saved ? (saved.weekday & bit) !== 0 : undefined).trim()}><input type="checkbox" checked={(draft.weekday & bit) !== 0} onChange={(e) => set('weekday', e.target.checked ? draft.weekday | bit : draft.weekday & ~bit)} /> {label}</label>)}</div></fieldset>
       <fieldset className="combo-form__wide"><legend>Nhóm máy áp dụng</legend><p className="combo-field-help">Chọn nơi được sử dụng; tất cả nhóm dùng chung thời gian phía trên.</p><div className="combo-machine-list">{machineGroups.map((group) => { const selected = draft.machineGroups.some((item) => item.machineGroupId === group.id); return <label key={group.id} className={selected ? 'is-selected' : ''}><input type="checkbox" checked={selected} onChange={(e) => set('machineGroups', e.target.checked ? [...draft.machineGroups, { machineGroupId: group.id, name: group.name, fromTime: usageFrom, toTime: usageTo }] : draft.machineGroups.filter((item) => item.machineGroupId !== group.id))} /> {group.name}</label> })}</div></fieldset>
       <fieldset className="combo-form__wide"><legend>Dịch vụ tặng kèm</legend><div className="combo-donates">{draft.donates.map((donate, index) => <div key={`${donate.serviceId}-${index}`}><Select className="ds-input" value={donate.serviceId} onChange={(e) => { const service = services.find((item) => item.id === Number(e.target.value)); set('donates', draft.donates.map((item, i) => i === index ? { ...item, serviceId: service?.id ?? 0, name: service?.name ?? '', unit: service?.unit ?? '' } : item)) }}>{services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}</Select><input className="ds-input" aria-label="Số lượng quà tặng" type="number" min="1" value={donate.quantity} onChange={(e) => set('donates', draft.donates.map((item, i) => i === index ? { ...item, quantity: Number(e.target.value) } : item))} /><Button variant="ghost" onClick={() => set('donates', draft.donates.filter((_, i) => i !== index))}>Bỏ</Button></div>)}<Button disabled={!services.length} onClick={() => { const service = services[0]; set('donates', [...draft.donates, { serviceId: service.id, name: service.name, unit: service.unit, quantity: 1, provider: '', product: '', code: '' }]) }}>Thêm dịch vụ</Button></div></fieldset>
       <label className="ds-field combo-form__wide"><span className="ds-field__label">Mô tả / quà tặng</span><textarea className="ds-input" rows={2} value={draft.include} onChange={(e) => set('include', e.target.value)} /></label>

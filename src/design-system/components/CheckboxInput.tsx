@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { unsavedClass } from './unsavedChange'
 
 /**
  * Input-group 1 dòng với checkbox prefix gắn liền bên trái:
@@ -36,6 +37,8 @@ export type CheckboxInputProps = Omit<
   onCheckedChange: (checked: boolean) => void
   /** Thông báo lỗi hiển thị dưới control. */
   error?: string
+  /** Giá trị tick đã lưu: khác `checked` ⇒ tô nền xanh (mới tick) / đỏ (mới bỏ tick) tới khi lưu. Vắng ⇒ không tô. */
+  savedChecked?: boolean
 }
 
 export function CheckboxInput({
@@ -45,6 +48,7 @@ export function CheckboxInput({
   error,
   id,
   className = '',
+  savedChecked,
   ...inputProps
 }: CheckboxInputProps) {
   const generatedId = useId()
@@ -55,7 +59,7 @@ export function CheckboxInput({
     <div className={`ds-checkbox-input-field ${className}`.trim()}>
       <div className={`ds-checkbox-input${checked ? '' : ' is-off'}`}>
         {/* Prefix: checkbox + label gắn liền, nền xám, border-right */}
-        <label className="ds-checkbox-input__prefix" htmlFor={inputId}>
+        <label className={`ds-checkbox-input__prefix${unsavedClass(checked, savedChecked)}`} htmlFor={inputId}>
           <input
             type="checkbox"
             checked={checked}

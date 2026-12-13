@@ -346,7 +346,7 @@ function RoleEditorForm({ roleId, detail, staffCount, onDirtyChange, onSaved, on
       {flags.readOnly ? null : (
         <>
           <div className="role-editor__tree">
-            <RightsTree functions={functions} checked={checked} onChange={setChecked} />
+            <RightsTree functions={functions} checked={checked} onChange={setChecked} baseline={baseline.codes} />
           </div>
           <div className="role-editor__actions">
             {flags.canDelete ? (

@@ -73,8 +73,8 @@ function evaluateShell(): ShellState {
   if (raw.apiVersion !== 1) {
     return {
       kind: 'error',
-      message: 'Phiên bản vỏ báo cáo không tương thích',
-      detail: 'Giao diện báo cáo này chỉ hỗ trợ vỏ phiên bản 1. Hãy cập nhật phần mềm quản lý rồi mở lại báo cáo.',
+      message: 'Phiên bản phần mềm quản lý không tương thích',
+      detail: 'Màn hình này cần phần mềm quản lý phiên bản mới hơn. Hãy cập nhật phần mềm quản lý rồi mở lại.',
     }
   }
   // task manage-shell: dòng cũ `if (raw.mode !== 'report')` được mở rộng cho `manage` (giữ lại dạng comment).
@@ -82,8 +82,8 @@ function evaluateShell(): ShellState {
   if (raw.mode !== 'report' && raw.mode !== 'manage') {
     return {
       kind: 'error',
-      message: 'Chế độ vỏ không được hỗ trợ',
-      detail: 'Vỏ không khai báo chế độ báo cáo. Hãy đóng cửa sổ và mở lại báo cáo từ phần mềm quản lý.',
+      message: 'Chế độ mở màn hình không được hỗ trợ',
+      detail: 'Phần mềm quản lý mở màn hình này ở chế độ không được hỗ trợ. Hãy đóng cửa sổ và mở lại từ phần mềm quản lý.',
     }
   }
   const session = raw.session as Partial<FnetShellSession> | undefined
@@ -91,14 +91,14 @@ function evaluateShell(): ShellState {
     return {
       kind: 'error',
       message: 'Thiếu phiên đăng nhập',
-      detail: 'Vỏ báo cáo không chuyển phiên làm việc sang giao diện. Hãy đóng cửa sổ và mở lại báo cáo từ phần mềm quản lý.',
+      detail: 'Phần mềm quản lý không chuyển phiên đăng nhập sang màn hình này. Hãy đóng cửa sổ và mở lại từ phần mềm quản lý.',
     }
   }
   if (typeof raw.backendUrl !== 'string' || raw.backendUrl.trim() === '') {
     return {
       kind: 'error',
       message: 'Thiếu địa chỉ máy chủ',
-      detail: 'Vỏ báo cáo không cho biết địa chỉ máy chủ dữ liệu. Hãy đóng cửa sổ và mở lại báo cáo từ phần mềm quản lý.',
+      detail: 'Phần mềm quản lý không cho biết địa chỉ máy chủ dữ liệu. Hãy đóng cửa sổ và mở lại từ phần mềm quản lý.',
     }
   }
   if (raw.mode === 'manage') return { kind: 'manage', shell: raw as unknown as FnetShell }

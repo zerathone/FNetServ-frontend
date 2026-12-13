@@ -33,7 +33,8 @@ function reportError(error: unknown, invalidate: () => Promise<unknown>) {
   if (message !== null) pushToast(message, 'error')
 }
 
-const itemText = (code: string | number, name?: string) => (name ? `${code} — ${name}` : String(code))
+// Không đưa mã quyền ra giao diện: chỉ hiện tên.
+const itemText = (name?: string) => name || 'Quyền chưa có tên'
 
 // ---------------------------------------------------------------------------------------------
 // Chuyển sang vai trò…
@@ -162,7 +163,7 @@ function PreviewBlocks({
         ) : (
           <ul>
             {preview.add.map((i) => (
-              <li key={String(i.code)}>{itemText(i.code, i.name)}</li>
+              <li key={String(i.code)}>{itemText(i.name)}</li>
             ))}
           </ul>
         )}
@@ -176,24 +177,16 @@ function PreviewBlocks({
         ) : (
           <ul>
             {preview.remove.map((i) => (
-              <li key={String(i.code)}>{itemText(i.code, i.name)}</li>
+              <li key={String(i.code)}>{itemText(i.name)}</li>
             ))}
           </ul>
         )}
       </section>
       <section className={`role-dialog__block${keepCurrent ? '' : ' is-warning'}`}>
         <h3>
-          Mã quyền lạ (không có trong danh mục) — {outsideNote} ({summary.unknownCount})
+          Quyền ngoài danh mục — {outsideNote} ({summary.unknownCount})
         </h3>
-        {preview.unknown.length === 0 ? (
-          <span className="staff-roles__muted">Không có.</span>
-        ) : (
-          <ul>
-            {preview.unknown.map((code) => (
-              <li key={String(code)}>{itemText(code)}</li>
-            ))}
-          </ul>
-        )}
+        {preview.unknown.length === 0 ? <span className="staff-roles__muted">Không có.</span> : null}
       </section>
       {!keepCurrent && summary.removedCount > 0 ? (
         <InlineAlert tone="warning">
@@ -341,11 +334,11 @@ function ExtrasForm({
       </p>
       {hiddenCodes ? (
         <InlineAlert tone="warning">
-          Nhân viên đang có mã quyền ngoài danh mục (không hiện trong cây). Lưu quyền thêm có thể gỡ các mã này.
+          Nhân viên đang có quyền ngoài danh mục (không hiện trong cây). Lưu quyền thêm có thể gỡ các mã này.
         </InlineAlert>
       ) : null}
       <div className="role-editor__tree">
-        <RightsTree functions={functions} checked={checked} onChange={setChecked} lockedCodes={roleCodes} />
+        <RightsTree functions={functions} checked={checked} onChange={setChecked} lockedCodes={roleCodes} baseline={initial} />
       </div>
       <div className="role-editor__actions">
         <Button type="button" variant="secondary" disabled={saveMutation.isPending} onClick={onClose}>

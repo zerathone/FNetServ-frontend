@@ -1,4 +1,4 @@
-// Dữ liệu GIẢ cho trang Đặt máy online — sửa thoải mái ở đây rồi xem kết quả trên UI.
+// Dữ liệu GIẢ cho trang Đặt máy trước — sửa thoải mái ở đây rồi xem kết quả trên UI.
 //
 // Bật mock (chỉ chạy `npm run dev`, không bao giờ vào bản build):
 //   tạo `fnet-web/.env.development.local` (file *.local không commit) với dòng
@@ -117,7 +117,7 @@ export function createMockBoardMachines(): MockBoardMachine[] {
   ]
 }
 
-/** Danh sách "Máy cho đặt online" ở trang cấu hình — `enabled` là máy đang được tích cho đặt. */
+/** Danh sách "Máy cho đặt trước" ở trang cấu hình — `enabled` là máy đang được tích cho đặt. */
 export function createMockAdminMachines(board: MockBoardMachine[]): AdminMachine[] {
   const disabled = new Set(['VIP-04', 'PC-02', 'PC-05', 'ST-03'])
   return board.map((m, index) => ({

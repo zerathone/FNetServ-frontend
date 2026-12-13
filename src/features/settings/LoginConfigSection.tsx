@@ -82,6 +82,7 @@ export function LoginConfigSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={qrReg}
+              savedChecked={data.qrReg === 1}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, qrReg: checked }))}
               disabled={disabled}
               label="Hiện mã QR đăng ký hội viên trên form đăng nhập"

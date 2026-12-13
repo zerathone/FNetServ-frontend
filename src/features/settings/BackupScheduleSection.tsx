@@ -232,6 +232,7 @@ export function BackupScheduleSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={current.compress}
+              savedChecked={data.compress}
               onCheckedChange={(checked) => set({ compress: checked })}
               disabled={disabled || off}
               label="Nén bản sao"

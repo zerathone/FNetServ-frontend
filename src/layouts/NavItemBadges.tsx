@@ -89,7 +89,7 @@ function ComboBadges() {
   )
 }
 
-// Màu khớp 2 thẻ ở trang Đặt máy online: chờ duyệt = warning, đã duyệt = success.
+// Màu khớp 2 thẻ ở trang Đặt máy trước: chờ duyệt = warning, đã duyệt = success.
 function BookingBadges() {
   const counts = useBookingNavCounts(true)
   const waiting = useNavBadge(counts.waiting)

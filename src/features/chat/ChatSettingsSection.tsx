@@ -114,12 +114,14 @@ export function ChatSettingsSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={enabled}
+              savedChecked={query.data?.enabled}
               onCheckedChange={setEnabled}
               label="Bật kênh chat Messenger"
               description="Chỉ máy trạm có phiên bản mới + bật hub mới dùng được; máy khác vẫn chat kênh cũ."
             />
             <Switch
               checked={autoPurge}
+              savedChecked={query.data ? query.data.retentionDays > 0 : undefined}
               onCheckedChange={setAutoPurge}
               label="Tự xoá lịch sử cũ"
               description="Tắt = giữ lịch sử mãi (tốn dung lượng đĩa)."

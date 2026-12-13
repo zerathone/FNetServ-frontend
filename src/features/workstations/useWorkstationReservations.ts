@@ -5,11 +5,11 @@ import { useWsStatusStore } from '../../store/wsStatus'
 import { reservationMapsEqual, type IconReservation } from './workstationModel'
 
 // Icon vé trên ô máy (task ws-status-icons): xanh = có đặt chỗ sắp tới, đỏ = khách đặt chỗ đến trễ.
-// Nguồn: /onlinebook/board (cùng API trang Đặt máy online). Dữ liệu là phần BỔ SUNG: lỗi / thiếu quyền /
+// Nguồn: /onlinebook/board (cùng API trang Đặt máy trước). Dữ liệu là phần BỔ SUNG: lỗi / thiếu quyền /
 // tính năng tắt ⇒ không có vé, trang Máy trạm vẫn chạy bình thường (không báo lỗi).
 
 const HORIZON_HOURS = 6
-/** Server cũ không trả lockWindowMin (xem BoardResponse) ⇒ web dùng 180, như trang Đặt máy online. */
+/** Server cũ không trả lockWindowMin (xem BoardResponse) ⇒ web dùng 180, như trang Đặt máy trước. */
 const DEFAULT_LOCK_WINDOW_MIN = 180
 const MS_PER_MIN = 60_000
 

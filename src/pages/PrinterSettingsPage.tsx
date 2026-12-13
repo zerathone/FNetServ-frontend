@@ -5,7 +5,7 @@ import { getPrinters, deletePrinter, discoverPrinters, getPrinterServices, print
 import { getCafeInfo } from '../api/settings'
 import { printerHtmlTestTemplate, renderPrinterHtml } from '../features/printers/browserHtmlRaster'
 import { pushToast } from '../store/toast'
-import { Button, IconButton, PageHeader, Select } from '../design-system/components';
+import { Button, IconButton, PageHeader, Select, unsavedClass } from '../design-system/components';
 import './printer-settings.css'
 
 const PRINTER_TYPES: Array<{ value: Printer['type']; label: string }> = [
@@ -68,6 +68,10 @@ export function PrinterSettingsPage() {
     queryFn: () => getPrinterServices(editingPrinter!.printerId!),
     enabled: Boolean(editingPrinter?.printerId),
   })
+
+  // Bản đã lưu của máy in đang sửa (máy in mới chưa có mốc ⇒ không tô nền thay đổi).
+  const savedPrinter =
+    editingPrinter?.printerId !== undefined ? printers?.find((p) => p.printerId === editingPrinter.printerId) : undefined
 
   useEffect(() => {
     setAssignedServiceIds(
@@ -325,7 +329,7 @@ export function PrinterSettingsPage() {
                     {PRINTER_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                   </Select>
                 </div>
-                <label className="printer-drawer__check">
+                <label className={`printer-drawer__check${unsavedClass(editingPrinter.hasCutter === 1, savedPrinter ? savedPrinter.hasCutter === 1 : undefined)}`}>
                   <input
                     type="checkbox"
                     checked={editingPrinter.hasCutter === 1}
@@ -360,7 +364,10 @@ export function PrinterSettingsPage() {
                   />
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}>
+              <div
+                className={`printer-drawer__check${unsavedClass((editingPrinter.active ?? 1) === 1, savedPrinter ? (savedPrinter.active ?? 1) === 1 : undefined)}`}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}
+              >
                 <input
                   type="checkbox"
                   checked={(editingPrinter.active ?? 1) === 1}
@@ -404,7 +411,7 @@ export function PrinterSettingsPage() {
                         <strong>{group.groupName}</strong>
                       </SelectAllCheckbox>
                       {group.services.map((service) => (
-                        <label key={service.serviceId}>
+                        <label key={service.serviceId} className={unsavedClass(assignedServiceIds.includes(service.serviceId), service.assigned).trim()}>
                           <input
                             type="checkbox"
                             checked={assignedServiceIds.includes(service.serviceId)}

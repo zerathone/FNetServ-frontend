@@ -172,3 +172,14 @@
     flex-direction: column;
   }
 }
+
+/* Thay đổi chưa lưu (cùng quy tắc trang Đặt máy trước): mới tick = xanh nhạt, mới bỏ tick = đỏ nhạt; hết khi lưu. */
+.web-policy-checkbox.is-added {
+  background: var(--color-success-surface);
+  border-radius: var(--radius-sm);
+}
+
+.web-policy-checkbox.is-removed {
+  background: var(--color-danger-surface);
+  border-radius: var(--radius-sm);
+}

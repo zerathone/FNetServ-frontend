@@ -195,6 +195,7 @@ export function PaymentMethodsSection({ isAdmin }: { isAdmin: boolean }) {
                     {combo ? (
                       <Switch
                         checked={comboValue[row.key]}
+                        savedChecked={combo[row.key]}
                         onCheckedChange={(checked) => setCombo(row.key, checked)}
                         disabled={disabled}
                         aria-label={`${row.label} — combo tại máy trạm`}
@@ -207,6 +208,7 @@ export function PaymentMethodsSection({ isAdmin }: { isAdmin: boolean }) {
                     {row.key === 'qr' && counter !== undefined ? (
                       <Switch
                         checked={transferValue}
+                        savedChecked={counter}
                         onCheckedChange={setTransfer}
                         disabled={disabled}
                         aria-label="Chuyển khoản — nạp tiền tại thu ngân"
@@ -219,6 +221,7 @@ export function PaymentMethodsSection({ isAdmin }: { isAdmin: boolean }) {
                     {service ? (
                       <Switch
                         checked={serviceValue[row.key]}
+                        savedChecked={service[row.key]}
                         onCheckedChange={(checked) => setService(row.key, checked)}
                         disabled={disabled}
                         aria-label={`${row.label} — menu order`}

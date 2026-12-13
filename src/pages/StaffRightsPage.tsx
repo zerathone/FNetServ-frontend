@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { staffRightsApi } from '../api/staffRights';
 import { staffRolesApi, type RightsFunction } from '../api/staffRoles';
@@ -52,6 +52,9 @@ export function StaffRightsPage() {
   const staffRoleRows = usableStaffRoleRows(staffRoleQuery);
   const selectedRole = staffRoleRows?.find((r) => r.staffId === selectedStaffId);
   const roleBound = isRoleBound(selectedRole?.state);
+
+  // Mốc "đã lưu" để tô nền thay đổi chưa lưu trên cây quyền (xanh = mới tick, đỏ = bỏ tick); đổi sau khi lưu + refetch.
+  const savedCodes = useMemo(() => grantedCodes(rightsData?.allFunctions ?? []), [rightsData]);
 
   // Khởi tạo state (checked) khi load xong quyền của một nhân viên
   useEffect(() => {
@@ -140,7 +143,11 @@ export function StaffRightsPage() {
                 {isStaffLoading ? (
                   <tr><td style={{ padding: '1rem', textAlign: 'center' }}>Đang tải...</td></tr>
                 ) : staffData.length > 0 ? (
-                  staffData.map((staff: any) => (
+                  staffData.map((staff: any) => {
+                    // Dòng phụ chỉ hiện tên vai trò khi nhân viên được gán vai trò; không có thì để trống.
+                    const staffRole = staffRoleRows?.find((r) => r.staffId === staff.userId)
+                    const roleLabel = staffRole && isRoleBound(staffRole.state) ? staffRole.roleName?.trim() : ''
+                    return (
                     <tr
                       key={staff.userId}
                       style={{
@@ -154,12 +161,15 @@ export function StaffRightsPage() {
                         <div style={{ fontWeight: 500, color: selectedStaffId === staff.userId ? 'var(--primary)' : 'inherit' }}>
                           {staff.userName}
                         </div>
-                        <div style={{ fontSize: '0.85em', color: 'var(--text-muted)' }}>
-                          Nhóm: {staff.groupName || 'Staff'}
-                        </div>
+                        {roleLabel ? (
+                          <div style={{ fontSize: '0.85em', color: 'var(--text-muted)' }}>
+                            Vai trò: {roleLabel}
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
-                  ))
+                    )
+                  })
                 ) : (
                   <tr><td style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-muted)' }}>Không có nhân viên</td></tr>
                 )}
@@ -194,6 +204,7 @@ export function StaffRightsPage() {
                   checked={localCheckedCodes}
                   onChange={setLocalCheckedCodes}
                   readOnly={roleBound}
+                  baseline={savedCodes}
                 />
               </div>
             ) : (

@@ -32,7 +32,7 @@ type MoveMachineDialogProps = {
  * OB-R9 — đổi máy cho đơn đã xác nhận, khách chưa vào máy.
  *
  * Danh sách máy lấy từ `/onlinebook/board` với ĐÚNG khung giờ của đơn (`from` + `minutes`), nên cờ
- * `available` đã gồm sẵn mọi luật của server: máy có cho đặt online không, có trùng khung không, và
+ * `available` đã gồm sẵn mọi luật của server: máy có cho đặt trước không, có trùng khung không, và
  * có phải đang tắt không (ngưỡng `require_off_within`). Frontend KHÔNG tự chấm lại luật nào.
  *
  * Chia 2 nhóm là luật HIỂN THỊ, không phải luật server: mặc định chỉ hiện máy giá bằng hoặc cao hơn

@@ -62,7 +62,7 @@ export const NOTIFICATION_GROUPS: NotificationGroupDef[] = [
   },
   {
     id: 'booking',
-    label: 'Đặt máy online',
+    label: 'Đặt máy trước',
     hint: 'Đơn đặt máy, đặt hộ, đối soát tiền đặt máy',
     types: [
       { type: 'online_booking_money_anomaly', label: 'Bất thường tiền đặt máy', hint: 'Cần đối soát ví hội viên và phiếu trừ', severities: ['urgent'] },

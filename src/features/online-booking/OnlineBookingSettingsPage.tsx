@@ -402,7 +402,7 @@ export function OnlineBookingSettingsPage() {
   const saveMachinesMutation = useMutation({
     mutationFn: saveOnlineBookMachines,
     onSuccess: () => {
-      pushToast('Đã lưu danh sách máy cho đặt online.', 'success')
+      pushToast('Đã lưu danh sách máy cho đặt trước.', 'success')
       setMachineOverrides({})
       void queryClient.invalidateQueries({ queryKey: ['onlinebook-admin-machines'] })
       void queryClient.invalidateQueries({ queryKey: ['onlinebook-board'] })
@@ -474,14 +474,14 @@ export function OnlineBookingSettingsPage() {
   const machinesSummary: ReactNode = machinesQuery.isLoading
     ? 'Đang tải…'
     : joinSummary([
-        <>{val(`${machinesEnabledCount}/${allMachines.length}`)} máy đang cho đặt online</>,
+        <>{val(`${machinesEnabledCount}/${allMachines.length}`)} máy đang cho đặt trước</>,
         ...(machinesDirty ? ['chưa lưu'] : []),
       ])
   return (
     <section className="ob-settings">
       <PageHeader
-        eyebrow="Đặt máy online"
-        title="Thiết lập đặt máy"
+        eyebrow="Đặt máy trước"
+        title="Thiết lập đặt máy trước"
       />
 
       {configQuery.isLoading ? <StateView title="Đang tải cấu hình…" /> : null}
@@ -512,7 +512,7 @@ export function OnlineBookingSettingsPage() {
           disabled={!bookingEnabled}
           headerAction={
             <label className="ob-card__switch">
-              <span>Đặt máy online</span>
+              <span>Đặt máy trước</span>
               <span className="ob-card__switch-state" aria-hidden="true">{bookingEnabled ? 'Bật' : 'Tắt'}</span>
               <input
                 className="ob-switch"
@@ -720,7 +720,7 @@ export function OnlineBookingSettingsPage() {
 
       <SettingsCard
         icon={<DesktopTower size={22} weight="regular" aria-hidden="true" />}
-        title="Máy cho đặt online"
+        title="Máy cho đặt trước"
         summary={machinesSummary}
         status={saveMachinesMutation.isPending ? 'Đang lưu…' : undefined}
         disabled={!bookingEnabled}

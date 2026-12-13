@@ -100,7 +100,7 @@ export const MANAGE_PAGES: Readonly<Record<ManagePath, ManagePageDef>> = {
   '/inventory': { label: 'Nguyên liệu', shortLabel: 'Nguyên liệu', icon: <Warehouse size={I} weight={d} />, group: 'mg-sales', Component: InventoryPage, materialOnly: true },
   '/combos': { label: 'COMBO', shortLabel: 'CB', icon: <Ticket size={I} weight={d} />, group: 'mg-sales', Component: CombosPage },
   '/promotions': { label: 'Khuyến mãi', shortLabel: 'KM', icon: <SealPercent size={I} weight={d} />, group: 'mg-sales', Component: PromotionPage },
-  '/online-booking/settings': { label: 'Đặt máy online', shortLabel: 'Đặt máy', icon: <CalendarCheck size={I} weight={d} />, group: 'mg-sales', Component: OnlineBookingSettingsPage },
+  '/online-booking/settings': { label: 'Đặt máy trước', shortLabel: 'Đặt máy', icon: <CalendarCheck size={I} weight={d} />, group: 'mg-sales', Component: OnlineBookingSettingsPage },
   '/shifts': { label: 'Ca làm việc', shortLabel: 'Ca', icon: <ClipboardText size={I} weight={d} />, group: 'mg-sales', Component: ShiftsPage, shiftOnly: true, description: 'doanh thu theo ca, đối soát, đóng ca' },
   '/workstations': { label: 'Máy trạm', shortLabel: 'Máy', icon: <Desktop size={I} weight={d} />, group: 'mg-machine', Component: WorkstationsPage },
   '/machine-groups': { label: 'Nhóm máy', shortLabel: 'Nhóm', icon: <DesktopTower size={I} weight={d} />, group: 'mg-machine', Component: MachineGroupsPage },

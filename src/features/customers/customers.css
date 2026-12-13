@@ -3012,3 +3012,14 @@
     transition: none;
   }
 }
+
+/* Thay đổi chưa lưu (cùng quy tắc trang Đặt máy trước): mới tick = xanh nhạt, mới bỏ tick = đỏ nhạt; hết khi lưu. */
+.customer-create-form__check.is-added {
+  background: var(--color-success-surface);
+  border-radius: var(--radius-sm);
+}
+
+.customer-create-form__check.is-removed {
+  background: var(--color-danger-surface);
+  border-radius: var(--radius-sm);
+}

@@ -161,6 +161,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={hwMonitor}
+              savedChecked={data.hwMonitor}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, hwMonitor: checked }))}
               disabled={disabled}
               label="Giám sát phần cứng máy trạm"
@@ -177,6 +178,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
             {hubWebGate === 'hidden' ? null : (
             <Switch
               checked={hubWeb}
+              savedChecked={data.hubWeb}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, hubWeb: checked }))}
               disabled={disabled || hubWebGate === 'locked'}
               label={hubWebGate === 'locked' ? <LockedLabel text="Hub web trên máy trạm" /> : 'Hub web trên máy trạm'}
@@ -192,6 +194,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
             {ipStrictGate === 'hidden' ? null : (
             <Switch
               checked={ipStrict}
+              savedChecked={data.ipStrict}
               onCheckedChange={(checked) => setDraft((current) => ({ ...current, ipStrict: checked }))}
               disabled={disabled || ipStrictGate === 'locked'}
               label={

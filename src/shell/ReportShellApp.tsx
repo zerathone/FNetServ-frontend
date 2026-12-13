@@ -138,12 +138,16 @@ function ReportShellSession({ shell }: { shell: FnetShell }) {
   // Chỉ kiểm kết nối sau khi đã điều hướng khỏi `/`/`/index.html` (thứ tự hợp đồng: render → initialRoute → REST → ready).
   const navigated = !isShellRootPath(pathname)
 
+  const setProbeOk = useShellNavStore((s) => s.setProbeOk)
+
   const check = useCallback(() => {
     setProbe({ status: 'checking' })
+    setProbeOk(false)
     void runReadyProbe(shell).then((result) => {
       setProbe(result.ok ? { status: 'ok' } : { status: 'error', reason: result.reason, message: result.message })
+      setProbeOk(result.ok)
     })
-  }, [shell])
+  }, [shell, setProbeOk])
 
   useEffect(() => {
     if (navigated) check()

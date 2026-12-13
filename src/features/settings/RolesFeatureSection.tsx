@@ -102,6 +102,7 @@ export function RolesFeatureSection({ isAdmin }: { isAdmin: boolean }) {
           <div className="settings-toggle-list">
             <Switch
               checked={checked}
+              savedChecked={data.enabled}
               onCheckedChange={setDraft}
               disabled={!isAdmin || mutation.isPending}
               label="Bật tính năng vai trò nhân viên"

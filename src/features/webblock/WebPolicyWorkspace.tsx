@@ -21,6 +21,7 @@ import {
   Select,
   StateView,
   StatusBadge,
+  unsavedClass,
 } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
@@ -442,7 +443,7 @@ export function WebPolicyWorkspace() {
             />
             <small>{draft.description.length}/250 ký tự</small>
           </label>
-          <label className="web-policy-checkbox">
+          <label className={`web-policy-checkbox${unsavedClass(draft.active, editing ? editing.active : undefined)}`}>
             <input
               type="checkbox"
               checked={draft.active}

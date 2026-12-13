@@ -13,7 +13,7 @@ export type StepItem = {
 }
 
 // Tiến trình đơn theo kiểu Ant Design Steps (tự dựng -- dự án không thêm UI framework).
-// Dùng chung cho đơn dịch vụ (OrderSteps bên dưới) và đơn đặt máy online. Chỉ để nhìn đơn đang ở đâu --
+// Dùng chung cho đơn dịch vụ (OrderSteps bên dưới) và đơn đặt máy trước. Chỉ để nhìn đơn đang ở đâu --
 // không phải nơi bấm.
 const pad = (value: number) => String(value).padStart(2, '0')
 
