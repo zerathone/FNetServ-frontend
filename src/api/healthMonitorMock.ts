@@ -40,9 +40,11 @@
 // Cột "Đang sử dụng" (task hwm-app-activity — `hardware.apps`; ở /hardware/all là bản rút gọn, ở /hardware?hostName=
 // là bản đầy đủ có list + history; bấm nút ▾ trong ô để gọi bản đầy đủ). Máy không ghi dưới đây = KHÔNG có khoá `apps`
 // (giống Server cũ) → ô "—", không nút ▾:
-//   PC-03   game VALORANT toàn màn hình + lịch sử 5 phút + vài app khác (Riot Client, Discord thu nhỏ, Chrome thu nhỏ)
-//   PC-02   Chrome 5 cửa sổ, tiêu đề dài (thử cắt "…"), Zalo/Steam/Notepad; không thao tác 2 phút; có lịch sử
-//   VIP-04  Zalo + Chrome, `history` = null (chưa có sampler) → ẩn phần "Dùng nhiều nhất"
+//   (Hiển thị: dòng chính = TIÊU ĐỀ cửa sổ, dòng phụ = tên exe thô; "gợi ý theo tên tệp" chỉ ở tooltip, nét gạch chấm.)
+//   PC-03   game (exe valorant-win64-shipping.exe, tiêu đề "VALORANT", có gợi ý) toàn màn hình + lịch sử 5 phút + vài app khác (Riot Client, Discord thu nhỏ, Chrome thu nhỏ)
+//   PC-02   Chrome 5 cửa sổ, tiêu đề dài (thử cắt "…"), Zalo/Steam (tiêu đề rỗng)/Notepad/exe lạ; không thao tác 2 phút; có lịch sử
+//   VIP-04  tiêu đề cửa sổ RỖNG (dòng chính = tên exe thô "zalo.exe"), `history` = null (chưa có sampler) → ẩn phần "Dùng nhiều nhất"
+//   PC-07   exe KHÔNG có trong bảng gợi ý (congcu-noibo.exe) + có tiêu đề → dòng chính = tiêu đề, dòng phụ = exe thô, không gợi ý
 //   PC-11   `foreground` = null (màn hình chờ), còn 1 app thu nhỏ → ô "—" nhưng vẫn có nút ▾
 //   PC-12   `foreground` = {exe:'', ...} + `history` windowSec 0 (hwm gửi thiếu trường) → như null
 //   VIP-01  `"apps": null` (hwm cũ / Server mới + client cũ) → ô "—", không nút ▾
@@ -80,7 +82,7 @@ type HardwareSpec = {
   apps?: AppsScenario
 }
 
-type AppsScenario = 'game' | 'browser' | 'nohistory' | 'nofg' | 'emptyfg' | 'null'
+type AppsScenario = 'game' | 'browser' | 'nohistory' | 'unknown' | 'nofg' | 'emptyfg' | 'null'
 
 /** `hardware.apps` giả. full=false = bản rút gọn của /hardware/all; full=true = bản đầy đủ của /hardware?hostName=. */
 function buildApps(scenario: AppsScenario, full: boolean): WorkstationAppActivity | null {
@@ -129,8 +131,10 @@ function buildApps(scenario: AppsScenario, full: boolean): WorkstationAppActivit
       list = [
         item('chrome.exe', 'Trang chủ / Facebook - Bài viết rất dài để thử cắt ngắn bằng dấu ba chấm - Google Chrome', 28, 5),
         item('zalo.exe', 'Zalo', 8, 1),
-        item('steam.exe', 'Steam', 5, 1, true),
+        item('steam.exe', '', 5, 1, true), // tieu de rong -> dong chinh la ten exe tho (co goi y o tooltip)
         item('notepad.exe', 'ghi_chu.txt - Notepad', 1, 1),
+        item('congcu-noibo.exe', 'Công cụ nội bộ - Báo cáo ca', 2, 1), // exe khong co trong bang -> khong goi y
+        item('helper-xyz.exe', '', 1, 1, true), // vua khong co tieu de vua khong co trong bang
       ]
       history = {
         windowSec: 300,
@@ -142,9 +146,20 @@ function buildApps(scenario: AppsScenario, full: boolean): WorkstationAppActivit
       }
       break
     case 'nohistory':
-      base = { idleSec: 8, foreground: { exe: 'zalo.exe', title: 'Zalo', fullscreen: false }, appCount: 2 }
-      list = [item('zalo.exe', 'Zalo', 8, 1), item('chrome.exe', 'Google - Google Chrome', 14, 1)]
+      // tieu de cua so RONG -> dong chinh = ten exe tho "zalo.exe" (co goi y o tooltip)
+      base = { idleSec: 8, foreground: { exe: 'zalo.exe', title: '', fullscreen: false }, appCount: 2 }
+      list = [item('zalo.exe', '', 8, 1), item('chrome.exe', 'Google - Google Chrome', 14, 1)]
       history = null
+      break
+    case 'unknown':
+      // exe KHONG co trong bang goi y, co tieu de -> dong chinh = tieu de, dong phu = exe tho, khong goi y
+      base = { idleSec: 3, foreground: { exe: 'congcu-noibo.exe', title: 'Phiếu thu #1024 - Công cụ nội bộ', fullscreen: false }, appCount: 1 }
+      list = [item('congcu-noibo.exe', 'Phiếu thu #1024 - Công cụ nội bộ', 2, 1)]
+      history = {
+        windowSec: 300,
+        idleSec: 0,
+        top: [{ exe: 'congcu-noibo.exe', title: 'Phiếu thu #1024 - Công cụ nội bộ', seconds: 290, fullscreenSeconds: 0 }],
+      }
       break
     case 'nofg':
       base = { idleSec: 15, foreground: null, appCount: 1 }
@@ -226,7 +241,7 @@ function buildHardware(spec: HardwareSpec, nowSec: number, full = false): Workst
 const PROFILES: Profile[] = [
   { hostName: 'PC-02', spec: { apps: 'browser' } },
   { hostName: 'PC-03', spec: { cpuLoad: 45, gpuLoad: 72, gpuTemp: 66, ramUsed: 9.8, apps: 'game' } },
-  { hostName: 'PC-07', spec: { gpuLoad: 83, gpuTemp: 76, gpuFan: 62 } },
+  { hostName: 'PC-07', spec: { gpuLoad: 83, gpuTemp: 76, gpuFan: 62, apps: 'unknown' } },
   { hostName: 'PC-09', spec: { cpuTemp: 66, cpuLoad: 71, gpuLoad: 96, gpuTemp: 84, gpuFan: 85, ramUsed: 12.1 } },
   { hostName: 'PC-11', spec: { cpuLoad: 3, gpuLoad: 1, gpuTemp: 38, gpuFan: 28, cpuTemp: 36, ramUsed: 3.1, netLoad: 0, apps: 'nofg' } },
   { hostName: 'VIP-04', spec: { cpuLoad: 52, gpuLoad: 64, gpuTemp: 63, ramUsed: 10.4, apps: 'nohistory' } },

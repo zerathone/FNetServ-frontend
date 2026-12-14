@@ -32,7 +32,7 @@ import {
   type WorkstationHardware,
   type WorkstationRuntime,
 } from '../../api/workstations'
-import { appDisplayName } from './appNames'
+import { appNameHint } from './appNames'
 import { Button, PageHeader, SearchListButton, StateView, type StatusTone } from '../../design-system/components'
 
 const HM_PC_LIST_ID = 'hm-pc-options'
@@ -661,8 +661,46 @@ function hasForeground(apps: WorkstationAppActivity): apps is WorkstationAppActi
   return !!apps.foreground && typeof apps.foreground.exe === 'string' && apps.foreground.exe.trim() !== ''
 }
 
-/** O "Dang su dung": ten app (dam) + tieu de cua so active (1 dong, cat "..."), nhan "Toan man hinh", chu mo
-    "Khong thao tac N phut"; nut mo rong o ben phai. Khong co du lieu / qua han / may tat -> "—" (khong nut). */
+// Quy uoc hien thi (user chot 2026-12-14): TIEU DE CUA SO la du kien chinh xac nhat -> dong chinh (dam). Tieu de
+// rong/thieu -> dong chinh la TEN EXE THO. Ten exe tho (du kien that) la dong phu nho/mo. "Exe nay la game gi" chi
+// la SUY DOAN -> chi hien qua tooltip tren phan ten exe, kem nhan "Goi y theo ten tep", khong bao gio la dong chinh.
+function appLabels(exe: string, title: unknown): { primary: string; secondary: string | null } {
+  const t = text(title).trim()
+  return t ? { primary: t, secondary: exe } : { primary: exe, secondary: null }
+}
+
+/** Tooltip cho phan ten exe: exe tho (+ goi y theo ten tep neu exe co trong bang). */
+function exeTooltip(exe: string): string {
+  const hint = appNameHint(exe)
+  return hint ? `${exe}\nGợi ý theo tên tệp (chỉ là suy đoán): ${hint}` : exe
+}
+
+/** 2 o dau cua 1 dong trong dong phu (luoi 3 cot: tieu de | exe | meta): tieu de cua so (dam; rong -> exe tho) va
+    ten exe tho (nho, mo; trong khi tieu de rong de khong lap lai). Goi y ten app chi o tooltip. */
+function AppRowIdentity({ exe, title }: { exe: string; title: unknown }) {
+  const { primary, secondary } = appLabels(exe, title)
+  const hinted = appNameHint(secondary ?? primary) !== null
+  return (
+    <>
+      <span
+        className={`hm-apps-item__title${secondary === null && hinted ? ' hm-hint' : ''}`}
+        title={secondary === null ? exeTooltip(primary) : primary}
+      >
+        {primary}
+      </span>
+      <span
+        className={`hm-apps-item__exe${secondary !== null && hinted ? ' hm-hint' : ''}`}
+        title={secondary !== null ? exeTooltip(secondary) : undefined}
+      >
+        {secondary}
+      </span>
+    </>
+  )
+}
+
+/** O "Dang su dung": dong 1 (dam) = tieu de cua so active (cat "..."; rong -> ten exe tho) + nhan "Toan man hinh";
+    dong 2 (nho, mo) = ten exe tho + chu "Khong thao tac N phut". Nut mo rong o ben phai.
+    Khong co du lieu / qua han / may tat -> "—" (khong nut). */
 function ActiveAppCell({
   hostName,
   activity,
@@ -685,26 +723,38 @@ function ActiveAppCell({
   }
   const { apps } = activity
   const idle = Number.isFinite(apps.idleSec) && apps.idleSec >= APP_IDLE_SHOW_SEC ? apps.idleSec : null
+  const labels = hasForeground(apps) ? appLabels(apps.foreground.exe, apps.foreground.title) : null
+  const fullscreen = hasForeground(apps) && !!apps.foreground.fullscreen
   return (
     <span className="hm-app">
       <span className="hm-app__text">
-        {hasForeground(apps) ? (
+        {labels ? (
           <>
             <span className="hm-app__line">
-              <strong className="hm-app__name" title={apps.foreground.exe}>
-                {appDisplayName(apps.foreground.exe)}
+              <strong
+                className={`hm-app__name${labels.secondary === null && appNameHint(labels.primary) ? ' hm-hint' : ''}`}
+                title={labels.secondary === null ? exeTooltip(labels.primary) : labels.primary}
+              >
+                {labels.primary}
               </strong>
-              {apps.foreground.fullscreen ? (
+              {fullscreen ? (
                 <span className="hm-app__fs" title="Cửa sổ đang chiếm toàn màn hình">
                   <ArrowsOut size={11} weight="bold" aria-hidden="true" />
                   Toàn màn hình
                 </span>
               ) : null}
-              {idle !== null ? <span className="hm-app__idle">{idleText(idle)}</span> : null}
             </span>
-            {text(apps.foreground.title) ? (
-              <span className="hm-app__title" title={text(apps.foreground.title)}>
-                {text(apps.foreground.title)}
+            {labels.secondary !== null || idle !== null ? (
+              <span className="hm-app__sub">
+                {labels.secondary !== null ? (
+                  <span
+                    className={`hm-app__exe${appNameHint(labels.secondary) ? ' hm-hint' : ''}`}
+                    title={exeTooltip(labels.secondary)}
+                  >
+                    {labels.secondary}
+                  </span>
+                ) : null}
+                {idle !== null ? <span className="hm-app__idle">{idleText(idle)}</span> : null}
               </span>
             ) : null}
           </>
@@ -777,12 +827,7 @@ function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAt
             <ul className="hm-apps-list">
               {others.map((item, index) => (
                 <li key={`${item.exe}-${index}`} className="hm-apps-item">
-                  <span className="hm-apps-item__name" title={item.exe}>
-                    {appDisplayName(item.exe)}
-                  </span>
-                  <span className="hm-apps-item__title" title={text(item.title)}>
-                    {text(item.title)}
-                  </span>
+                  <AppRowIdentity exe={item.exe} title={item.title} />
                   <span className="hm-apps-item__meta">
                     {item.windowCount > 1 ? <span>{item.windowCount} cửa sổ</span> : null}
                     {item.processCount > 0 ? <span>{item.processCount} tiến trình</span> : null}
@@ -799,12 +844,7 @@ function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAt
             <ul className="hm-apps-list">
               {historyTop.map((item, index) => (
                 <li key={`${item.exe}-${index}`} className="hm-apps-item">
-                  <span className="hm-apps-item__name" title={item.exe}>
-                    {appDisplayName(item.exe)}
-                  </span>
-                  <span className="hm-apps-item__title" title={text(item.title)}>
-                    {text(item.title)}
-                  </span>
+                  <AppRowIdentity exe={item.exe} title={item.title} />
                   <span className="hm-apps-item__meta">
                     <span>{formatSeconds(item.seconds)}</span>
                     {item.fullscreenSeconds > 0 ? <span>toàn màn hình {formatSeconds(item.fullscreenSeconds)}</span> : null}

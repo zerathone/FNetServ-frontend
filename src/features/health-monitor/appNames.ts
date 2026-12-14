@@ -1,97 +1,91 @@
-// Bảng tên hiển thị cho tên file chương trình (exe) mà hwm.exe gửi lên (task hwm-app-activity).
-// Khoá = exe viết thường (Server/hwm đã đưa về chữ thường, <= 64 byte). Không có trong bảng -> hiện chính tên exe.
+// GỢI Ý tên ứng dụng theo tên tệp (exe) mà hwm.exe gửi lên (task hwm-app-activity).
+//
+// ⚠️ Đây chỉ là SUY ĐOÁN từ tên tệp, KHÔNG phải sự thật: cùng một exe có thể là bản khác, bản nhái, hoặc bị đổi tên.
+// Dữ kiện chính xác là TIÊU ĐỀ CỬA SỔ và TÊN EXE THÔ — giao diện luôn hiện hai thứ đó làm nội dung chính. Bảng này chỉ
+// được dùng làm gợi ý nhỏ (tooltip, kèm nhãn "Gợi ý theo tên tệp"), tuyệt đối không làm dòng chính / nhãn của app.
+// Khoá = exe viết thường (Server/hwm đã đưa về chữ thường, <= 64 byte). Exe không có trong bảng -> không có gợi ý.
 // Chỉ phục vụ hiển thị: không đổi luật cảnh báo, không gửi ngược lên Server.
 
-export type AppKind = 'game' | 'browser' | 'launcher' | 'chat' | 'app'
-
-type AppInfo = { name: string; kind: AppKind }
-
-const APP_TABLE: Record<string, AppInfo> = {
+const APP_NAME_HINTS: Record<string, string> = {
   // Trình duyệt
-  'chrome.exe': { name: 'Google Chrome', kind: 'browser' },
-  'msedge.exe': { name: 'Microsoft Edge', kind: 'browser' },
-  'firefox.exe': { name: 'Firefox', kind: 'browser' },
-  'coccoc.exe': { name: 'Cốc Cốc', kind: 'browser' },
-  'brave.exe': { name: 'Brave', kind: 'browser' },
-  'opera.exe': { name: 'Opera', kind: 'browser' },
-  'vivaldi.exe': { name: 'Vivaldi', kind: 'browser' },
+  'chrome.exe': 'Google Chrome',
+  'msedge.exe': 'Microsoft Edge',
+  'firefox.exe': 'Firefox',
+  'coccoc.exe': 'Cốc Cốc',
+  'brave.exe': 'Brave',
+  'opera.exe': 'Opera',
+  'vivaldi.exe': 'Vivaldi',
   // Chat / giao tiếp
-  'zalo.exe': { name: 'Zalo', kind: 'chat' },
-  'viber.exe': { name: 'Viber', kind: 'chat' },
-  'discord.exe': { name: 'Discord', kind: 'chat' },
-  'telegram.exe': { name: 'Telegram', kind: 'chat' },
-  'skype.exe': { name: 'Skype', kind: 'chat' },
-  'teamspeak3.exe': { name: 'TeamSpeak', kind: 'chat' },
+  'zalo.exe': 'Zalo',
+  'viber.exe': 'Viber',
+  'discord.exe': 'Discord',
+  'telegram.exe': 'Telegram',
+  'skype.exe': 'Skype',
+  'teamspeak3.exe': 'TeamSpeak',
   // Launcher / cửa hàng game
-  'steam.exe': { name: 'Steam', kind: 'launcher' },
-  'steamwebhelper.exe': { name: 'Steam', kind: 'launcher' },
-  'epicgameslauncher.exe': { name: 'Epic Games Launcher', kind: 'launcher' },
-  'garena.exe': { name: 'Garena', kind: 'launcher' },
-  'garenaplus.exe': { name: 'Garena Plus', kind: 'launcher' },
-  'riotclientservices.exe': { name: 'Riot Client', kind: 'launcher' },
-  'riotclientux.exe': { name: 'Riot Client', kind: 'launcher' },
-  'leagueclient.exe': { name: 'Liên Minh Huyền Thoại (Client)', kind: 'launcher' },
-  'leagueclientux.exe': { name: 'Liên Minh Huyền Thoại (Client)', kind: 'launcher' },
-  'battle.net.exe': { name: 'Battle.net', kind: 'launcher' },
-  'wegame.exe': { name: 'WeGame', kind: 'launcher' },
-  'origin.exe': { name: 'Origin', kind: 'launcher' },
-  'ubisoftconnect.exe': { name: 'Ubisoft Connect', kind: 'launcher' },
-  'upc.exe': { name: 'Ubisoft Connect', kind: 'launcher' },
-  'gtavlauncher.exe': { name: 'GTA V Launcher', kind: 'launcher' },
+  'steam.exe': 'Steam',
+  'steamwebhelper.exe': 'Steam',
+  'epicgameslauncher.exe': 'Epic Games Launcher',
+  'garena.exe': 'Garena',
+  'garenaplus.exe': 'Garena Plus',
+  'riotclientservices.exe': 'Riot Client',
+  'riotclientux.exe': 'Riot Client',
+  'leagueclient.exe': 'Liên Minh Huyền Thoại (Client)',
+  'leagueclientux.exe': 'Liên Minh Huyền Thoại (Client)',
+  'battle.net.exe': 'Battle.net',
+  'wegame.exe': 'WeGame',
+  'origin.exe': 'Origin',
+  'ubisoftconnect.exe': 'Ubisoft Connect',
+  'upc.exe': 'Ubisoft Connect',
+  'gtavlauncher.exe': 'GTA V Launcher',
   // Game phổ biến ở phòng máy
-  'league of legends.exe': { name: 'Liên Minh Huyền Thoại', kind: 'game' },
-  'valorant-win64-shipping.exe': { name: 'VALORANT', kind: 'game' },
-  'valorant.exe': { name: 'VALORANT', kind: 'game' },
-  'csgo.exe': { name: 'Counter-Strike: Global Offensive', kind: 'game' },
-  'cs2.exe': { name: 'Counter-Strike 2', kind: 'game' },
-  'dota2.exe': { name: 'Dota 2', kind: 'game' },
-  'pubg.exe': { name: 'PUBG', kind: 'game' },
-  'tslgame.exe': { name: 'PUBG: Battlegrounds', kind: 'game' },
-  'fifaonline4.exe': { name: 'FC Online', kind: 'game' },
-  'fconline.exe': { name: 'FC Online', kind: 'game' },
-  'fortniteclient-win64-shipping.exe': { name: 'Fortnite', kind: 'game' },
-  'gta5.exe': { name: 'Grand Theft Auto V', kind: 'game' },
-  'fivem.exe': { name: 'FiveM', kind: 'game' },
-  'minecraft.exe': { name: 'Minecraft', kind: 'game' },
-  'javaw.exe': { name: 'Java', kind: 'app' },
-  'roblox.exe': { name: 'Roblox', kind: 'game' },
-  'robloxplayerbeta.exe': { name: 'Roblox', kind: 'game' },
-  'ow.exe': { name: 'Overwatch', kind: 'game' },
-  'pointblank.exe': { name: 'Point Blank', kind: 'game' },
-  'crossfire.exe': { name: 'Đột Kích', kind: 'game' },
-  'audition.exe': { name: 'Audition', kind: 'game' },
-  'wildrift.exe': { name: 'Liên Minh: Tốc Chiến', kind: 'game' },
-  'apex_legends.exe': { name: 'Apex Legends', kind: 'game' },
-  'r5apex.exe': { name: 'Apex Legends', kind: 'game' },
-  'eldenring.exe': { name: 'Elden Ring', kind: 'game' },
-  'genshinimpact.exe': { name: 'Genshin Impact', kind: 'game' },
-  'tlbb.exe': { name: 'Thiên Long Bát Bộ', kind: 'game' },
+  'league of legends.exe': 'Liên Minh Huyền Thoại',
+  'valorant-win64-shipping.exe': 'VALORANT',
+  'valorant.exe': 'VALORANT',
+  'csgo.exe': 'Counter-Strike: Global Offensive',
+  'cs2.exe': 'Counter-Strike 2',
+  'dota2.exe': 'Dota 2',
+  'pubg.exe': 'PUBG',
+  'tslgame.exe': 'PUBG: Battlegrounds',
+  'fifaonline4.exe': 'FC Online',
+  'fconline.exe': 'FC Online',
+  'fortniteclient-win64-shipping.exe': 'Fortnite',
+  'gta5.exe': 'Grand Theft Auto V',
+  'fivem.exe': 'FiveM',
+  'minecraft.exe': 'Minecraft',
+  'javaw.exe': 'Java',
+  'roblox.exe': 'Roblox',
+  'robloxplayerbeta.exe': 'Roblox',
+  'ow.exe': 'Overwatch',
+  'pointblank.exe': 'Point Blank',
+  'crossfire.exe': 'Đột Kích',
+  'audition.exe': 'Audition',
+  'wildrift.exe': 'Liên Minh: Tốc Chiến',
+  'apex_legends.exe': 'Apex Legends',
+  'r5apex.exe': 'Apex Legends',
+  'eldenring.exe': 'Elden Ring',
+  'genshinimpact.exe': 'Genshin Impact',
+  'tlbb.exe': 'Thiên Long Bát Bộ',
   // Ứng dụng thường gặp khác
-  'applicationframehost.exe': { name: 'Ứng dụng Windows', kind: 'app' },
-  'explorer.exe': { name: 'Windows Explorer', kind: 'app' },
-  'notepad.exe': { name: 'Notepad', kind: 'app' },
-  'winword.exe': { name: 'Microsoft Word', kind: 'app' },
-  'excel.exe': { name: 'Microsoft Excel', kind: 'app' },
-  'powerpnt.exe': { name: 'Microsoft PowerPoint', kind: 'app' },
-  'spotify.exe': { name: 'Spotify', kind: 'app' },
-  'vlc.exe': { name: 'VLC', kind: 'app' },
-  'obs64.exe': { name: 'OBS Studio', kind: 'app' },
-  'photoshop.exe': { name: 'Photoshop', kind: 'app' },
-  'taskmgr.exe': { name: 'Trình quản lý tác vụ', kind: 'app' },
+  'applicationframehost.exe': 'Ứng dụng Windows',
+  'explorer.exe': 'Windows Explorer',
+  'notepad.exe': 'Notepad',
+  'winword.exe': 'Microsoft Word',
+  'excel.exe': 'Microsoft Excel',
+  'powerpnt.exe': 'Microsoft PowerPoint',
+  'spotify.exe': 'Spotify',
+  'vlc.exe': 'VLC',
+  'obs64.exe': 'OBS Studio',
+  'photoshop.exe': 'Photoshop',
+  'taskmgr.exe': 'Trình quản lý tác vụ',
 }
 
 // Dùng Map (không tra thẳng object): exe do khách điều khiển, tránh trúng khoá thừa kế như `constructor`.
-const APP_NAMES = new Map<string, AppInfo>(Object.entries(APP_TABLE))
+const APP_NAME_HINT_MAP = new Map<string, string>(Object.entries(APP_NAME_HINTS))
 
-/** Tên dễ đọc của app; không có trong bảng -> chính tên exe (không suy đoán thêm). Dữ liệu từ máy trạm có thể
-    thiếu/sai kiểu: `exe` không phải chuỗi -> trả '' (không throw). */
-export function appDisplayName(exe: unknown): string {
-  if (typeof exe !== 'string') return ''
-  return APP_NAMES.get(exe.trim().toLowerCase())?.name ?? exe
-}
-
-/** Loại app (game / trình duyệt / ...); không có trong bảng (hoặc `exe` không phải chuỗi) -> 'app'. */
-export function appKind(exe: unknown): AppKind {
-  if (typeof exe !== 'string') return 'app'
-  return APP_NAMES.get(exe.trim().toLowerCase())?.kind ?? 'app'
+/** Gợi ý tên app theo tên tệp; exe không có trong bảng (hoặc không phải chuỗi) -> null (không có gợi ý, không
+    throw). Kết quả chỉ để hiện làm tooltip/hint nhỏ có nhãn "suy đoán", KHÔNG dùng làm nhãn chính. */
+export function appNameHint(exe: unknown): string | null {
+  if (typeof exe !== 'string') return null
+  return APP_NAME_HINT_MAP.get(exe.trim().toLowerCase()) ?? null
 }

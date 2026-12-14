@@ -634,12 +634,29 @@
   font-weight: 700;
 }
 
-.hm-app__title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--color-text-secondary);
+/* Dong 2 cua o: TEN EXE THO (du kien that, nho/mo) + chu "Khong thao tac N phut". Chi 2 dong tong cong. */
+.hm-app__sub {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: 400;
+}
+
+.hm-app__exe {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Co goi y ten app theo ten tep (chi la suy doan, nam o tooltip): gach chan cham + con tro "?" de biet co tooltip. */
+.hm-hint {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 2px;
+  cursor: help;
 }
 
 /* Nhan "Toan man hinh": co chu + icon (khong chi dua vao mau). */
@@ -747,7 +764,8 @@
 
 .hm-apps-item {
   display: grid;
-  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) auto;
+  /* tieu de cua so (chinh, dam) | ten exe tho (phu, mo) | nhan/so lieu */
+  grid-template-columns: minmax(10rem, 1.6fr) minmax(8rem, 1fr) auto;
   align-items: baseline;
   column-gap: var(--space-3);
   padding: 3px 0;
@@ -758,7 +776,7 @@
   border-bottom: 0;
 }
 
-.hm-apps-item__name {
+.hm-apps-item__title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -766,10 +784,12 @@
   font-weight: 600;
 }
 
-.hm-apps-item__title {
+.hm-apps-item__exe {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
 }
 
 .hm-apps-item__meta {
