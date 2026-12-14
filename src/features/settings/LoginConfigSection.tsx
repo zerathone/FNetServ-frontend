@@ -94,6 +94,7 @@ export function LoginConfigSection({ isAdmin }: { isAdmin: boolean }) {
             <RadioCards
               ariaLabel="Vị trí form đăng nhập trên màn hình"
               value={String(pos)}
+              savedValue={String(normalizeLoginPosition(data.pos))}
               options={LOGIN_POSITION_OPTIONS.map((option) => ({
                 value: String(option.position),
                 label: option.label,

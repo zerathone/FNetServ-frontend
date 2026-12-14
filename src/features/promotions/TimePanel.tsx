@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, ClockCountdown, Desktop, Money, Plus, Trash } from '@phosphor-icons/react'
+import { Clock, ClockCountdown, Desktop, Money, Trash } from '@phosphor-icons/react'
 import type { MachineGroup } from '../../api/machine-groups'
 import { getPromotionDiscount, getPromotionTime, savePromotionTime, type PromotionTime } from '../../api/promotion'
 import { Button, ConfirmAction, IconButton, InlineAlert, InlineField, InlineFieldLabel, MoneyInput, Select, StateView } from '../../design-system/components'
@@ -136,7 +136,12 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
   })
 
   const disabled = !canSave || mutation.isPending
-  const update = (uid: string, patch: Partial<TimeRule>) =>
+  // Ô đã sửa so với bản đang lưu (khung giờ mới thêm = chưa lưu hết) → tô nền cho tới khi lưu.
+  const changed = (rule: TimeRule, key: 'machineGroupId' | 'beginHour' | 'endHour' | 'price') => {
+    const saved = initial.rules.find((item) => item.uid === rule.uid)
+    return !saved || saved[key] !== rule[key]
+  }
+  const update =(uid: string, patch: Partial<TimeRule>) =>
     setRules((current) => current.map((rule) => (rule.uid === uid ? { ...rule, ...patch } : rule)))
   const addRule = () =>
     setRules((current) => [
@@ -208,6 +213,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
                     <Select
                       className="ds-select"
                       value={rule.machineGroupId}
+                      dirty={changed(rule, 'machineGroupId')}
                       disabled={disabled}
                       aria-label={`Khung giờ ${index + 1} — nhóm máy`}
                       onChange={(event) => update(rule.uid, { machineGroupId: Number(event.target.value) })}
@@ -222,6 +228,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
                     <Select
                       className="ds-select"
                       value={rule.beginHour}
+                      dirty={changed(rule, 'beginHour')}
                       disabled={disabled}
                       aria-label={`Khung giờ ${index + 1} — từ giờ`}
                       onChange={(event) => {
@@ -236,6 +243,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
                     <Select
                       className="ds-select"
                       value={rule.endHour}
+                      dirty={changed(rule, 'endHour')}
                       disabled={disabled}
                       aria-label={`Khung giờ ${index + 1} — đến giờ`}
                       onChange={(event) => update(rule.uid, { endHour: Number(event.target.value) })}
@@ -249,6 +257,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
                     placeholder="Giá một giờ"
                     currency="đ/giờ"
                     value={rule.price}
+                    dirty={changed(rule, 'price')}
                     disabled={disabled}
                     max={999_999}
                     onChange={(value) => update(rule.uid, { price: value })}
@@ -306,7 +315,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
 
         <div>
           <Button type="button" variant="secondary" disabled={disabled || machineGroups.length === 0} onClick={addRule}>
-            <Plus size={16} weight="bold" aria-hidden="true" /> Thêm khung giờ
+            Thêm khung giờ
           </Button>
         </div>
       </section>

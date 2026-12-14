@@ -8,7 +8,7 @@ import {
   setFailsafeRule,
   type FailsafeStatus,
 } from '../../api/failsafe'
-import { Button, InlineAlert, Select, StateView, StatusBadge } from '../../design-system/components'
+import { Button, InlineAlert, Select, StateView, StatusBadge, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { SettingsConfirmDialog } from './SettingsConfirmDialog'
 import { OpsErrorState } from './SettingsOpsKit'
@@ -271,7 +271,7 @@ export function FailsafeSection({ isAdmin }: { isAdmin: boolean }) {
               <span className="ops-field__row">
                 <input
                   id={ruleInputId}
-                  className="ds-input"
+                  className={`ds-input${changedClass(ruleText, String(saved))}`}
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"

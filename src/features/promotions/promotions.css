@@ -114,6 +114,54 @@
   justify-self: end;
 }
 
+/* Bảng mốc dạng cột (giống công thức nguyên liệu): tiêu đề cột icon + chữ một lần, ô nhập trơn mỗi dòng. */
+.promo-tier-table {
+  gap: var(--space-2);
+}
+
+.promo-tier-table .promo-tier {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.5rem;
+  gap: var(--space-2);
+}
+
+.promo-tier__head {
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.promo-tier__th {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.promo-tier__th > svg {
+  flex: none;
+}
+
+/* Tiêu đề canh phải, thẳng hàng với số trong ô nhập (ô có hậu tố đ/% cách lề phải space-3). */
+.promo-tier__th--end {
+  justify-content: flex-end;
+  padding-right: var(--space-3);
+}
+
+/* Nhãn của ô nhập đã có tiêu đề cột — ẩn về mặt hình ảnh, vẫn đọc được bằng trình đọc màn hình. */
+.promo-tier-table .ds-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .promo-delete:hover:not(:disabled) {
   background: var(--color-danger-surface);
   color: var(--color-danger);

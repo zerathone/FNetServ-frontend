@@ -8,6 +8,8 @@ interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>
   className?: string;
   /** Luôn hiện ô gõ để lọc, kể cả khi danh sách ngắn (mặc định chỉ từ FILTER_MIN_OPTIONS mục trở lên). Dùng cho combo hàng hoá/dịch vụ — danh sách sẽ dài ra theo thời gian. */
   searchable?: boolean;
+  /** Giá trị đã sửa mà chưa lưu: tô nền ô chọn cho tới khi lưu (hoặc hoàn tác). */
+  dirty?: boolean;
 }
 
 /** Danh sách từ ngần này mục trở lên mới hiện ô gõ để lọc (danh sách ngắn thì chọn thẳng, đỡ rối). */
@@ -42,6 +44,7 @@ export function Select({
   onBlur,
   className = '',
   searchable = false,
+  dirty = false,
   disabled,
   id,
   name,
@@ -181,7 +184,7 @@ export function Select({
         type="button"
         id={id}
         name={name}
-        className={`ds-custom-select-trigger ${disabled ? 'ds-custom-select-trigger--disabled' : ''}`}
+        className={`ds-custom-select-trigger ${disabled ? 'ds-custom-select-trigger--disabled' : ''}${dirty ? ' is-changed' : ''}`}
         onClick={() => !disabled && (isOpen ? closeList(false) : openList())}
         onKeyDown={handleTriggerKeyDown}
         onBlur={(event) => {

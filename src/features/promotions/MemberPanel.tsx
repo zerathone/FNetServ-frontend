@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Gift, Percent, Plus, Trash, Wallet } from '@phosphor-icons/react'
+import { Gift, Percent, Trash, Wallet } from '@phosphor-icons/react'
 import { getPromotionMember, savePromotionMember, type PromotionMember } from '../../api/promotion'
-import { Button, IconButton, InlineFieldLabel, MoneyInput, RadioCards, StateView, StatusBadge } from '../../design-system/components'
+import { Button, IconButton, MoneyInput, RadioCards, StateView, StatusBadge } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { PeriodCard, SaveBar } from './PromotionParts'
 import {
@@ -132,6 +132,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
         <RadioCards<MemberPolicyKind>
           ariaLabel="Chính sách nạp tiền"
           value={draft.policy}
+          savedValue={initial.draft.policy}
           disabled={disabled}
           options={MEMBER_POLICY_OPTIONS.map((option) => ({ value: option.value, label: option.label, description: option.hint }))}
           onChange={setPolicy}
@@ -142,6 +143,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
             <MoneyInput
               label="Số tiền tích lũy"
               value={draft.accumulate.charge}
+              dirty={draft.accumulate.charge !== initial.draft.accumulate.charge}
               disabled={disabled}
               max={999_999_999}
               hint="Hội viên nạp tích lũy đủ số này sẽ được tặng."
@@ -150,6 +152,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
             <MoneyInput
               label="Số tiền được tặng"
               value={draft.accumulate.bonus}
+              dirty={draft.accumulate.bonus !== initial.draft.accumulate.bonus}
               disabled={disabled}
               max={999_999_999}
               hint="Không lớn hơn số tiền tích lũy."
@@ -162,6 +165,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
           <TierEditor
             kind="free"
             tiers={draft.freeTiers}
+            savedTiers={initial.draft.freeTiers}
             disabled={disabled}
             onChange={(freeTiers) => setDraft((current) => ({ ...current, freeTiers }))}
           />
@@ -171,6 +175,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
           <TierEditor
             kind="percent"
             tiers={draft.percentTiers}
+            savedTiers={initial.draft.percentTiers}
             disabled={disabled}
             onChange={(percentTiers) => setDraft((current) => ({ ...current, percentTiers }))}
           />
@@ -188,6 +193,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
           <MoneyInput
             label="Nạp tối thiểu"
             value={draft.firstDeposit.minAmount}
+            dirty={draft.firstDeposit.minAmount !== initial.draft.firstDeposit.minAmount}
             disabled={disabled}
             max={999_999_999}
             hint="Lần nạp đầu từ số này trở lên mới được tặng."
@@ -197,6 +203,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
             label="Tặng thêm"
             currency="%"
             value={draft.firstDeposit.percent}
+            dirty={draft.firstDeposit.percent !== initial.draft.firstDeposit.percent}
             disabled={disabled}
             max={100}
             hint="Phần trăm trên số tiền nạp (1–100)."
@@ -226,20 +233,42 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
 function TierEditor({
   kind,
   tiers,
+  savedTiers,
   disabled,
   onChange,
 }: {
   kind: 'free' | 'percent'
   tiers: TierRow[]
+  /** Các mốc đang lưu — để tô nền ô đã sửa (mốc mới thêm = chưa lưu hết). */
+  savedTiers: TierRow[]
   disabled: boolean
   onChange: (tiers: TierRow[]) => void
 }) {
   const valueLabel = kind === 'free' ? 'Tặng thêm' : 'Tặng thêm (%)'
   const update = (uid: string, patch: Partial<TierRow>) =>
     onChange(tiers.map((tier) => (tier.uid === uid ? { ...tier, ...patch } : tier)))
+  const changed = (tier: TierRow, key: 'charge' | 'value') => {
+    const saved = savedTiers.find((item) => item.uid === tier.uid)
+    return !saved || saved[key] !== tier[key]
+  }
 
+  // Dạng bảng cột giống "Công thức nguyên liệu": tiêu đề cột (icon + chữ) một lần ở trên, mỗi dòng chỉ còn ô nhập trơn.
   return (
-    <div className="promo-tiers">
+    <div className="promo-tiers promo-tier-table">
+      <div className="promo-tier promo-tier__head">
+        <span className="promo-tier__th promo-tier__th--end" title="Hội viên nạp từ số tiền này trở lên">
+          <Wallet size={16} weight="bold" aria-hidden="true" />
+          Nạp từ (≥)
+        </span>
+        <span
+          className="promo-tier__th promo-tier__th--end"
+          title={kind === 'free' ? 'Số tiền được tặng thêm' : 'Phần trăm tặng thêm trên số tiền nạp'}
+        >
+          {kind === 'free' ? <Gift size={16} weight="bold" aria-hidden="true" /> : <Percent size={16} weight="bold" aria-hidden="true" />}
+          {valueLabel}
+        </span>
+        <span />
+      </div>
       {tiers.length === 0 ? (
         <p className="promo-empty">Chưa có mốc nào. Bấm “Thêm mốc” để tạo mốc đầu tiên.</p>
       ) : (
@@ -247,31 +276,26 @@ function TierEditor({
           <div className="promo-tier" key={tier.uid}>
             <MoneyInput
               label={`Mốc ${index + 1} — nạp từ`}
-              icon={<InlineFieldLabel icon={<Wallet size={18} weight="bold" aria-hidden="true" />} text="Nạp từ (≥)" />}
-              placeholder="Số tiền nạp"
+              placeholder="0"
               value={tier.charge}
+              dirty={changed(tier, 'charge')}
               disabled={disabled}
               max={999_999_999}
               onChange={(value) => update(tier.uid, { charge: value })}
             />
             <MoneyInput
               label={`Mốc ${index + 1} — ${kind === 'free' ? 'tặng thêm' : 'phần trăm tặng'}`}
-              icon={
-                <InlineFieldLabel
-                  icon={kind === 'free' ? <Gift size={18} weight="bold" aria-hidden="true" /> : <Percent size={18} weight="bold" aria-hidden="true" />}
-                  text={valueLabel}
-                />
-              }
-              placeholder={kind === 'free' ? 'Số tiền tặng' : 'Phần trăm tặng'}
+              placeholder="0"
               currency={kind === 'free' ? 'đ' : '%'}
               value={tier.value}
+              dirty={changed(tier, 'value')}
               disabled={disabled}
               max={kind === 'free' ? 999_999_999 : 100}
               onChange={(value) => update(tier.uid, { value })}
             />
             <IconButton
               label={`Xóa mốc ${index + 1}`}
-              icon={<Trash size={18} weight="bold" />}
+              icon={<Trash size={16} weight="bold" />}
               className="promo-delete"
               disabled={disabled}
               onClick={() => onChange(tiers.filter((item) => item.uid !== tier.uid))}
@@ -282,11 +306,11 @@ function TierEditor({
       <div>
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           disabled={disabled}
           onClick={() => onChange([...tiers, { uid: nextUid(), charge: null, value: null }])}
         >
-          <Plus size={16} weight="bold" aria-hidden="true" /> Thêm mốc
+          Thêm mốc
         </Button>
       </div>
     </div>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ArrowCounterClockwise } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getNotifyServerSettings, updateNotifyServerSettings, type NotifyServerUpdate } from '../../api/settings'
-import { Button, InlineAlert, StateView, Switch } from '../../design-system/components'
+import { Button, InlineAlert, StateView, Switch, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { OpsErrorState } from './SettingsOpsKit'
 import {
@@ -97,7 +97,7 @@ export function NotifyServerSection({ isAdmin }: { isAdmin: boolean }) {
               <span className="ds-field__label">Từ khóa nhận biết tin xin nạp tiền</span>
               <span className="ops-field__row">
                 <input
-                  className="ds-input ops-input-wide"
+                  className={`ds-input ops-input-wide${changedClass(normalizeChargeKeywords(keywords), normalizeChargeKeywords(data.chargeReqKeywords))}`}
                   type="text"
                   value={keywords}
                   disabled={disabled}

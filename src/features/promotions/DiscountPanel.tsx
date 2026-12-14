@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Desktop, ListNumbers, Money, Plus, Timer, Trash } from '@phosphor-icons/react'
+import { Desktop, ListNumbers, Money, Timer, Trash } from '@phosphor-icons/react'
 import type { MachineGroup } from '../../api/machine-groups'
 import { getPromotionDiscount, savePromotionDiscount, type PromotionDiscount } from '../../api/promotion'
 import { Button, IconButton, InlineAlert, InlineField, InlineFieldLabel, MoneyInput, Select, StateView } from '../../design-system/components'
@@ -92,7 +92,12 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
   })
 
   const disabled = !canSave || mutation.isPending
-  const update = (uid: string, patch: Partial<DiscountRule>) =>
+  // Ô đã sửa so với bản đang lưu (dòng mới thêm = chưa lưu hết) → tô nền cho tới khi lưu.
+  const changed = (rule: DiscountRule, key: 'machineGroupId' | 'order' | 'hours' | 'price') => {
+    const saved = initial.rules.find((item) => item.uid === rule.uid)
+    return !saved || saved[key] !== rule[key]
+  }
+  const update =(uid: string, patch: Partial<DiscountRule>) =>
     setRules((current) => current.map((rule) => (rule.uid === uid ? { ...rule, ...patch } : rule)))
   const addRule = () =>
     setRules((current) => [
@@ -136,6 +141,7 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
                     <Select
                       className="ds-select"
                       value={rule.machineGroupId}
+                      dirty={changed(rule, 'machineGroupId')}
                       disabled={disabled}
                       aria-label={`Dòng ${index + 1} — nhóm máy`}
                       onChange={(event) => update(rule.uid, { machineGroupId: Number(event.target.value) })}
@@ -150,6 +156,7 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
                     <Select
                       className="ds-select"
                       value={rule.order}
+                      dirty={changed(rule, 'order')}
                       disabled={disabled}
                       aria-label={`Dòng ${index + 1} — đợt`}
                       onChange={(event) => update(rule.uid, { order: Number(event.target.value) === 1 ? 1 : 0 })}
@@ -162,6 +169,7 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
                     <Select
                       className="ds-select"
                       value={rule.hours}
+                      dirty={changed(rule, 'hours')}
                       disabled={disabled}
                       aria-label={`Dòng ${index + 1} — số giờ`}
                       onChange={(event) => update(rule.uid, { hours: Number(event.target.value) })}
@@ -174,6 +182,7 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
                     icon={<InlineFieldLabel icon={<Money size={18} weight="bold" aria-hidden="true" />} text="Giá" />}
                     placeholder="Giá"
                     value={rule.price}
+                    dirty={changed(rule, 'price')}
                     disabled={disabled}
                     max={999_999}
                     onChange={(value) => update(rule.uid, { price: value })}
@@ -193,7 +202,7 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
 
         <div>
           <Button type="button" variant="secondary" disabled={disabled || machineGroups.length === 0} onClick={addRule}>
-            <Plus size={16} weight="bold" aria-hidden="true" /> Thêm dòng
+            Thêm dòng
           </Button>
         </div>
       </section>

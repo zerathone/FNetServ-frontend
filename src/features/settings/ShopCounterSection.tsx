@@ -6,7 +6,7 @@ import {
   updateShopCounterSettings,
   type ShopCounterUpdate,
 } from '../../api/settings'
-import { Button, InlineAlert, StateView, Switch } from '../../design-system/components'
+import { Button, InlineAlert, StateView, Switch, changedClass } from '../../design-system/components'
 import { SHOP_COUNTER_QUERY_KEY, useMaterialFeature } from '../inventory/useMaterialFeature'
 import { pushToast } from '../../store/toast'
 import { SettingsConfirmDialog } from './SettingsConfirmDialog'
@@ -129,7 +129,7 @@ export function ShopCounterSection({ isAdmin }: { isAdmin: boolean }) {
             <label className="ds-field">
               <span className="ds-field__label">Chiều cao cửa sổ FFood quầy (px)</span>
               <input
-                className="ds-input"
+                className={`ds-input${changedClass(heightText.trim(), String(data.height))}`}
                 type="number"
                 inputMode="numeric"
                 min={SHOP_COUNTER_SIZE_MIN}
@@ -145,7 +145,7 @@ export function ShopCounterSection({ isAdmin }: { isAdmin: boolean }) {
             <label className="ds-field">
               <span className="ds-field__label">Chiều rộng cửa sổ FFood quầy (px)</span>
               <input
-                className="ds-input"
+                className={`ds-input${changedClass(widthText.trim(), String(data.width))}`}
                 type="number"
                 inputMode="numeric"
                 min={SHOP_COUNTER_SIZE_MIN}

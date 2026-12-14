@@ -131,13 +131,13 @@ const PROFILES: Profile[] = [
   { hostName: 'PC-09', spec: { cpuTemp: 66, cpuLoad: 71, gpuLoad: 96, gpuTemp: 84, gpuFan: 85, ramUsed: 12.1 } },
   { hostName: 'PC-11', spec: { cpuLoad: 3, gpuLoad: 1, gpuTemp: 38, gpuFan: 28, cpuTemp: 36, ramUsed: 3.1, netLoad: 0 } },
   { hostName: 'VIP-04', spec: { cpuLoad: 52, gpuLoad: 64, gpuTemp: 63, ramUsed: 10.4 } },
-  { hostName: 'PC-01', spec: { cpuTemp: 73, cpuLoad: 62, ramUsed: 8.9 }, extra: station('PC-01', 3, { userId: 9002, userName: null, userGroupType: 1 }, 1) },
-  { hostName: 'PC-04', spec: { errors: [{ part: 'hardware', message: 'crash 0xE0434352' }] }, extra: station('PC-04', 3, { userId: 515, userName: 'baoanh', userGroupType: 2 }, 4) },
+  { hostName: 'PC-01', spec: { cpuTemp: 73, cpuLoad: 62, ramUsed: 8.9 }, extra: { ...station('PC-01', 3, { userId: 9002, userName: null, userGroupType: 1 }, 1), winLicense: { status: 1, pkey: 'W8TYP', channel: 'Retail', graceMinutes: null } } },
+  { hostName: 'PC-04', spec: { errors: [{ part: 'hardware', message: 'crash 0xE0434352' }] }, extra: { ...station('PC-04', 3, { userId: 515, userName: 'baoanh', userGroupType: 2 }, 4), winLicense: { status: 0, pkey: null, channel: null, graceMinutes: null } } },
   { hostName: 'PC-05', spec: { ageMin: 180 }, extra: station('PC-05', 2, { userId: 0, userName: null, userGroupType: 0 }, 5) },
   { hostName: 'PC-06', spec: null, extra: station('PC-06', 1, { userId: 0, userName: null, userGroupType: 0 }, 6) },
   { hostName: 'PC-08', spec: { ageMin: 25, cpuLoad: 34, gpuFan: undefined }, extra: station('PC-08', 3, { userId: 633, userName: 'tuankiet', userGroupType: 2 }, 8) },
   { hostName: 'PC-10', spec: { errors: [{ part: 'winlicense', message: 'connect 0x80041003' }] }, extra: station('PC-10', 3, { userId: 9003, userName: null, userGroupType: 1 }, 10) },
-  { hostName: 'PC-12', spec: { cpuTemp: 85, cpuLoad: 95, gpuLoad: 55, ramUsed: 14.2 }, extra: station('PC-12', 3, { userId: 701, userName: 'ngocmai', userGroupType: 2 }, 12) },
+  { hostName: 'PC-12', spec: { cpuTemp: 85, cpuLoad: 95, gpuLoad: 55, ramUsed: 14.2 }, extra: { ...station('PC-12', 3, { userId: 701, userName: 'ngocmai', userGroupType: 2 }, 12), winLicense: { status: 2, pkey: null, channel: 'Volume:GVLK', graceMinutes: 60 * 24 * 12 } } },
   { hostName: 'VIP-01', spec: { gpuLoad: 88, gpuTemp: 69, gpuFan: 75, cpuLoad: 58, ramUsed: 11.0 }, extra: station('VIP-01', 3, { userId: 9101, userName: 'ob-vip01', userGroupType: 5 }, 1) },
 ]
 

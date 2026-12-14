@@ -22,6 +22,8 @@ type MoneyInputProps = Omit<
   error?: string
   currency?: string
   allowNegative?: boolean
+  /** Giá trị đã sửa mà chưa lưu: tô nền ô nhập cho tới khi lưu (hoặc hoàn tác). */
+  dirty?: boolean
 }
 
 const formatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 })
@@ -39,6 +41,7 @@ export function MoneyInput({
   error,
   currency = 'đ',
   allowNegative = false,
+  dirty = false,
   id,
   className = '',
   ...props
@@ -65,7 +68,7 @@ export function MoneyInput({
         <span className="ds-field__label">{label}</span>
       )}
       <span
-        className={`ds-money-input${icon ? ' ds-money-input--prefixed' : ''}${error ? ' ds-money-input--error' : ''}`}
+        className={`ds-money-input${icon ? ' ds-money-input--prefixed' : ''}${error ? ' ds-money-input--error' : ''}${dirty ? ' is-changed' : ''}`}
       >
         {icon ? (
           <span className="ds-money-input__prefix" aria-hidden="true" title={label}>

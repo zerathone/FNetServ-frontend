@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   changeAdminPassword,
   changeAdminWorkstationPassword,
@@ -31,6 +31,7 @@ import {
   RadioCards,
   Segmented,
   StateView,
+  changedClass,
   unsavedClass,
 } from '../design-system/components'
 import { useAuthStore } from '../store/auth'
@@ -231,39 +232,64 @@ export function SettingsPage() {
     setNewAdminUsername(staffName)
   }, [staffName])
 
+  // Lưu xong nạp lại giá trị đã lưu để các ô "chưa lưu" hết tô nền.
+  const queryClient = useQueryClient()
+  const refreshSaved = (key: string) => void queryClient.invalidateQueries({ queryKey: ['settings', key] })
+
   const cafeMutation = useMutation({
     mutationFn: updateCafeInfo,
-    onSuccess: () => pushToast('Đã lưu thông tin phòng máy.', 'success'),
+    onSuccess: () => {
+      pushToast('Đã lưu thông tin phòng máy.', 'success')
+      refreshSaved('cafeinfo')
+    },
     onError: (error) => pushToast(error.message, 'error'),
   })
   const retentionMutation = useMutation({
     mutationFn: updateRetentionSettings,
-    onSuccess: () => pushToast('Đã lưu thời gian giữ nhật ký.', 'success'),
+    onSuccess: () => {
+      pushToast('Đã lưu thời gian giữ nhật ký.', 'success')
+      refreshSaved('retention')
+    },
     onError: (error) => pushToast(error.message, 'error'),
   })
   const roundingMutation = useMutation({
     mutationFn: updateRoundingMoney,
-    onSuccess: () => pushToast('Đã lưu quy tắc làm tròn.', 'success'),
+    onSuccess: () => {
+      pushToast('Đã lưu quy tắc làm tròn.', 'success')
+      refreshSaved('rounding')
+    },
     onError: (error) => pushToast(error.message, 'error'),
   })
   const priceMinMutation = useMutation({
     mutationFn: updatePriceMinAmount,
-    onSuccess: () => pushToast('Đã lưu mức nạp tối thiểu.', 'success'),
+    onSuccess: () => {
+      pushToast('Đã lưu mức nạp tối thiểu.', 'success')
+      refreshSaved('price-min')
+    },
     onError: (error) => pushToast(error.message, 'error'),
   })
   const wsGeneralMutation = useMutation({
     mutationFn: updateWorkstationGeneral,
-    onSuccess: () => pushToast('Đã lưu hành vi máy trạm.', 'success'),
+    onSuccess: () => {
+      pushToast('Đã lưu hành vi máy trạm.', 'success')
+      refreshSaved('ws-general')
+    },
     onError: (error) => pushToast(error.message, 'error'),
   })
   const wsShutdownMutation = useMutation({
     mutationFn: updateShutdownAvailablePc,
-    onSuccess: () => pushToast('Đã lưu quy tắc tự tắt máy.', 'success'),
+    onSuccess: () => {
+      pushToast('Đã lưu quy tắc tự tắt máy.', 'success')
+      refreshSaved('ws-shutdown')
+    },
     onError: (error) => pushToast(error.message, 'error'),
   })
   const wsCloseAppMutation = useMutation({
     mutationFn: updateCloseAppAvailablePc,
-    onSuccess: () => pushToast('Đã lưu thời gian tự đóng ứng dụng.', 'success'),
+    onSuccess: () => {
+      pushToast('Đã lưu thời gian tự đóng ứng dụng.', 'success')
+      refreshSaved('ws-close-app')
+    },
     onError: (error) => pushToast(error.message, 'error'),
   })
   const adminPasswordMutation = useMutation({
@@ -480,23 +506,23 @@ export function SettingsPage() {
               <div className="settings-grid settings-grid--3">
                 <label className="ds-field settings-span-all">
                   <span className="ds-field__label">Tên phòng máy</span>
-                  <input className="ds-input" value={cafeName} maxLength={100} required onChange={(event) => setCafeName(event.target.value)} />
+                  <input className={`ds-input${changedClass(cafeName, cafeQuery.data.cafeName || '')}`} value={cafeName} maxLength={100} required onChange={(event) => setCafeName(event.target.value)} />
                 </label>
                 <label className="ds-field settings-span-all">
                   <span className="ds-field__label">Địa chỉ</span>
-                  <input className="ds-input" value={cafeAddress} maxLength={200} required onChange={(event) => setCafeAddress(event.target.value)} />
+                  <input className={`ds-input${changedClass(cafeAddress, cafeQuery.data.cafeAddress || '')}`} value={cafeAddress} maxLength={200} required onChange={(event) => setCafeAddress(event.target.value)} />
                 </label>
                 <label className="ds-field">
                   <span className="ds-field__label">Số điện thoại</span>
-                  <input className="ds-input" value={cafePhone} inputMode="tel" onChange={(event) => setCafePhone(event.target.value)} />
+                  <input className={`ds-input${changedClass(cafePhone, cafeQuery.data.cafePhone || '')}`} value={cafePhone} inputMode="tel" onChange={(event) => setCafePhone(event.target.value)} />
                 </label>
                 <label className="ds-field">
                   <span className="ds-field__label">Email</span>
-                  <input className="ds-input" type="email" value={cafeEmail} onChange={(event) => setCafeEmail(event.target.value)} />
+                  <input className={`ds-input${changedClass(cafeEmail, cafeQuery.data.cafeEmail || '')}`} type="email" value={cafeEmail} onChange={(event) => setCafeEmail(event.target.value)} />
                 </label>
                 <label className="ds-field">
                   <span className="ds-field__label">Website / Page</span>
-                  <input className="ds-input" value={cafePage} onChange={(event) => setCafePage(event.target.value)} />
+                  <input className={`ds-input${changedClass(cafePage, cafeQuery.data.cafePage || '')}`} value={cafePage} onChange={(event) => setCafePage(event.target.value)} />
                 </label>
               </div>
               <footer>
@@ -520,13 +546,14 @@ export function SettingsPage() {
                 <div className="settings-grid settings-grid--3">
                   <label id="setting-rounding" className="ds-field">
                     <span className="ds-field__label">Đơn vị làm tròn (VND)</span>
-                    <input className="ds-input" type="number" min={2} step={2} value={roundingFactor} required onChange={(event) => setRoundingFactor(Number(event.target.value))} />
+                    <input className={`ds-input${changedClass(roundingFactor, roundingQuery.data.roundingUnit ?? 1_000)}`} type="number" min={2} step={2} value={roundingFactor} required onChange={(event) => setRoundingFactor(Number(event.target.value))} />
                   </label>
                   <div id="setting-rounding-type" className="ds-field settings-segmented-field">
                     <span className="ds-field__label">Kiểu làm tròn</span>
                     <RadioCards
                       ariaLabel="Kiểu làm tròn"
                       value={roundingType === 1 ? '1' : '0'}
+                      savedValue={(roundingQuery.data.roundingType ?? 0) === 1 ? '1' : '0'}
                       options={[
                         { value: '0', label: 'Trung bình' },
                         { value: '1', label: 'Làm tròn lên' },
@@ -540,9 +567,9 @@ export function SettingsPage() {
               <section className="settings-group" aria-labelledby="settings-group-min">
                 <h3 id="settings-group-min" className="settings-group__title">Mức nạp tối thiểu</h3>
                 <div className="settings-grid settings-grid--3">
-                  <MoneyInput label="Khách" value={priceMin} onChange={setPriceMin} />
-                  <MoneyInput label="Hội viên" value={priceMinForMember} onChange={setPriceMinForMember} />
-                  <MoneyInput label="Số dư tối thiểu để khấu trừ" value={userDeductPriceMin} onChange={setUserDeductPriceMin} hint="Hội viên: số dư tài khoản chính cần giữ lại khi thanh toán." />
+                  <MoneyInput label="Khách" value={priceMin} dirty={priceMin !== priceMinQuery.data.priceMin} onChange={setPriceMin} />
+                  <MoneyInput label="Hội viên" value={priceMinForMember} dirty={priceMinForMember !== priceMinQuery.data.priceMinForMember} onChange={setPriceMinForMember} />
+                  <MoneyInput label="Số dư tối thiểu để khấu trừ" value={userDeductPriceMin} dirty={userDeductPriceMin !== priceMinQuery.data.userDeductPriceMin} onChange={setUserDeductPriceMin} hint="Hội viên: số dư tài khoản chính cần giữ lại khi thanh toán." />
                 </div>
                 <div className="settings-toggle-list settings-toggle-list--compact">
                   <label id="setting-show-min" className={unsavedClass(showPriceMin, priceMinQuery.data?.showPriceMin).trim()}>
@@ -632,11 +659,11 @@ export function SettingsPage() {
               </div>
               <fieldset id="setting-chat-history" className="settings-radio-group">
                 <legend>Lịch sử giao tiếp các phiên sử dụng trước</legend>
-                <label>
+                <label className={unsavedClass(!chatHistoryStatus, !wsGeneralQuery.data.chatHistoryStatus).trim()}>
                   <input type="radio" name="chat-history-status" checked={!chatHistoryStatus} onChange={() => setChatHistoryStatus(false)} />
                   Xóa lịch sử khi bắt đầu phiên mới
                 </label>
-                <label>
+                <label className={unsavedClass(chatHistoryStatus, wsGeneralQuery.data.chatHistoryStatus).trim()}>
                   <input type="radio" name="chat-history-status" checked={chatHistoryStatus} onChange={() => setChatHistoryStatus(true)} />
                   Lưu lịch sử để xem lại
                 </label>
@@ -645,12 +672,12 @@ export function SettingsPage() {
               <div className="settings-form-grid">
                 <label id="setting-auto-off" className="ds-field">
                   <span className="ds-field__label">Tự tắt máy Sẵn sàng sau (phút)</span>
-                  <input className="ds-input" type="number" min={0} step={1} value={timeOffPcAvailable} required onChange={(event) => setTimeOffPcAvailable(Number(event.target.value))} />
+                  <input className={`ds-input${changedClass(timeOffPcAvailable, wsShutdownQuery.data.timeOffPcAvailable ?? 5)}`} type="number" min={0} step={1} value={timeOffPcAvailable} required onChange={(event) => setTimeOffPcAvailable(Number(event.target.value))} />
                   <small>Nhập 0 để không tự tắt máy.</small>
                 </label>
                 <label id="setting-auto-close-app" className="ds-field">
                   <span className="ds-field__label">Tự đóng ứng dụng trên máy Sẵn sàng sau (phút)</span>
-                  <input className="ds-input" type="number" min={0} max={99999} step={1} value={closeAppAvailableMinutes} required onChange={(event) => setCloseAppAvailableMinutes(Number(event.target.value))} />
+                  <input className={`ds-input${changedClass(closeAppAvailableMinutes, wsCloseAppQuery.data.minutes ?? 0)}`} type="number" min={0} max={99999} step={1} value={closeAppAvailableMinutes} required onChange={(event) => setCloseAppAvailableMinutes(Number(event.target.value))} />
                   <small>Nhập 0 để không tự đóng ứng dụng.</small>
                 </label>
               </div>
@@ -820,7 +847,7 @@ export function SettingsPage() {
                                 <span>{field.label}</span>
                                 <span className="settings-retention__control">
                                   <input
-                                    className="ds-input"
+                                    className={`ds-input${changedClass(retention[field.key], retentionQuery.data?.[field.key])}`}
                                     type="number"
                                     min={0}
                                     max={field.max}

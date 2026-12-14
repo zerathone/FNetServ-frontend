@@ -318,6 +318,14 @@
   color: var(--color-text-secondary);
 }
 
+/* Thay đổi chưa lưu: lựa chọn đang lưu vừa bị gỡ = chỉ viền đứt (không tô nền); lựa chọn mới chọn đã thấy qua nút radio. */
+.settings-radio-group label.is-removed {
+  margin: -1px;
+  padding: calc(var(--space-1) - 1px) var(--space-2);
+  border: 1px dashed var(--color-action-primary);
+  border-radius: var(--radius-sm);
+}
+
 .settings-radio-group input {
   width: 1.125rem;
   height: 1.125rem;

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRefundSettings, updateRefundSettings } from '../../api/settings'
-import { Button, InlineAlert, StateView } from '../../design-system/components'
+import { Button, InlineAlert, StateView, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { SettingsConfirmDialog } from './SettingsConfirmDialog'
 import { OpsErrorState } from './SettingsOpsKit'
@@ -76,7 +76,7 @@ export function RefundSection({ isAdmin }: { isAdmin: boolean }) {
               <span className="ds-field__label">Số phút được hoàn tiền</span>
               <span className="ops-field__row">
                 <input
-                  className="ds-input"
+                  className={`ds-input${changedClass(text, String(query.data.timeoutMinutes))}`}
                   type="number"
                   inputMode="numeric"
                   min={REFUND_MIN_MINUTES}

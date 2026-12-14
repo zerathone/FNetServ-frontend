@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ArrowDown,
   ArrowUp,
+  CaretDown,
   CaretRight,
   Circuitry,
   Cpu,
@@ -14,8 +15,10 @@ import {
   Memory,
   Network,
   Speedometer,
+  TextColumns,
   Thermometer,
   Warning,
+  WindowsLogo,
   X,
   XCircle,
 } from '@phosphor-icons/react'
@@ -23,6 +26,7 @@ import {
   getWorkstationsHardwareAll,
   getWorkstationsRuntime,
   type WorkstationHardware,
+  type WorkstationRuntime,
 } from '../../api/workstations'
 import { Button, PageHeader, SearchListButton, StateView, type StatusTone } from '../../design-system/components'
 
@@ -42,7 +46,7 @@ import {
   TEMP_WARN_C,
   tempTone,
 } from '../workstations/MachineTechExtras'
-import { WORKSTATION_STATUS } from '../workstations/workstationModel'
+import { getWinLicenseView, WORKSTATION_STATUS } from '../workstations/workstationModel'
 import {
   ALERT_DEVICES,
   ALERT_TONES,
@@ -68,52 +72,104 @@ const FLASH_MS = 3_000
 const POLL_STEP_COUNT = 5
 const POLL_STEP_FLASH_MS = 700
 
-// 14 track: ten may (+ phien ban mo duoi ten, thoi diem cap nhat can phai) | CPU x3 | GPU x4
-// (nhiet/tai/cong suat/quat) | RAM x2 | O cung x2 | Mang x2. `min` (rem) = do rong toi thieu cua track --
-// dung de tinh min-width chung cho header + than (2 luoi rieng phai bang nhau moi thang cot), KHONG go tay.
+// Cot SO LIEU (sau cot ten may), khai bao 1 cho: thu tu = thu tu hien tren bang. `min` (rem) = do rong toi
+// thieu cua track -- dung de tinh min-width chung cho header + than (2 luoi rieng phai bang nhau moi thang cot),
+// KHONG go tay. `optional` = nguoi dung an/hien duoc qua nut "Cot hien thi" (luu localStorage); cot bat buoc
+// (nhiet do, Dung/Tong, Mang) luon hien. Mang chi co 2 cot nen khong dua vao menu.
 const flex = (min: number, fr = 1) => ({ min, track: `minmax(${min}rem, ${fr}fr)` })
 const fixed = (rem: number) => ({ min: rem, track: `${rem}rem` })
-// Cac cot SO LIEU (sau cot ten may).
-const DATA_TRACKS = [
-  ...Array.from({ length: 7 }, () => flex(5.5)),
-  flex(5.5),
-  fixed(8.5),
-  ...Array.from({ length: 2 }, () => flex(5.5)),
-  ...Array.from({ length: 2 }, () => flex(6)),
+
+type GroupId = 'cpu' | 'gpu' | 'ram' | 'disk' | 'net'
+type DataCol = {
+  id: string
+  group: GroupId
+  label: string
+  icon?: typeof Thermometer
+  track: { min: number; track: string }
+  optional?: boolean
+}
+
+const GROUPS: Record<GroupId, { label: string; icon: typeof Cpu }> = {
+  cpu: { label: 'CPU', icon: Cpu },
+  gpu: { label: 'GPU', icon: GraphicsCard },
+  ram: { label: 'RAM', icon: Memory },
+  disk: { label: 'Ổ cứng', icon: HardDrive },
+  net: { label: 'Mạng', icon: Network },
+}
+
+const DATA_COLS: DataCol[] = [
+  { id: 'cpu.temp', group: 'cpu', label: 'Nhiệt độ', icon: Thermometer, track: flex(5.5) },
+  { id: 'cpu.load', group: 'cpu', label: 'Tải', icon: Speedometer, track: flex(5.5), optional: true },
+  { id: 'cpu.power', group: 'cpu', label: 'Công suất', icon: Lightning, track: flex(5.5), optional: true },
+  { id: 'gpu.temp', group: 'gpu', label: 'Nhiệt độ', icon: Thermometer, track: flex(5.5) },
+  { id: 'gpu.load', group: 'gpu', label: 'Tải', icon: Speedometer, track: flex(5.5), optional: true },
+  { id: 'gpu.fan', group: 'gpu', label: 'Quạt', icon: Fan, track: flex(8), optional: true }, // % + RPM cung dong
+  { id: 'gpu.power', group: 'gpu', label: 'Công suất', icon: Lightning, track: flex(5.5), optional: true },
+  { id: 'ram.load', group: 'ram', label: 'Tải', icon: Speedometer, track: flex(5.5), optional: true },
+  { id: 'ram.usage', group: 'ram', label: 'Dùng / Tổng', track: fixed(8.5) },
+  { id: 'disk.temp', group: 'disk', label: 'Nhiệt độ', icon: Thermometer, track: flex(5.5) },
+  { id: 'disk.load', group: 'disk', label: 'Tải', icon: Speedometer, track: flex(5.5), optional: true },
+  { id: 'net.up', group: 'net', label: 'Tải lên', icon: ArrowUp, track: flex(6) },
+  { id: 'net.down', group: 'net', label: 'Tải xuống', icon: ArrowDown, track: flex(6) },
 ]
+const OPTIONAL_COL_IDS = new Set(DATA_COLS.filter((col) => col.optional).map((col) => col.id))
+// Nhom co it nhat 1 cot tuy chon -> hien trong menu (kem cot bat buoc cua nhom, mo + khoa).
+const MENU_GROUPS = (Object.keys(GROUPS) as GroupId[]).filter((g) => DATA_COLS.some((col) => col.group === g && col.optional))
+const COLUMN_STORAGE_KEY = 'fnet.health-monitor.visible-columns.v1'
+
+/** Mac dinh: hien HET cot tuy chon (giu nguyen giao dien truoc khi co menu). Luu = danh sach id cot tuy
+    chon dang HIEN; id la/khong con tuy chon bi bo. */
+function getInitialVisibleOptional(): Set<string> {
+  try {
+    const stored = window.localStorage.getItem(COLUMN_STORAGE_KEY)
+    if (stored) {
+      const parsed: unknown = JSON.parse(stored)
+      if (Array.isArray(parsed)) {
+        return new Set(parsed.filter((id): id is string => typeof id === 'string' && OPTIONAL_COL_IDS.has(id)))
+      }
+    }
+  } catch {
+    // localStorage bi chan / JSON hong -> dung mac dinh
+  }
+  return new Set(OPTIONAL_COL_IDS)
+}
+
 const GRID_GAP_REM = 0.5 // column-gap: var(--space-2)
 const GRID_PAD_REM = 0.75 // padding ngang .hm-head/.hm-row: var(--space-3) moi ben
-const DATA_MIN_REM = DATA_TRACKS.reduce((sum, t) => sum + t.min, 0) + GRID_GAP_REM * DATA_TRACKS.length + GRID_PAD_REM * 2
 // Cot ten may CO GIAN THEO NOI DUNG: rong dung bang dong dai nhat (cham + ten + canh bao + thoi gian can
 // phai) -- do bang DOM sau khi render (moi dong la 1 luoi rieng nen CSS khong tu dong bo duoc). Chua do
 // xong (render dau) -> tam NAME_FALLBACK_REM.
 const NAME_FALLBACK_REM = 11
 
-function gridStyleFor(nameColPx: number | null) {
+function gridStyleFor(nameColPx: number | null, cols: DataCol[]) {
   const nameTrack = nameColPx ? `${nameColPx}px` : `${NAME_FALLBACK_REM}rem`
+  const dataMinRem = cols.reduce((sum, col) => sum + col.track.min, 0) + GRID_GAP_REM * cols.length + GRID_PAD_REM * 2
   return {
-    '--hm-columns': [nameTrack, ...DATA_TRACKS.map((t) => t.track)].join(' '),
-    '--hm-min-width': `calc(${nameTrack} + ${DATA_MIN_REM}rem)`,
+    '--hm-columns': [nameTrack, ...cols.map((col) => col.track.track)].join(' '),
+    '--hm-min-width': `calc(${nameTrack} + ${dataMinRem}rem)`,
   } as CSSProperties
 }
-
 /** Do rong tu nhien (khong bi cat) cua o ten may o tung dong -> lay lon nhat. Cong scrollWidth cua tung
     phan tu con tren dong ten (ten / canh bao / thoi gian -- khoang cach giua chung la PADDING nen da nam
-    trong scrollWidth) + dong phien ban, cong o cham dau dong. */
+    trong scrollWidth) + dong phien ban/ban quyen Windows (cung cach cong), cong o cham dau dong. */
 function measureNameColumn(table: HTMLElement): number {
   let max = 0
   table.querySelectorAll<HTMLElement>('.hm-row').forEach((row) => {
     const expandBtn = row.querySelector<HTMLElement>('.hm-expand-btn')
     const dot = row.querySelector<HTMLElement>('.hm-fresh')
     const line = row.querySelector<HTMLElement>('.hm-name-line')
-    const version = row.querySelector<HTMLElement>('.hm-version')
+    const sub = row.querySelector<HTMLElement>('.hm-sub-line')
     let lineW = 0
     if (line) {
       for (const child of Array.from(line.children) as HTMLElement[]) lineW += child.scrollWidth
     }
     const expandW = expandBtn ? expandBtn.offsetWidth + parseFloat(getComputedStyle(expandBtn).marginRight || '0') : 0
     const dotW = dot ? dot.offsetWidth + parseFloat(getComputedStyle(dot).marginRight || '0') : 0
-    max = Math.max(max, expandW + dotW + Math.max(lineW, version?.scrollWidth ?? 0))
+    let subW = 0
+    if (sub) {
+      for (const child of Array.from(sub.children) as HTMLElement[]) subW += child.scrollWidth
+    }
+    max = Math.max(max, expandW + dotW + Math.max(lineW, subW))
   })
   // Chi theo noi dung cac dong; header "Ten may" khong tham gia (can giua, tag loc tu cat "..." neu chat).
   return max > 0 ? Math.ceil(max) + 2 : 0
@@ -217,18 +273,27 @@ function LoadCell({ value }: { value: number | null | undefined }) {
   )
 }
 
-function FanCell({ value }: { value: number | null | undefined }) {
-  const tone = fanTone(value ?? null)
+/** Quat GPU: % dieu khien (tinh mau canh bao) + toc do RPM ngay canh ben phai, cung dong. Server cu / GPU
+    khong co cam bien RPM -> chi co %. */
+function FanCell({ pct, rpm }: { pct: number | null | undefined; rpm: number | null | undefined }) {
+  const tone = fanTone(pct ?? null)
+  const rpmText = num(rpm, ' RPM')
   return (
-    <Cell
-      text={num(value, '%')}
-      value={value ?? null}
-      tone={tone}
-      tip={tone === 'danger' ? `Quạt quay rất mạnh: trên ${FAN_DANGER_PCT}%` : `Quạt quay mạnh: trên ${FAN_WARN_PCT}%`}
-    />
+    <span className="hm-fan">
+      <Cell
+        text={num(pct, '%')}
+        value={pct ?? null}
+        tone={tone}
+        tip={tone === 'danger' ? `Quạt quay rất mạnh: trên ${FAN_DANGER_PCT}%` : `Quạt quay mạnh: trên ${FAN_WARN_PCT}%`}
+      />
+      {rpmText ? (
+        <span className="hm-fan__rpm" title="Tốc độ quạt GPU (vòng/phút)">
+          {rpmText}
+        </span>
+      ) : null}
+    </span>
   )
 }
-
 // hwm.exe gui moi ~3,5-4 phut (timer 213s cua Scheduler) -> trong 10 phut van co du lieu = gui deu.
 const DATA_FRESH_MS = 10 * 60_000
 
@@ -265,6 +330,24 @@ function DataFreshDot({
       aria-label={tip}
       aria-hidden={tip ? undefined : true}
     />
+  )
+}
+
+/** Ban quyen Windows o dong DUOI ten may, canh phai (duoi thoi diem cap nhat): logo Windows + key (5 ky tu
+    cuoi) -- cung nguon `winLicense` + cung nhan/mau voi cot Windows o trang May tram. Mau logo + chu theo
+    trang thai: success = da kich hoat; danger = chua kich hoat; warning = dung thu / het han dung thu /
+    ban khong chinh hang / dang thong bao / gia han tam. Khong co key (WMI khong tra) -> hien nhan trang thai
+    thay key. Tooltip day du: nhan · kenh · key · so ngay gia han. Chua co du lieu -> null (KHONG hien gi:
+    may co the chay client cu / tat hwm / Server vua restart, hien "—" de bi doc thanh "chua kich hoat"). */
+function WinLicenseMark({ machine }: { machine: WorkstationRuntime }) {
+  const lic = getWinLicenseView(machine)
+  if (!lic) return null
+  const title = [lic.label, lic.channel, lic.pkey ? `Key ...${lic.pkey}` : '', lic.graceText].filter(Boolean).join(' · ')
+  return (
+    <span className={`hm-winlic hm-winlic--${lic.tone}`} title={`Windows: ${title}`}>
+      <WindowsLogo size={13} weight="fill" aria-hidden="true" />
+      <span className="hm-winlic__text">{lic.pkey || lic.label}</span>
+    </span>
   )
 }
 
@@ -483,10 +566,56 @@ function PollSteps({
   )
 }
 
+/** O than bang cua 1 cot so lieu theo id (DATA_COLS). */
+function renderDataCell(id: string, hw: WorkstationHardware | null): ReactNode {
+  switch (id) {
+    case 'cpu.temp':
+      return <TempCell value={hw?.cpu.tempC} />
+    case 'cpu.load':
+      return <LoadCell value={hw?.cpu.loadPct} />
+    case 'cpu.power':
+      return <Cell text={num(hw?.cpu.powerW, ' W')} value={hw?.cpu.powerW ?? null} />
+    case 'gpu.temp':
+      return <TempCell value={hw?.gpu.tempC} />
+    case 'gpu.load':
+      return <LoadCell value={hw?.gpu.loadPct} />
+    case 'gpu.fan':
+      return <FanCell pct={hw?.gpu.fanPct} rpm={hw?.gpu.fanRpm} />
+    case 'gpu.power':
+      return <Cell text={num(hw?.gpu.powerW, ' W')} value={hw?.gpu.powerW ?? null} />
+    case 'ram.load':
+      return <LoadCell value={hw?.ram.loadPct} />
+    case 'ram.usage':
+      return <Cell text={ramUsage(hw?.ram)} value={hw?.ram.usedGB ?? null} />
+    case 'disk.temp':
+      return <TempCell value={hw?.storage.tempC} />
+    case 'disk.load':
+      return <LoadCell value={hw?.storage.loadPct} />
+    case 'net.up':
+      return <Cell text={dataVolume(hw?.network.uploadGB)} value={hw?.network.uploadGB ?? null} />
+    case 'net.down':
+      return <Cell text={dataVolume(hw?.network.downloadGB)} value={hw?.network.downloadGB ?? null} />
+    default:
+      return null
+  }
+}
 // Cac ten/model phan cung CHUA co cot rieng trong luoi (chi hien tri so nhu nhiet/tai/cong suat o cot) --
-// bam nut mo rong o cot "Ten may" moi thay. fanRpm la so vong/phut, khac fanPct (%) da co cot.
-function hardwareDetailItems(hw: WorkstationHardware | null) {
-  if (!hw) return null
+// bam nut mo rong o cot "Ten may" moi thay. (fanRpm da hien o dong nho duoi o Quat, nhung van giu o dong GPU nay.)
+// Them dong Windows (ban quyen) o cuoi -- nguon rieng (machine.winLicense, khong phu thuoc hwm gui phan cung).
+function hardwareDetailItems(hw: WorkstationHardware | null, machine: WorkstationRuntime) {
+  const lic = getWinLicenseView(machine)
+  const winItem = lic
+    ? [
+        {
+          id: 'windows',
+          icon: WindowsLogo,
+          label: 'Windows',
+          value: joinParts([lic.label, lic.channel, lic.pkey ? `Key ...${lic.pkey}` : null, lic.graceText]),
+          tone: lic.tone,
+        },
+      ]
+    : []
+  if (!hw) return winItem.length > 0 ? winItem : null
   return [
     {
       id: 'cpu',
@@ -507,6 +636,7 @@ function hardwareDetailItems(hw: WorkstationHardware | null) {
     { id: 'storage', icon: HardDrive, label: 'Ổ cứng', value: hw.storage.name ?? NO_DATA },
     { id: 'network', icon: Network, label: 'Mạng', value: hw.network.name ?? NO_DATA },
     { id: 'motherboard', icon: Circuitry, label: 'Bo mạch', value: hw.motherboard ?? NO_DATA },
+    ...winItem,
   ]
 }
 
@@ -521,6 +651,44 @@ export function HealthMonitorPage() {
       else next.add(hostName)
       return next
     })
+
+  // An/hien cot tuy chon (nut "Cot hien thi"). Luu localStorage; cot bat buoc luon hien.
+  const [visibleOptional, setVisibleOptional] = useState(getInitialVisibleOptional)
+  const visibleCols = useMemo(
+    () => DATA_COLS.filter((col) => !col.optional || visibleOptional.has(col.id)),
+    [visibleOptional],
+  )
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify([...visibleOptional]))
+    } catch {
+      // localStorage bi chan -> bo qua, chi mat ghi nho
+    }
+  }, [visibleOptional])
+  const toggleColumn = (id: string) =>
+    setVisibleOptional((current) => {
+      if (!OPTIONAL_COL_IDS.has(id)) return current
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const columnsMenuRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const menu = columnsMenuRef.current
+      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && columnsMenuRef.current?.open) columnsMenuRef.current.open = false
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
 
   // Cung queryKey/queryFn voi trang May tram -> dung chung cache danh sach may. KHONG tu
   // refetchInterval o day: cum PollSteps la dong ho duy nhat, tu goi lai ca 2 query moi POLL_MS
@@ -760,6 +928,39 @@ export function HealthMonitorPage() {
               / {totalMachines} máy · {withDataCount} có dữ liệu phần cứng
             </span>
           </div>
+          <details className="ws-columns hm-columns-menu" ref={columnsMenuRef}>
+            <summary aria-label="Chọn cột hiển thị" title="Chọn cột hiển thị">
+              <TextColumns size={16} weight="bold" aria-hidden="true" />
+              Tùy chọn
+              <CaretDown size={12} weight="bold" aria-hidden="true" />
+            </summary>
+            <div className="ws-columns__menu">
+              <strong>Hiển thị cột</strong>
+              {MENU_GROUPS.map((groupId) => {
+                const GroupIcon = GROUPS[groupId].icon
+                return (
+                  <Fragment key={groupId}>
+                    <span className="hm-columns-menu__group">
+                      <GroupIcon size={14} weight="bold" aria-hidden="true" />
+                      {GROUPS[groupId].label}
+                    </span>
+                    {DATA_COLS.filter((col) => col.group === groupId).map((col) => (
+                      <label key={col.id} className={col.optional ? undefined : 'is-required'}>
+                        <input
+                          type="checkbox"
+                          checked={!col.optional || visibleOptional.has(col.id)}
+                          disabled={!col.optional}
+                          onChange={() => toggleColumn(col.id)}
+                        />
+                        <span>{col.label}</span>
+                        {col.optional ? null : <small>Bắt buộc</small>}
+                      </label>
+                    ))}
+                  </Fragment>
+                )
+              })}
+            </div>
+          </details>
         </div>
       </div>
 
@@ -769,7 +970,7 @@ export function HealthMonitorPage() {
           className="hm-table"
           role="table"
           aria-rowcount={rows.length + 2}
-          style={gridStyleFor(nameColPx)}
+          style={gridStyleFor(nameColPx, visibleCols)}
         >
           {/* Header LUON hien du cot, bat ke trang thai tai du lieu. */}
           <div className="hm-head ws-table__header" role="rowgroup">
@@ -777,26 +978,35 @@ export function HealthMonitorPage() {
               <span>Tên máy</span>
               {filterTag('hwm')}
             </Head>
-            <Head col={2} span={3} row={1} icon={Cpu} group divider>CPU{filterTag('cpu')}</Head>
-            <Head col={5} span={4} row={1} icon={GraphicsCard} group divider>GPU{filterTag('gpu')}</Head>
-            <Head col={9} span={2} row={1} icon={Memory} group divider>RAM</Head>
-            <Head col={11} span={2} row={1} icon={HardDrive} group divider>Ổ cứng</Head>
-            <Head col={13} span={2} row={1} icon={Network} group divider>Mạng</Head>
+            {/* Hang 1: tieu de nhom (CPU/GPU/...) tran qua cac cot dang hien cua nhom. Hang 2: tung cot. */}
+            {visibleCols.map((col, i) =>
+              i === 0 || visibleCols[i - 1].group !== col.group ? (
+                <Head
+                  key={`g-${col.group}`}
+                  col={i + 2}
+                  span={visibleCols.filter((c) => c.group === col.group).length}
+                  row={1}
+                  icon={GROUPS[col.group].icon}
+                  group
+                  divider
+                >
+                  {GROUPS[col.group].label}
+                  {filterTag(col.group)}
+                </Head>
+              ) : null,
+            )}
 
-            <Head col={2} row={2} icon={Thermometer} divider>Nhiệt độ</Head>
-            <Head col={3} row={2} icon={Speedometer}>Tải</Head>
-            <Head col={4} row={2} icon={Lightning}>Công suất</Head>
-            <Head col={5} row={2} icon={Thermometer} divider>Nhiệt độ</Head>
-            <Head col={6} row={2} icon={Speedometer}>Tải</Head>
-            <Head col={7} row={2} icon={Lightning}>Công suất</Head>
-            <Head col={8} row={2} icon={Fan}>Quạt</Head>
-            <Head col={9} row={2} icon={Speedometer} divider>Tải</Head>
-            <Head col={10} row={2}>Dùng / Tổng</Head>
-            <Head col={11} row={2} icon={Thermometer} divider>Nhiệt độ</Head>
-            <Head col={12} row={2} icon={Speedometer}>Tải</Head>
-            <Head col={13} row={2} icon={ArrowUp} divider>Tải lên</Head>
-            <Head col={14} row={2} icon={ArrowDown}>Tải xuống</Head>
-          </div>
+            {visibleCols.map((col, i) => (
+              <Head
+                key={col.id}
+                col={i + 2}
+                row={2}
+                icon={col.icon}
+                divider={i === 0 || visibleCols[i - 1].group !== col.group}
+              >
+                {col.label}
+              </Head>
+            ))}          </div>
 
           {runtimeQuery.isLoading ? (
             <div className="ws-table__empty">
@@ -829,7 +1039,7 @@ export function HealthMonitorPage() {
                 const errTone = hwErrorTone(hw)
                 const errTitle = hardwareErrorsTitle(hw?.errors)
                 const isExpanded = expandedHosts.has(machine.hostName)
-                const detailItems = isExpanded ? hardwareDetailItems(hw) : null
+                const detailItems = isExpanded ? hardwareDetailItems(hw, machine) : null
                 return (
                 <Fragment key={machine.hostName}>
                 <div className="hm-row" role="row">
@@ -874,27 +1084,24 @@ export function HealthMonitorPage() {
                           </span>
                         )}
                       </span>
-                      {machine.version ? (
-                        <span className="hm-version" title="Phiên bản FNet trên máy trạm">
-                          {machine.version}
+                      {/* Dong duoi: phien ban FNet (trai) + ban quyen Windows (phai, thang hang voi thoi gian o tren). */}
+                      {machine.version || machine.winLicense ? (
+                        <span className="hm-sub-line">
+                          {machine.version ? (
+                            <span className="hm-version" title="Phiên bản FNet trên máy trạm">
+                              {machine.version}
+                            </span>
+                          ) : null}
+                          <WinLicenseMark machine={machine} />
                         </span>
                       ) : null}
                     </span>
                   </Body>
-                  <Body divider><TempCell value={hw?.cpu.tempC} /></Body>
-                  <Body><LoadCell value={hw?.cpu.loadPct} /></Body>
-                  <Body><Cell text={num(hw?.cpu.powerW, ' W')} value={hw?.cpu.powerW ?? null} /></Body>
-                  <Body divider><TempCell value={hw?.gpu.tempC} /></Body>
-                  <Body><LoadCell value={hw?.gpu.loadPct} /></Body>
-                  <Body><Cell text={num(hw?.gpu.powerW, ' W')} value={hw?.gpu.powerW ?? null} /></Body>
-                  <Body><FanCell value={hw?.gpu.fanPct} /></Body>
-                  <Body divider><LoadCell value={hw?.ram.loadPct} /></Body>
-                  <Body><Cell text={ramUsage(hw?.ram)} value={hw?.ram.usedGB ?? null} /></Body>
-                  <Body divider><TempCell value={hw?.storage.tempC} /></Body>
-                  <Body><LoadCell value={hw?.storage.loadPct} /></Body>
-                  <Body divider><Cell text={dataVolume(hw?.network.uploadGB)} value={hw?.network.uploadGB ?? null} /></Body>
-                  <Body><Cell text={dataVolume(hw?.network.downloadGB)} value={hw?.network.downloadGB ?? null} /></Body>
-                </div>
+                  {visibleCols.map((col, i) => (
+                    <Body key={col.id} divider={i === 0 || visibleCols[i - 1].group !== col.group}>
+                      {renderDataCell(col.id, hw)}
+                    </Body>
+                  ))}                </div>
                 {isExpanded ? (
                   <div className="hm-detail">
                     {detailItems === null ? (
@@ -905,7 +1112,7 @@ export function HealthMonitorPage() {
                         return (
                           <span key={item.id} className="hm-detail__item">
                             <span className="hm-detail__label"><Icon size={16} weight="light" aria-hidden="true" /> {item.label}</span>
-                            <span className="hm-detail__value">{item.value}</span>
+                            <span className={`hm-detail__value${'tone' in item && item.tone ? ` hm-detail__value--${item.tone}` : ''}`}>{item.value}</span>
                           </span>
                         )
                       })

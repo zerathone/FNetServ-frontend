@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getClientRuntime, updateClientRuntime, type ClientRuntimeUpdate } from '../../api/settings'
-import { Button, InlineAlert, StateView, Switch } from '../../design-system/components'
+import { Button, InlineAlert, StateView, Switch, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { LockBadge } from '../../shell/manage/LockedFeature'
 import { gateOf } from '../../shell/manage/manageShellPolicy'
@@ -138,7 +138,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
               <span className="ds-field__label">Tự khởi động lại máy trạm bị treo sau</span>
               <span className="ops-field__row">
                 <input
-                  className="ds-input"
+                  className={`ds-input${changedClass(pausedText, String(data.pausedResetMinutes))}`}
                   type="number"
                   inputMode="numeric"
                   min={0}

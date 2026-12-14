@@ -1164,6 +1164,12 @@ input[type="radio"]:disabled {
   cursor: not-allowed;
 }
 
+/* Đã sửa, chưa lưu: ô chọn không có viền riêng (viền nằm ở .ds-input-group bao ngoài), xem rule `.ds-input-group:has(.is-changed)`.
+   Ô chọn đứng một mình (không trong group) thì tô viền ở chính nút. */
+.ds-custom-select-container > .ds-custom-select-trigger.is-changed {
+  border-color: var(--color-focus);
+}
+
 .ds-custom-select-value {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1705,6 +1711,17 @@ input[type="radio"]:disabled {
 }
 
 .ds-money-input--error {
+  border-color: var(--color-danger);
+}
+
+/* Đã sửa, chưa lưu (`is-changed`): giữ nguyên viền focus (không tô nền) cho tới khi lưu / hoàn tác. Dùng chung cho ô nhập chữ/số, ô tiền, ô chọn. */
+.ds-money-input.is-changed,
+.ds-input.is-changed,
+.ds-input-group:has(.is-changed) {
+  border-color: var(--color-focus);
+}
+
+.ds-money-input.is-changed.ds-money-input--error {
   border-color: var(--color-danger);
 }
 
@@ -2391,6 +2408,18 @@ input[type="radio"]:disabled {
 .ds-radio-card.is-disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+/* Chưa lưu: thẻ đang lưu vừa bị gỡ chọn = chỉ viền đứt (không tô nền); thẻ mới chọn đã có kiểu is-selected. */
+.ds-radio-card.is-removed:not(.is-disabled) {
+  border-style: dashed;
+  border-color: var(--color-action-primary);
+}
+
+/* Nhóm nút Segmented trong form có Lưu: nút đang lưu vừa bị gỡ chọn = viền đứt primary, không tô nền. */
+.ds-segmented__item.is-removed {
+  outline: 1px dashed var(--color-action-primary);
+  outline-offset: -3px;
 }
 
 .ds-radio-card > span {

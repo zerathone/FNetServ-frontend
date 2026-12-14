@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { ORDER_QUEUE_MAX_MINUTES, updateOrderConfig, type OrderConfig } from '../../api/settings'
-import { Button, InlineAlert, StateView } from '../../design-system/components'
+import { Button, InlineAlert, StateView, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import {
   normalizeQueue,
@@ -91,7 +91,7 @@ export function OrderSettingsSection({ isAdmin }: { isAdmin: boolean }) {
             <label className="ds-field">
               <span className="ds-field__label">Cảnh báo vàng sau (phút)</span>
               <input
-                className="ds-input"
+                className={`ds-input${changedClass(warn, query.data ? normalizeQueue(query.data.queue).warn : undefined)}`}
                 type="number"
                 min={0}
                 max={ORDER_QUEUE_MAX_MINUTES}
@@ -105,7 +105,7 @@ export function OrderSettingsSection({ isAdmin }: { isAdmin: boolean }) {
             <label className="ds-field">
               <span className="ds-field__label">Cảnh báo đỏ sau (phút)</span>
               <input
-                className="ds-input"
+                className={`ds-input${changedClass(danger, query.data ? normalizeQueue(query.data.queue).danger : undefined)}`}
                 type="number"
                 min={0}
                 max={ORDER_QUEUE_MAX_MINUTES}

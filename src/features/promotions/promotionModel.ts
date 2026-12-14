@@ -224,10 +224,10 @@ export function validateMemberDraft(draft: MemberDraft): string | null {
     if (bonus > charge) return 'Chính sách tích lũy: số tiền tặng không được lớn hơn số tiền tích lũy.'
   } else if (draft.policy === 'free') {
     const error = validateTiers(draft.freeTiers, 'free')
-    if (error) return `Tặng tiền theo mức: ${error}`
+    if (error) return `Tặng tiền theo mức nạp: ${error}`
   } else if (draft.policy === 'percent') {
     const error = validateTiers(draft.percentTiers, 'percent')
-    if (error) return `Tặng % theo mức: ${error}`
+    if (error) return `Tặng % theo mức nạp: ${error}`
   }
   const { percent, minAmount } = draft.firstDeposit
   if ((percent ?? 0) > 0) {
@@ -241,8 +241,8 @@ export function validateMemberDraft(draft: MemberDraft): string | null {
 export const MEMBER_POLICY_OPTIONS: Array<{ value: MemberPolicyKind; label: string; hint: string }> = [
   { value: 'none', label: 'Không áp dụng', hint: 'Không tặng thêm khi nạp tiền.' },
   { value: 'accumulate', label: 'Tích lũy', hint: 'Nạp đủ một số tiền tích lũy thì tặng thêm một khoản.' },
-  { value: 'free', label: 'Tặng tiền theo mức', hint: 'Nạp từ mỗi mức trở lên thì tặng một số tiền cố định.' },
-  { value: 'percent', label: 'Tặng % theo mức', hint: 'Nạp từ mỗi mức trở lên thì tặng thêm một phần trăm.' },
+  { value: 'free', label: 'Tặng tiền theo mức nạp', hint: 'Nạp từ mỗi mức trở lên thì tặng một số tiền cố định.' },
+  { value: 'percent', label: 'Tặng % theo mức nạp', hint: 'Nạp từ mỗi mức trở lên thì tặng thêm một phần trăm.' },
 ]
 
 export function formatMoney(value: number) {

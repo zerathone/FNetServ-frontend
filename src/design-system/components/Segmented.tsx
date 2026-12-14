@@ -26,14 +26,16 @@ type SegmentedProps<T extends string> = {
   onChange: (value: T) => void
   ariaLabel: string
   disabled?: boolean
+  /** Giá trị đang lưu (form có nút Lưu): khi đã đổi sang lựa chọn khác mà chưa lưu, nút đang lưu bị gỡ được viền đứt. */
+  savedValue?: T
 }
 
 // Nhóm nút chọn một trong vài chế độ xem (khác Select: luôn thấy hết lựa chọn).
-export function Segmented<T extends string>({ value, options, onChange, ariaLabel, disabled }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ value, options, onChange, ariaLabel, disabled, savedValue }: SegmentedProps<T>) {
   const renderItem = (option: SegmentedOption<T>) => (
     <button
       type="button"
-      className={`ds-segmented__item${option.value === value ? ' is-active' : ''}${option.sublabel ? ' has-sublabel' : ''}`}
+      className={`ds-segmented__item${option.value === value ? ' is-active' : ''}${option.sublabel ? ' has-sublabel' : ''}${savedValue !== undefined && savedValue !== value && option.value === savedValue ? ' is-removed' : ''}`}
       aria-pressed={option.value === value}
       disabled={disabled || option.disabled}
       title={option.title}

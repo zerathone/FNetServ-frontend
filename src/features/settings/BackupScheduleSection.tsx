@@ -6,7 +6,7 @@ import {
   type BackupScheduleType,
   type BackupScheduleUpdate,
 } from '../../api/settings'
-import { Button, InlineAlert, Segmented, Select, StateView, Switch } from '../../design-system/components'
+import { Button, InlineAlert, Segmented, Select, StateView, Switch, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { OpsErrorState } from './SettingsOpsKit'
 import {
@@ -135,6 +135,7 @@ export function BackupScheduleSection({ isAdmin }: { isAdmin: boolean }) {
             <Segmented
               ariaLabel="Kiểu lịch sao lưu"
               value={`${current.type}`}
+              savedValue={`${data.type}`}
               disabled={disabled}
               options={BACKUP_TYPE_OPTIONS}
               onChange={(value) => set({ type: Number(value) as BackupScheduleType })}
@@ -152,7 +153,7 @@ export function BackupScheduleSection({ isAdmin }: { isAdmin: boolean }) {
                 <span className="ds-field__label">Phút trong mỗi giờ</span>
                 <span className="ops-field__row">
                   <input
-                    className="ds-input"
+                    className={`ds-input${changedClass(minuteOfTime(current.time), minuteOfTime(data.time))}`}
                     type="number"
                     inputMode="numeric"
                     min={0}
@@ -177,6 +178,7 @@ export function BackupScheduleSection({ isAdmin }: { isAdmin: boolean }) {
               <Select
                 aria-labelledby={dayId}
                 value={current.day === null ? '' : String(current.day)}
+                dirty={current.day !== data.day}
                 disabled={disabled}
                 onChange={(event: { target: { value: string } }) => {
                   const value = event.target.value
@@ -198,7 +200,7 @@ export function BackupScheduleSection({ isAdmin }: { isAdmin: boolean }) {
               <label className="ds-field settings-short-field">
                 <span className="ds-field__label">Giờ sao lưu</span>
                 <input
-                  className="ds-input"
+                  className={`ds-input${changedClass(current.time, data.time)}`}
                   type="time"
                   value={current.time}
                   disabled={disabled}
@@ -213,7 +215,7 @@ export function BackupScheduleSection({ isAdmin }: { isAdmin: boolean }) {
             <label className="ds-field">
               <span className="ds-field__label">Thư mục lưu bản sao</span>
               <input
-                className="ds-input ops-input-wide"
+                className={`ds-input ops-input-wide${changedClass(current.backupPath.trim(), data.backupPath)}`}
                 type="text"
                 value={current.backupPath}
                 maxLength={250}

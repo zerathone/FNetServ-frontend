@@ -410,6 +410,44 @@
   opacity: 0.75;
 }
 
+/* Dong duoi o "Ten may": phien ban (trai) + ban quyen Windows (phai, cung mep phai voi .hm-updated).
+   Khoang cach la PADDING (khong margin) de measureNameColumn do duoc. */
+.hm-sub-line {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.hm-winlic {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.hm-winlic svg {
+  color: currentColor;
+}
+
+.hm-winlic--success {
+  color: var(--color-success);
+}
+
+.hm-winlic--danger {
+  color: var(--color-danger-text);
+}
+
+.hm-winlic--warning {
+  color: var(--color-warning);
+}
 /* Icon canh bao canh ten may: hwm.exe gui thieu du lieu (hardware.errors) -- do = loi cam bien
    (mat so lieu phan cung), vang = thieu mot phan (vd ban quyen Windows). Chi tiet o tooltip. */
 .hm-hwerr {
@@ -445,6 +483,19 @@
 .hm-cell strong {
   color: var(--color-text-primary);
   font-weight: 700;
+}
+
+/* O quat GPU: % (co the kem cham canh bao) + RPM ngay ben phai, cung dong. */
+.hm-fan {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.hm-fan__rpm {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
 }
 
 .hm-dot {
@@ -532,6 +583,19 @@
   color: var(--color-text-secondary);
 }
 
+/* Dong Windows: mau theo trang thai ban quyen (cung quy uoc voi .hm-winlic o dong ten may). */
+.hm-detail__value--success {
+  color: var(--color-success);
+}
+
+.hm-detail__value--danger {
+  color: var(--color-danger-text);
+}
+
+.hm-detail__value--warning {
+  color: var(--color-warning);
+}
+
 .hm-detail__empty {
   color: var(--color-text-muted);
 }
@@ -607,4 +671,25 @@
   .hm-flash {
     animation: none;
   }
+}
+
+/* Nut "Cot hien thi" (icon cot + mui ten) canh phai, ke chu "co du lieu phan cung". Dung .ws-columns (workstations.css). */
+.hm-columns-menu {
+  flex-shrink: 0;
+}
+
+.hm-columns-menu summary {
+  min-height: 2rem;
+}
+
+.hm-columns-menu__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }

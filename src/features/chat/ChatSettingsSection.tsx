@@ -7,7 +7,7 @@ import {
   updateChatSettings,
   type ChatSettings,
 } from '../../api/chat'
-import { Button, InlineAlert, StateView, Switch } from '../../design-system/components'
+import { Button, InlineAlert, StateView, Switch, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import {
   CHAT_RETENTION_DEFAULT_DAYS,
@@ -132,7 +132,7 @@ export function ChatSettingsSection({ isAdmin }: { isAdmin: boolean }) {
             <label className="ds-field">
               <span className="ds-field__label">Giữ lịch sử (ngày)</span>
               <input
-                className="ds-input"
+                className={`ds-input${changedClass(days, query.data ? (query.data.retentionDays > 0 ? query.data.retentionDays : CHAT_RETENTION_DEFAULT_DAYS) : undefined)}`}
                 type="number"
                 min={CHAT_RETENTION_MIN_DAYS}
                 max={CHAT_RETENTION_MAX_DAYS}
@@ -146,7 +146,7 @@ export function ChatSettingsSection({ isAdmin }: { isAdmin: boolean }) {
             <label className="ds-field">
               <span className="ds-field__label">Thư mục lưu</span>
               <input
-                className="ds-input"
+                className={`ds-input${changedClass(storagePath, query.data?.storagePath)}`}
                 type="text"
                 value={storagePath}
                 placeholder={query.data?.effectivePath || 'Mặc định: thư mục chat_v2 cạnh Server'}
