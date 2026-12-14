@@ -600,6 +600,215 @@
   color: var(--color-text-muted);
 }
 
+/* Cot "Dang su dung" (task hwm-app-activity): ten app (dam) + tieu de cua so active (1 dong, cat "...") ben
+   trai, nut mo rong ben phai. Tien to hm-app* / hm-apps* de KHONG trung cac class ma measureNameColumn query
+   (hm-expand-btn, hm-fresh, hm-name-line, hm-sub-line). Khoang cach dung gap/padding, khong anh huong cot ten may. */
+.hm-app {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.hm-app__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.hm-app__line {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hm-app__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.hm-app__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+}
+
+/* Nhan "Toan man hinh": co chu + icon (khong chi dua vao mau). */
+.hm-app__fs {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-info);
+  background: var(--color-info-surface);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.hm-app__idle {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+}
+
+/* "—" cua cot nay canh TRAI (cung canh voi chu); khong dung .hm-empty vi no day sang phai (chung quy tac .hm-updated). */
+.hm-app__none {
+  color: var(--color-text-muted);
+  opacity: 0.75;
+}
+
+.hm-app__none[title] {
+  cursor: help;
+}
+
+/* Nut mo rong dong phu "ung dung dang chay". Vung bam 1.5rem (dong day dac cua bang, hang cao 2rem). Class RIENG,
+   KHONG dung .hm-expand-btn (measureNameColumn do chieu rong nut do trong tung dong). */
+.hm-apps-toggle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+.hm-apps-toggle:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.hm-apps-toggle:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 22%, transparent);
+  outline-offset: 1px;
+}
+
+.hm-apps-toggle__icon {
+  transition: transform var(--motion-fast) ease;
+}
+
+.hm-apps-toggle__icon--open {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-apps-toggle,
+  .hm-apps-toggle__icon {
+    transition: none;
+  }
+}
+
+/* Dong phu ung dung (cung phong cach .hm-detail): 2 muc "Cac ung dung dang chay khac" + "Dung nhieu nhat N phut qua".
+   Du lieu tinh theo APP (moi app 1 tieu de = cua so gan nhat). */
+.hm-apps-detail {
+  gap: var(--space-3);
+}
+
+.hm-apps-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.hm-apps-section__title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+
+.hm-apps-list {
+  max-width: 60rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.hm-apps-item {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  padding: 3px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.hm-apps-item:last-child {
+  border-bottom: 0;
+}
+
+.hm-apps-item__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.hm-apps-item__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hm-apps-item__meta {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-apps-item__tag {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.hm-apps-detail__note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.hm-apps-detail__warn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-warning-text, var(--color-text-secondary));
+  font-size: var(--font-size-xs);
+}
+
+.hm-apps-detail__warn svg {
+  flex-shrink: 0;
+  color: var(--color-warning);
+}
+
 /* Cham do tuoi du lieu o DAU dong (truoc ten may): xanh = gui deu (<= 10 phut), vang = lau hon,
    xam mo = may da tat; khong co lop mau = o trong giu ten may thang hang. */
 .hm-fresh {

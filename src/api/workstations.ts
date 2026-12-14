@@ -143,6 +143,43 @@ export type WorkstationHardware = {
   /** Phan hwm.exe lay HONG o lan gui gan nhat (phan con lai van co so lieu). Rong = binh thuong.
       Server cu / hwm cu khong co truong nay -> undefined, coi nhu rong. */
   errors?: WorkstationHardwareError[]
+  /** Ung dung dang dung tren may (hwm.exe gui kem, task hwm-app-activity). `null` = may khong gui nhanh `apps`
+      (hwm cu / hwm tat / client cu). Server cu khong co khoa nay -> undefined. Ban rut gon o `/hardware/all`,
+      day du (them list/backgroundCount/history/diagError) o `/hardware?hostName=`. Khach dieu khien duoc
+      `exe`/`title` -> chi render bang text, KHONG chen HTML tho. */
+  apps?: WorkstationAppActivity | null
+}
+
+/** Hop dong: handoff/HANDOFF_hwm-app-activity.md muc 4.2. */
+export type WorkstationAppActivity = {
+  /** so giay may khong thao tac chuot/ban phim (luc hwm.exe quet) */
+  idleSec: number
+  /** cua so dang o truoc; `null` = man hinh cho / cua so FNetClient. Co the la object rong (exe = ''). */
+  foreground: WorkstationAppWindow | null
+  /** tong so app (nhom theo exe) dang co cua so */
+  appCount: number
+  // ---- Chi co o `/workstations/hardware?hostName=` (ban day du) ----
+  list?: WorkstationAppListItem[]
+  backgroundCount?: number | null
+  history?: WorkstationAppHistory | null
+  diagError?: string
+}
+
+export type WorkstationAppWindow = { exe: string; title: string; fullscreen: boolean }
+
+export type WorkstationAppListItem = {
+  exe: string
+  title: string
+  processCount: number
+  windowCount: number
+  minimized: boolean
+}
+
+export type WorkstationAppHistory = {
+  /** do dai cua so lich su (giay), thuong 300. 0 = chua co du lieu */
+  windowSec: number
+  idleSec: number
+  top: Array<{ exe: string; title: string; seconds: number; fullscreenSeconds: number }>
 }
 
 /** part: 'hardware' (cam bien LibreHardwareMonitor) | 'winlicense' (WMI ban quyen Windows) | part khac

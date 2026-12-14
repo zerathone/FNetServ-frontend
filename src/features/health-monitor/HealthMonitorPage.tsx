@@ -1,7 +1,9 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
+  AppWindow,
   ArrowDown,
+  ArrowsOut,
   ArrowUp,
   CaretDown,
   CaretRight,
@@ -23,11 +25,14 @@ import {
   XCircle,
 } from '@phosphor-icons/react'
 import {
+  getWorkstationHardware,
   getWorkstationsHardwareAll,
   getWorkstationsRuntime,
+  type WorkstationAppActivity,
   type WorkstationHardware,
   type WorkstationRuntime,
 } from '../../api/workstations'
+import { appDisplayName } from './appNames'
 import { Button, PageHeader, SearchListButton, StateView, type StatusTone } from '../../design-system/components'
 
 const HM_PC_LIST_ID = 'hm-pc-options'
@@ -79,7 +84,7 @@ const POLL_STEP_FLASH_MS = 700
 const flex = (min: number, fr = 1) => ({ min, track: `minmax(${min}rem, ${fr}fr)` })
 const fixed = (rem: number) => ({ min: rem, track: `${rem}rem` })
 
-type GroupId = 'cpu' | 'gpu' | 'ram' | 'disk' | 'net'
+type GroupId = 'use' | 'cpu' | 'gpu' | 'ram' | 'disk' | 'net'
 type DataCol = {
   id: string
   group: GroupId
@@ -90,6 +95,7 @@ type DataCol = {
 }
 
 const GROUPS: Record<GroupId, { label: string; icon: typeof Cpu }> = {
+  use: { label: 'Đang sử dụng', icon: AppWindow },
   cpu: { label: 'CPU', icon: Cpu },
   gpu: { label: 'GPU', icon: GraphicsCard },
   ram: { label: 'RAM', icon: Memory },
@@ -98,6 +104,10 @@ const GROUPS: Record<GroupId, { label: string; icon: typeof Cpu }> = {
 }
 
 const DATA_COLS: DataCol[] = [
+  // Cot "Dang su dung" (task hwm-app-activity): app + tieu de cua so dang active, ngay sau cot Ten may. Nhom chi
+  // co 1 cot nen nhan nhom ("Dang su dung") va nhan cot khac chu. O cot render rieng (ActiveAppCell), khong
+  // qua renderDataCell vi can biet may offline / du lieu qua han / nut mo rong.
+  { id: 'use.active', group: 'use', label: 'Ứng dụng · Cửa sổ', track: flex(15, 3), optional: true },
   { id: 'cpu.temp', group: 'cpu', label: 'Nhiệt độ', icon: Thermometer, track: flex(5.5) },
   { id: 'cpu.load', group: 'cpu', label: 'Tải', icon: Speedometer, track: flex(5.5), optional: true },
   { id: 'cpu.power', group: 'cpu', label: 'Công suất', icon: Lightning, track: flex(5.5), optional: true },
@@ -115,23 +125,48 @@ const DATA_COLS: DataCol[] = [
 const OPTIONAL_COL_IDS = new Set(DATA_COLS.filter((col) => col.optional).map((col) => col.id))
 // Nhom co it nhat 1 cot tuy chon -> hien trong menu (kem cot bat buoc cua nhom, mo + khoa).
 const MENU_GROUPS = (Object.keys(GROUPS) as GroupId[]).filter((g) => DATA_COLS.some((col) => col.group === g && col.optional))
-const COLUMN_STORAGE_KEY = 'fnet.health-monitor.visible-columns.v1'
+// Luu = danh sach id cot tuy chon dang HIEN (key v2) + danh sach id cot tuy chon NGUOI DUNG DA TUNG THAY
+// (key "known"). Chi luu "dang hien" thi khong phan biet duoc "nguoi dung chu dong an" voi "chua tung thay cot
+// nay" -> cot tuy chon them sau se khong bao gio hien voi nguoi da luu cau hinh. Co danh sach "da biet": luc
+// tai, cot tuy chon NAO CHUA TUNG BIET (khong nam trong known) duoc cong vao danh sach hien (mac dinh hien); cot
+// da biet ma nguoi dung an thi giu an. Ghi lai known = toan bo cot tuy chon hien co (effect luu cau hinh).
+// => them cot tuy chon moi sau nay: chi cap nhat DATA_COLS, KHONG can sua gi o day.
+// Di cu: .v1 (khong co known) -> known = LEGACY_KNOWN_V1 (cac cot co o thoi v1, khong gom use.active) nen use.active
+// duoc hien. .v2 san co ma chua co known (ban dau cua task nay) -> known = v1 + use.active nen cot nguoi dung da an
+// van an. v1 giu nguyen (khong xoa) de quay ve ban cu van doc duoc. JSON hong / localStorage bi chan -> mac dinh.
+const COLUMN_STORAGE_KEY = 'fnet.health-monitor.visible-columns.v2'
+const COLUMN_KNOWN_STORAGE_KEY = 'fnet.health-monitor.known-columns.v2'
+const COLUMN_STORAGE_KEY_V1 = 'fnet.health-monitor.visible-columns.v1'
+const LEGACY_KNOWN_V1 = ['cpu.load', 'cpu.power', 'gpu.load', 'gpu.fan', 'gpu.power', 'ram.load', 'disk.load']
+const LEGACY_KNOWN_V2_FIRST = [...LEGACY_KNOWN_V1, 'use.active']
+
+/** Doc 1 danh sach id cot tuy chon tu localStorage; loi/hong/khong phai mang -> null. Id la bi bo. */
+function readStoredColumns(key: string): Set<string> | null {
+  try {
+    const stored = window.localStorage.getItem(key)
+    if (!stored) return null
+    const parsed: unknown = JSON.parse(stored)
+    if (!Array.isArray(parsed)) return null
+    return new Set(parsed.filter((id): id is string => typeof id === 'string' && OPTIONAL_COL_IDS.has(id)))
+  } catch {
+    return null
+  }
+}
 
 /** Mac dinh: hien HET cot tuy chon (giu nguyen giao dien truoc khi co menu). Luu = danh sach id cot tuy
-    chon dang HIEN; id la/khong con tuy chon bi bo. */
+    chon dang HIEN; id la/khong con tuy chon bi bo; cot tuy chon chua tung biet -> hien (xem chu thich tren). */
 function getInitialVisibleOptional(): Set<string> {
-  try {
-    const stored = window.localStorage.getItem(COLUMN_STORAGE_KEY)
-    if (stored) {
-      const parsed: unknown = JSON.parse(stored)
-      if (Array.isArray(parsed)) {
-        return new Set(parsed.filter((id): id is string => typeof id === 'string' && OPTIONAL_COL_IDS.has(id)))
-      }
-    }
-  } catch {
-    // localStorage bi chan / JSON hong -> dung mac dinh
+  const current = readStoredColumns(COLUMN_STORAGE_KEY)
+  const visible = current ?? readStoredColumns(COLUMN_STORAGE_KEY_V1)
+  if (!visible) return new Set(OPTIONAL_COL_IDS)
+  // known chi tin khi v2 doc duoc (2 key luon ghi cung luc); v2 hong ma con v1 -> coi nhu di cu tu v1.
+  const known = new Set(
+    current ? (readStoredColumns(COLUMN_KNOWN_STORAGE_KEY) ?? LEGACY_KNOWN_V2_FIRST) : LEGACY_KNOWN_V1,
+  )
+  for (const id of OPTIONAL_COL_IDS) {
+    if (!known.has(id)) visible.add(id)
   }
-  return new Set(OPTIONAL_COL_IDS)
+  return visible
 }
 
 const GRID_GAP_REM = 0.5 // column-gap: var(--space-2)
@@ -566,6 +601,249 @@ function PollSteps({
   )
 }
 
+// ---------- Cot "Dang su dung" (task hwm-app-activity) ----------
+// Du lieu `hardware.apps` do hwm.exe gui moi ~213s (3,5 phut); Server giu ban cuoi trong RAM VO THOI HAN (hwm tat,
+// hwm.exe loi, khach da roi may...) -> khong duoc hien app cu nhu the dang dung. Qua 2 chu ky (~7 phut) coi la
+// qua han: o hien "—", khong co nut mo rong.
+const APPS_STALE_MS = 7 * 60_000
+const APP_IDLE_SHOW_SEC = 60
+// `exe` / `title` la chuoi DO KHACH DIEU KHIEN (ten cua so): chi render bang text React, khong innerHTML.
+
+type ActiveApps =
+  | { state: 'none' }
+  | { state: 'stale'; updatedAtSec: number | null }
+  | { state: 'ok'; apps: WorkstationAppActivity }
+
+function resolveActiveApps(hw: WorkstationHardware | null, offline: boolean, nowMs: number): ActiveApps {
+  if (offline) return { state: 'none' }
+  const apps = hw?.apps
+  if (!hw || !apps || typeof apps !== 'object') return { state: 'none' }
+  const updatedAtSec = hw.updatedAtSec
+  if (!updatedAtSec || nowMs - updatedAtSec * 1000 > APPS_STALE_MS) return { state: 'stale', updatedAtSec }
+  return { state: 'ok', apps }
+}
+
+/** "45 giây" / "3 phút 20 giây" / "1 giờ 5 phút". */
+function formatSeconds(totalSec: number): string {
+  const s = Number.isFinite(totalSec) ? Math.max(0, Math.round(totalSec)) : 0
+  if (s < 60) return `${s} giây`
+  const m = Math.floor(s / 60)
+  const rest = s % 60
+  if (m < 60) return rest ? `${m} phút ${rest} giây` : `${m} phút`
+  const h = Math.floor(m / 60)
+  const restMin = m % 60
+  return restMin ? `${h} giờ ${restMin} phút` : `${h} giờ`
+}
+
+/** "Không thao tác N phút" (làm tròn xuống phút; chỉ gọi khi idleSec >= APP_IDLE_SHOW_SEC). */
+function idleText(idleSec: number, suffix = ''): string {
+  return `Không thao tác ${formatSeconds(Math.floor(idleSec / 60) * 60)}${suffix}`
+}
+
+// Du lieu tu may tram (qua Server) co the thieu truong / sai kieu (hwm moi hon, loi nen tang...). Chi render
+// chuoi that; phan tu hong thi bo qua -- khong de 1 may lam sap ca trang (React se nem loi neu render object).
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+/** Mang phan tu co `exe` la chuoi; khong phai mang / phan tu hong -> bo. */
+function validAppItems<T extends { exe: string }>(value: unknown): T[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (item): item is T => !!item && typeof item === 'object' && typeof (item as { exe?: unknown }).exe === 'string',
+  )
+}
+
+function hasForeground(apps: WorkstationAppActivity): apps is WorkstationAppActivity & {
+  foreground: NonNullable<WorkstationAppActivity['foreground']>
+} {
+  // foreground null (man hinh cho / cua so FNetClient) hoac object rong-ish (exe = '') -> khong co cua so dang dung.
+  return !!apps.foreground && typeof apps.foreground.exe === 'string' && apps.foreground.exe.trim() !== ''
+}
+
+/** O "Dang su dung": ten app (dam) + tieu de cua so active (1 dong, cat "..."), nhan "Toan man hinh", chu mo
+    "Khong thao tac N phut"; nut mo rong o ben phai. Khong co du lieu / qua han / may tat -> "—" (khong nut). */
+function ActiveAppCell({
+  hostName,
+  activity,
+  expanded,
+  onToggle,
+}: {
+  hostName: string
+  activity: ActiveApps
+  expanded: boolean
+  onToggle: () => void
+}) {
+  if (activity.state === 'none') return <span className="hm-app__none">{NO_DATA}</span>
+  if (activity.state === 'stale') {
+    const when = activity.updatedAtSec ? new Date(activity.updatedAtSec * 1000).toLocaleString('vi-VN') : null
+    return (
+      <span className="hm-app__none" title={when ? `Dữ liệu cũ, cập nhật lúc ${when}` : 'Dữ liệu cũ'}>
+        {NO_DATA}
+      </span>
+    )
+  }
+  const { apps } = activity
+  const idle = Number.isFinite(apps.idleSec) && apps.idleSec >= APP_IDLE_SHOW_SEC ? apps.idleSec : null
+  return (
+    <span className="hm-app">
+      <span className="hm-app__text">
+        {hasForeground(apps) ? (
+          <>
+            <span className="hm-app__line">
+              <strong className="hm-app__name" title={apps.foreground.exe}>
+                {appDisplayName(apps.foreground.exe)}
+              </strong>
+              {apps.foreground.fullscreen ? (
+                <span className="hm-app__fs" title="Cửa sổ đang chiếm toàn màn hình">
+                  <ArrowsOut size={11} weight="bold" aria-hidden="true" />
+                  Toàn màn hình
+                </span>
+              ) : null}
+              {idle !== null ? <span className="hm-app__idle">{idleText(idle)}</span> : null}
+            </span>
+            {text(apps.foreground.title) ? (
+              <span className="hm-app__title" title={text(apps.foreground.title)}>
+                {text(apps.foreground.title)}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <span className="hm-app__line">
+            <span className="hm-app__none" title="Đang ở màn hình chờ hoặc cửa sổ của phần mềm quản lý">
+              {NO_DATA}
+            </span>
+            {idle !== null ? <span className="hm-app__idle">{idleText(idle)}</span> : null}
+          </span>
+        )}
+      </span>
+      <button
+        type="button"
+        className="hm-apps-toggle"
+        aria-expanded={expanded}
+        aria-label={`Xem các ứng dụng đang chạy của ${hostName}`}
+        title="Xem các ứng dụng đang chạy"
+        onClick={onToggle}
+      >
+        <CaretDown size={14} weight="bold" className={`hm-apps-toggle__icon${expanded ? ' hm-apps-toggle__icon--open' : ''}`} aria-hidden="true" />
+      </button>
+    </span>
+  )
+}
+
+/** Dong phu duoi dong may: app con lai + "Dung nhieu nhat N phut qua". Tai LUOI ban day du cua DUNG may nay
+    (/workstations/hardware?hostName=) -- chi khi dong duoc mo (component chi mount luc mo). `updatedAtSec` nam
+    trong queryKey: /hardware/all co du lieu moi -> tu tai lai, khong poll rieng. Giu du lieu cu luc doi key
+    (keepPreviousData) de dong phu khong nhay "Dang tai". */
+function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAtSec: number | null }) {
+  const query = useQuery({
+    queryKey: ['workstation-hardware', hostName, updatedAtSec],
+    queryFn: () => getWorkstationHardware(hostName),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+  const apps = query.data?.hardware?.apps ?? null
+
+  let body: ReactNode
+  if (!query.data) {
+    body = query.isError ? (
+      <span className="hm-apps-detail__warn">
+        <Warning size={14} weight="fill" aria-hidden="true" />
+        Chưa tải được danh sách ứng dụng của máy này.
+      </span>
+    ) : (
+      <span className="hm-detail__empty">Đang tải…</span>
+    )
+  } else if (!apps) {
+    body = <span className="hm-detail__empty">Chưa có dữ liệu ứng dụng.</span>
+  } else {
+    const fgExe = hasForeground(apps) ? apps.foreground.exe.trim().toLowerCase() : null
+    const others = validAppItems<NonNullable<WorkstationAppActivity['list']>[number]>(apps.list).filter(
+      (item) => fgExe === null || item.exe.trim().toLowerCase() !== fgExe,
+    )
+    const historyTop = validAppItems<NonNullable<NonNullable<WorkstationAppActivity['history']>['top']>[number]>(
+      apps.history?.top,
+    )
+    // windowSec = 0 / top rong (hwm gui lich su rong) = khong co du lieu -> an ca phan.
+    const history =
+      apps.history && apps.history.windowSec > 0 && historyTop.length > 0 ? apps.history : null
+    body = (
+      <>
+        <section className="hm-apps-section">
+          <p className="hm-apps-section__title">Các ứng dụng đang chạy khác</p>
+          {others.length === 0 ? (
+            <span className="hm-detail__empty">Không có ứng dụng nào khác</span>
+          ) : (
+            <ul className="hm-apps-list">
+              {others.map((item, index) => (
+                <li key={`${item.exe}-${index}`} className="hm-apps-item">
+                  <span className="hm-apps-item__name" title={item.exe}>
+                    {appDisplayName(item.exe)}
+                  </span>
+                  <span className="hm-apps-item__title" title={text(item.title)}>
+                    {text(item.title)}
+                  </span>
+                  <span className="hm-apps-item__meta">
+                    {item.windowCount > 1 ? <span>{item.windowCount} cửa sổ</span> : null}
+                    {item.processCount > 0 ? <span>{item.processCount} tiến trình</span> : null}
+                    {item.minimized ? <span className="hm-apps-item__tag">Thu nhỏ</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {history ? (
+          <section className="hm-apps-section">
+            <p className="hm-apps-section__title">Dùng nhiều nhất {Math.max(1, Math.round(history.windowSec / 60))} phút qua</p>
+            <ul className="hm-apps-list">
+              {historyTop.map((item, index) => (
+                <li key={`${item.exe}-${index}`} className="hm-apps-item">
+                  <span className="hm-apps-item__name" title={item.exe}>
+                    {appDisplayName(item.exe)}
+                  </span>
+                  <span className="hm-apps-item__title" title={text(item.title)}>
+                    {text(item.title)}
+                  </span>
+                  <span className="hm-apps-item__meta">
+                    <span>{formatSeconds(item.seconds)}</span>
+                    {item.fullscreenSeconds > 0 ? <span>toàn màn hình {formatSeconds(item.fullscreenSeconds)}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {history.idleSec >= APP_IDLE_SHOW_SEC ? (
+              <span className="hm-apps-detail__note">
+                {idleText(history.idleSec, ` trong ${Math.max(1, Math.round(history.windowSec / 60))} phút qua`)}
+              </span>
+            ) : null}
+          </section>
+        ) : null}
+        {text(apps.diagError) ? (
+          <span className="hm-apps-detail__warn">
+            <Warning size={14} weight="fill" aria-hidden="true" />
+            Máy trạm quét ứng dụng chưa đầy đủ: {text(apps.diagError)}
+          </span>
+        ) : null}
+        {/* Loi tai lai nhung con du lieu cu (keepPreviousData) -> van hien, kem 1 dong bao nho. */}
+        {query.isError ? (
+          <span className="hm-apps-detail__warn">
+            <Warning size={14} weight="fill" aria-hidden="true" />
+            Chưa làm mới được, đang hiện dữ liệu lần trước.
+          </span>
+        ) : null}
+      </>
+    )
+  }
+
+  return (
+    <div className="hm-detail hm-apps-detail" role="region" aria-label={`Ứng dụng của ${hostName}`}>
+      {body}
+      <span className="hm-apps-detail__note">Cập nhật khoảng 3,5 phút/lần</span>
+    </div>
+  )
+}
+
 /** O than bang cua 1 cot so lieu theo id (DATA_COLS). */
 function renderDataCell(id: string, hw: WorkstationHardware | null): ReactNode {
   switch (id) {
@@ -651,6 +929,16 @@ export function HealthMonitorPage() {
       else next.add(hostName)
       return next
     })
+  // Dong phu "ung dung dang chay" (nut ▾ o cot "Dang su dung"): state RIENG, doc lap voi expandedHosts (chi tiet
+  // phan cung o cot Ten may) -- mo cai nay khong mo cai kia.
+  const [expandedAppHosts, setExpandedAppHosts] = useState<Set<string>>(new Set())
+  const toggleAppExpand = (hostName: string) =>
+    setExpandedAppHosts((current) => {
+      const next = new Set(current)
+      if (next.has(hostName)) next.delete(hostName)
+      else next.add(hostName)
+      return next
+    })
 
   // An/hien cot tuy chon (nut "Cot hien thi"). Luu localStorage; cot bat buoc luon hien.
   const [visibleOptional, setVisibleOptional] = useState(getInitialVisibleOptional)
@@ -661,6 +949,8 @@ export function HealthMonitorPage() {
   useEffect(() => {
     try {
       window.localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify([...visibleOptional]))
+      // Ghi kem danh sach cot da biet (= moi cot tuy chon hien co) -> lan sau cot nao moi them thi nhan ra.
+      window.localStorage.setItem(COLUMN_KNOWN_STORAGE_KEY, JSON.stringify([...OPTIONAL_COL_IDS]))
     } catch {
       // localStorage bi chan -> bo qua, chi mat ghi nho
     }
@@ -819,6 +1109,8 @@ export function HealthMonitorPage() {
     const width = measureNameColumn(tableRef.current)
     if (width > 0) setNameColPx(width)
   }, [rows])
+
+  const showActiveCol = visibleCols.some((col) => col.id === 'use.active')
 
   const totalMachines = allRows.length
 
@@ -1040,6 +1332,8 @@ export function HealthMonitorPage() {
                 const errTitle = hardwareErrorsTitle(hw?.errors)
                 const isExpanded = expandedHosts.has(machine.hostName)
                 const detailItems = isExpanded ? hardwareDetailItems(hw, machine) : null
+                const activeApps = showActiveCol ? resolveActiveApps(hw, offline, nowServerMs) : null
+                const isAppsExpanded = activeApps?.state === 'ok' && expandedAppHosts.has(machine.hostName)
                 return (
                 <Fragment key={machine.hostName}>
                 <div className="hm-row" role="row">
@@ -1098,8 +1392,17 @@ export function HealthMonitorPage() {
                     </span>
                   </Body>
                   {visibleCols.map((col, i) => (
-                    <Body key={col.id} divider={i === 0 || visibleCols[i - 1].group !== col.group}>
-                      {renderDataCell(col.id, hw)}
+                    <Body key={col.id} start={col.id === 'use.active'} divider={i === 0 || visibleCols[i - 1].group !== col.group}>
+                      {col.id === 'use.active' && activeApps ? (
+                        <ActiveAppCell
+                          hostName={machine.hostName}
+                          activity={activeApps}
+                          expanded={isAppsExpanded}
+                          onToggle={() => toggleAppExpand(machine.hostName)}
+                        />
+                      ) : (
+                        renderDataCell(col.id, hw)
+                      )}
                     </Body>
                   ))}                </div>
                 {isExpanded ? (
@@ -1119,6 +1422,8 @@ export function HealthMonitorPage() {
                     )}
                   </div>
                 ) : null}
+                {/* Dong phu ung dung: SAU dong chi tiet phan cung neu ca hai cung mo. */}
+                {isAppsExpanded ? <AppsDetailRow hostName={machine.hostName} updatedAtSec={hw?.updatedAtSec ?? null} /> : null}
                 </Fragment>
                 )
               })}

@@ -36,10 +36,23 @@
 //   PC-08   gửi dữ liệu cách đây 25 phút  → chấm vàng "quá 10 phút", server cũ không có quạt
 //   PC-05   máy đã tắt (DISCONNECT)       → chấm xám, nhãn "Đã tắt"
 //   PC-06   chưa từng gửi phần cứng       → cả hàng "—"
+//
+// Cột "Đang sử dụng" (task hwm-app-activity — `hardware.apps`; ở /hardware/all là bản rút gọn, ở /hardware?hostName=
+// là bản đầy đủ có list + history; bấm nút ▾ trong ô để gọi bản đầy đủ). Máy không ghi dưới đây = KHÔNG có khoá `apps`
+// (giống Server cũ) → ô "—", không nút ▾:
+//   PC-03   game VALORANT toàn màn hình + lịch sử 5 phút + vài app khác (Riot Client, Discord thu nhỏ, Chrome thu nhỏ)
+//   PC-02   Chrome 5 cửa sổ, tiêu đề dài (thử cắt "…"), Zalo/Steam/Notepad; không thao tác 2 phút; có lịch sử
+//   VIP-04  Zalo + Chrome, `history` = null (chưa có sampler) → ẩn phần "Dùng nhiều nhất"
+//   PC-11   `foreground` = null (màn hình chờ), còn 1 app thu nhỏ → ô "—" nhưng vẫn có nút ▾
+//   PC-12   `foreground` = {exe:'', ...} + `history` windowSec 0 (hwm gửi thiếu trường) → như null
+//   VIP-01  `"apps": null` (hwm cũ / Server mới + client cũ) → ô "—", không nút ▾
+//   PC-08   có `apps` nhưng dữ liệu đã 25 phút → quá hạn (> 7 phút) → ô "—" + tooltip "Dữ liệu cũ…"
+//   PC-05   máy đã tắt → ô "—" (kể cả khi có apps)
 
 import { ApiError } from './client'
 import { station, workstations, type MockResult } from './ordersMock'
 import type {
+  WorkstationAppActivity,
   WorkstationHardware,
   WorkstationHardwareAllResponse,
   WorkstationHardwareResponse,
@@ -63,6 +76,90 @@ type HardwareSpec = {
   errors?: WorkstationHardware['errors']
   /** Dữ liệu cũ bao nhiêu phút (tính từ lúc request). */
   ageMin?: number
+  /** Kịch bản `hardware.apps` (xem buildApps). undefined = KHÔNG có khoá `apps` (Server cũ). */
+  apps?: AppsScenario
+}
+
+type AppsScenario = 'game' | 'browser' | 'nohistory' | 'nofg' | 'emptyfg' | 'null'
+
+/** `hardware.apps` giả. full=false = bản rút gọn của /hardware/all; full=true = bản đầy đủ của /hardware?hostName=. */
+function buildApps(scenario: AppsScenario, full: boolean): WorkstationAppActivity | null {
+  if (scenario === 'null') return null
+  type Item = NonNullable<WorkstationAppActivity['list']>[number]
+  const item = (exe: string, title: string, processCount: number, windowCount: number, minimized = false): Item => ({
+    exe,
+    title,
+    processCount,
+    windowCount,
+    minimized,
+  })
+  let base: Pick<WorkstationAppActivity, 'idleSec' | 'foreground' | 'appCount'>
+  let list: Item[]
+  let history: WorkstationAppActivity['history']
+  let backgroundCount = 68
+  switch (scenario) {
+    case 'game':
+      base = { idleSec: 2, foreground: { exe: 'valorant-win64-shipping.exe', title: 'VALORANT', fullscreen: true }, appCount: 4 }
+      list = [
+        item('valorant-win64-shipping.exe', 'VALORANT', 4, 1),
+        item('riotclientservices.exe', 'Riot Client', 3, 1),
+        item('discord.exe', 'Discord', 6, 1, true),
+        item('chrome.exe', 'YouTube - Google Chrome', 9, 2, true),
+      ]
+      history = {
+        windowSec: 300,
+        idleSec: 0,
+        top: [
+          { exe: 'valorant-win64-shipping.exe', title: 'VALORANT', seconds: 245, fullscreenSeconds: 240 },
+          { exe: 'discord.exe', title: 'Discord', seconds: 38, fullscreenSeconds: 0 },
+          { exe: 'chrome.exe', title: 'YouTube - Google Chrome', seconds: 17, fullscreenSeconds: 0 },
+        ],
+      }
+      break
+    case 'browser':
+      base = {
+        idleSec: 130,
+        foreground: {
+          exe: 'chrome.exe',
+          title: 'Trang chủ / Facebook - Bài viết rất dài để thử cắt ngắn bằng dấu ba chấm khi cột Đang sử dụng không đủ rộng - Google Chrome',
+          fullscreen: false,
+        },
+        appCount: 4,
+      }
+      list = [
+        item('chrome.exe', 'Trang chủ / Facebook - Bài viết rất dài để thử cắt ngắn bằng dấu ba chấm - Google Chrome', 28, 5),
+        item('zalo.exe', 'Zalo', 8, 1),
+        item('steam.exe', 'Steam', 5, 1, true),
+        item('notepad.exe', 'ghi_chu.txt - Notepad', 1, 1),
+      ]
+      history = {
+        windowSec: 300,
+        idleSec: 75,
+        top: [
+          { exe: 'chrome.exe', title: 'Facebook - Google Chrome', seconds: 200, fullscreenSeconds: 0 },
+          { exe: 'zalo.exe', title: 'Zalo', seconds: 25, fullscreenSeconds: 0 },
+        ],
+      }
+      break
+    case 'nohistory':
+      base = { idleSec: 8, foreground: { exe: 'zalo.exe', title: 'Zalo', fullscreen: false }, appCount: 2 }
+      list = [item('zalo.exe', 'Zalo', 8, 1), item('chrome.exe', 'Google - Google Chrome', 14, 1)]
+      history = null
+      break
+    case 'nofg':
+      base = { idleSec: 15, foreground: null, appCount: 1 }
+      list = [item('steam.exe', 'Steam', 5, 1, true)]
+      history = null
+      break
+    case 'emptyfg':
+      base = { idleSec: 0, foreground: { exe: '', title: '', fullscreen: false }, appCount: 0 }
+      list = []
+      history = { windowSec: 0, idleSec: 0, top: [] }
+      backgroundCount = 52
+      break
+  }
+  if (!full) return base
+  return { ...base, list, backgroundCount, history, diagError: '' }
 }
 
 type Profile = {
@@ -75,7 +172,7 @@ type Profile = {
 
 const RAM_TOTAL_GB = 16
 
-function buildHardware(spec: HardwareSpec, nowSec: number): WorkstationHardware {
+function buildHardware(spec: HardwareSpec, nowSec: number, full = false): WorkstationHardware {
   const {
     cpuTemp = 52,
     cpuLoad = 28,
@@ -121,24 +218,26 @@ function buildHardware(spec: HardwareSpec, nowSec: number): WorkstationHardware 
     network: { name: 'Realtek PCIe GbE', loadPct: sensor(netLoad), uploadGB: sensor(2.6), downloadGB: sensor(11.8) },
     storage: { name: 'Samsung SSD 980 500GB', loadPct: sensor(ssdLoad), tempC: sensor(ssdTemp) },
     ...(errors && errors.length > 0 ? { errors } : {}),
+    // apps: undefined trong spec = KHÔNG có khoá (Server cũ); 'null' = có khoá nhưng giá trị null.
+    ...(spec.apps !== undefined ? { apps: buildApps(spec.apps, full) } : {}),
   }
 }
 
 const PROFILES: Profile[] = [
-  { hostName: 'PC-02', spec: {} },
-  { hostName: 'PC-03', spec: { cpuLoad: 45, gpuLoad: 72, gpuTemp: 66, ramUsed: 9.8 } },
+  { hostName: 'PC-02', spec: { apps: 'browser' } },
+  { hostName: 'PC-03', spec: { cpuLoad: 45, gpuLoad: 72, gpuTemp: 66, ramUsed: 9.8, apps: 'game' } },
   { hostName: 'PC-07', spec: { gpuLoad: 83, gpuTemp: 76, gpuFan: 62 } },
   { hostName: 'PC-09', spec: { cpuTemp: 66, cpuLoad: 71, gpuLoad: 96, gpuTemp: 84, gpuFan: 85, ramUsed: 12.1 } },
-  { hostName: 'PC-11', spec: { cpuLoad: 3, gpuLoad: 1, gpuTemp: 38, gpuFan: 28, cpuTemp: 36, ramUsed: 3.1, netLoad: 0 } },
-  { hostName: 'VIP-04', spec: { cpuLoad: 52, gpuLoad: 64, gpuTemp: 63, ramUsed: 10.4 } },
+  { hostName: 'PC-11', spec: { cpuLoad: 3, gpuLoad: 1, gpuTemp: 38, gpuFan: 28, cpuTemp: 36, ramUsed: 3.1, netLoad: 0, apps: 'nofg' } },
+  { hostName: 'VIP-04', spec: { cpuLoad: 52, gpuLoad: 64, gpuTemp: 63, ramUsed: 10.4, apps: 'nohistory' } },
   { hostName: 'PC-01', spec: { cpuTemp: 73, cpuLoad: 62, ramUsed: 8.9 }, extra: { ...station('PC-01', 3, { userId: 9002, userName: null, userGroupType: 1 }, 1), winLicense: { status: 1, pkey: 'W8TYP', channel: 'Retail', graceMinutes: null } } },
   { hostName: 'PC-04', spec: { errors: [{ part: 'hardware', message: 'crash 0xE0434352' }] }, extra: { ...station('PC-04', 3, { userId: 515, userName: 'baoanh', userGroupType: 2 }, 4), winLicense: { status: 0, pkey: null, channel: null, graceMinutes: null } } },
-  { hostName: 'PC-05', spec: { ageMin: 180 }, extra: station('PC-05', 2, { userId: 0, userName: null, userGroupType: 0 }, 5) },
+  { hostName: 'PC-05', spec: { ageMin: 180, apps: 'game' }, extra: station('PC-05', 2, { userId: 0, userName: null, userGroupType: 0 }, 5) },
   { hostName: 'PC-06', spec: null, extra: station('PC-06', 1, { userId: 0, userName: null, userGroupType: 0 }, 6) },
-  { hostName: 'PC-08', spec: { ageMin: 25, cpuLoad: 34, gpuFan: undefined }, extra: station('PC-08', 3, { userId: 633, userName: 'tuankiet', userGroupType: 2 }, 8) },
+  { hostName: 'PC-08', spec: { ageMin: 25, cpuLoad: 34, gpuFan: undefined, apps: 'game' }, extra: station('PC-08', 3, { userId: 633, userName: 'tuankiet', userGroupType: 2 }, 8) },
   { hostName: 'PC-10', spec: { errors: [{ part: 'winlicense', message: 'connect 0x80041003' }] }, extra: station('PC-10', 3, { userId: 9003, userName: null, userGroupType: 1 }, 10) },
-  { hostName: 'PC-12', spec: { cpuTemp: 85, cpuLoad: 95, gpuLoad: 55, ramUsed: 14.2 }, extra: { ...station('PC-12', 3, { userId: 701, userName: 'ngocmai', userGroupType: 2 }, 12), winLicense: { status: 2, pkey: null, channel: 'Volume:GVLK', graceMinutes: 60 * 24 * 12 } } },
-  { hostName: 'VIP-01', spec: { gpuLoad: 88, gpuTemp: 69, gpuFan: 75, cpuLoad: 58, ramUsed: 11.0 }, extra: station('VIP-01', 3, { userId: 9101, userName: 'ob-vip01', userGroupType: 5 }, 1) },
+  { hostName: 'PC-12', spec: { cpuTemp: 85, cpuLoad: 95, gpuLoad: 55, ramUsed: 14.2, apps: 'emptyfg' }, extra: { ...station('PC-12', 3, { userId: 701, userName: 'ngocmai', userGroupType: 2 }, 12), winLicense: { status: 2, pkey: null, channel: 'Volume:GVLK', graceMinutes: 60 * 24 * 12 } } },
+  { hostName: 'VIP-01', spec: { gpuLoad: 88, gpuTemp: 69, gpuFan: 75, cpuLoad: 58, ramUsed: 11.0, apps: 'null' }, extra: station('VIP-01', 3, { userId: 9101, userName: 'ob-vip01', userGroupType: 5 }, 1) },
 ]
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -244,19 +343,20 @@ function runtimeSnapshot(mode: string): WorkstationsRuntimeSnapshot {
   return { serverTimeMs: base.serverTimeMs, items: [...base.items, ...extras] }
 }
 
-function hardwareAll(mode: string): WorkstationHardwareAllResponse {
+/** full=false: ban rut gon cua /hardware/all; full=true: ban day du (hardware.apps co list + history) cua /hardware?hostName=. */
+function hardwareAll(mode: string, full = false): WorkstationHardwareAllResponse {
   if (mode === 'empty' || mode === 'nodata') return { items: [] }
   const nowSec = Math.floor(Date.now() / 1000)
   const profiles: Profile[] = mode === 'many' ? MANY_MACHINES : PROFILES
   return {
     items: profiles.flatMap((p) =>
-      p.spec ? [{ hostName: p.hostName, hardware: buildHardware(specFor(mode, p.spec), nowSec) }] : [],
+      p.spec ? [{ hostName: p.hostName, hardware: buildHardware(specFor(mode, p.spec), nowSec, full) }] : [],
     ),
   }
 }
 
 function hardwareOne(mode: string, hostName: string): WorkstationHardwareResponse {
-  const found = hardwareAll(mode).items.find((i) => i.hostName.toLowerCase() === hostName.toLowerCase())
+  const found = hardwareAll(mode, true).items.find((i) => i.hostName.toLowerCase() === hostName.toLowerCase())
   return { hostName, hardware: found?.hardware ?? null }
 }
 
