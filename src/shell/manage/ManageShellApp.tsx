@@ -1,10 +1,11 @@
 // task manage-shell — cây render của chế độ `manage` (hợp đồng §14; design DESIGN_DISPLAY_SHELL_MANAGE.md §5). App.tsx rẽ vào đây
 // khi `window.fnetShell.mode === 'manage'`; mode `report` / không có vỏ thì file này không chạy.
 //
-// KHÔNG mount (so với app thường): MainLayout, PaymentOnlineButton, PromoBannerCluster, trạng thái WS, ShiftTopbarChip,
+// KHÔNG mount (so với app thường): MainLayout, PromoBannerCluster, trạng thái WS, ShiftTopbarChip,
 // OrderPauseTopbar, ShiftGate, ShiftBlockNotice, ChatToastHost, DebugMonitor, các poller badge menu.
 // user chốt 2026-12-13 (đảo lại thiết kế ban đầu): topbar có lại nút Thông tin (LicenseButton), góc phải có Tin nhắn + Thông báo + đổi
-// giao diện (không có Classic); vai trò Phân tích/Quản lý nằm ở ô "Vai trò" của sidebar như web (không còn tab ở topbar); tên phòng máy
+// giao diện (không có Classic); user chốt 2026-12-16: thêm lại PaymentOnlineButton (Giao dịch online + chấm FB/SSE) nhưng CHỈ vai trò
+// Quản lý; vai trò Phân tích/Quản lý nằm ở ô "Vai trò" của sidebar như web (không còn tab ở topbar); tên phòng máy
 // ở sidebar cạnh đồng hồ. Để Tin nhắn/Thông báo chạy realtime, `ServerEventsProvider` (WebSocket) được mount SAU khi probe REST xong.
 // GIỮ: ToastHost (thông báo 403 RBAC từ api/client.ts) + React Query không refetch ngầm (g_MySQLConn là MỘT kết nối dùng chung).
 // Khóa/ẩn: xem manageShellPolicy.ts (khóa = giao diện, KHÔNG phải bảo mật).
@@ -20,6 +21,7 @@ import { Button, IconButton } from '../../design-system/components'
 import { ChatCenter } from '../../features/chat/ChatCenter'
 import { LicenseButton } from '../../features/license/LicenseButton'
 import { NotificationCenter } from '../../features/notifications/NotificationCenter'
+import { PaymentOnlineButton } from '../../features/payment-online/PaymentOnlineButton'
 import { useAuthStore } from '../../store/auth'
 import { ServerEventsProvider } from '../../ws/ServerEventsProvider'
 import { bootstrapFnetShell } from '../bootstrapShell'
@@ -216,6 +218,9 @@ function ManageTopbar({ role, queriesEnabled }: { role: ManageRole; queriesEnabl
         </div>
         {/* Các thành phần có request chỉ mount sau khi probe REST xong (không bắn gì trước `ready()`). */}
         {queriesEnabled ? <LicenseButton /> : null}
+        {/* user chốt 2026-12-16: nút "Giao dịch online" (kèm chấm FB/SSE) CHỈ ở vai trò Quản lý. Chấm FB/SSE lấy từ
+            `listenerStatus` do ServerEventsProvider (mount sau probe) đẩy vào store ⇒ cùng điều kiện queriesEnabled. */}
+        {queriesEnabled && role === 'management' ? <PaymentOnlineButton /> : null}
       </div>
       <div className="app-topbar__end">
         {queriesEnabled ? (

@@ -154,16 +154,15 @@ export function FailsafeSection({ isAdmin }: { isAdmin: boolean }) {
           </span>
         </div>
         <div className="failsafe-status__item">
-          <span className="failsafe-status__label">Khóa định danh máy chủ</span>
+          <span className="failsafe-status__label">Định danh máy chủ</span>
           <span>
             <StatusBadge tone={key.tone}>{key.label}</StatusBadge>
           </span>
-          <span className="ops-hint">{key.hint}</span>
-        </div>
-        <div className="failsafe-status__item">
-          <span className="failsafe-status__label">Mã nhận dạng khóa</span>
-          <code className="failsafe-kid">{status.kid || 'Chưa có'}</code>
-          <span className="ops-hint">Mã nhận dạng ngắn của khóa, dùng để đối chiếu khi cần hỗ trợ.</span>
+          {status.keyState === 'ok' && status.kid ? (
+            <code className="failsafe-kid">{status.kid}</code>
+          ) : (
+            <span className="ops-hint">{key.hint}</span>
+          )}
         </div>
       </div>
     )

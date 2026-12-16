@@ -89,7 +89,7 @@ export function RolesFeatureSection({ isAdmin }: { isAdmin: boolean }) {
         <h2>Vai trò nhân viên</h2>
         <p>
           Gom quyền thành vai trò (ví dụ Thu ngân) rồi gán cho nhân viên thay vì tick từng quyền. Quyền hiệu lực của nhân viên vẫn do
-          bảng quyền hiện có quyết định nên MFC, Qt và Web đều thấy như nhau.
+          bảng quyền hiện có quyết định nên giao diện cơ bản và Web đều thấy như nhau.
         </p>
       </header>
       {isAdmin ? null : <InlineAlert tone="warning">Chỉ quản trị viên được đổi cài đặt này.</InlineAlert>}
@@ -120,7 +120,7 @@ export function RolesFeatureSection({ isAdmin }: { isAdmin: boolean }) {
             </InlineAlert>
           ) : null}
           <p className="ops-hint">
-            {enabledSummary(data)} Bật hoặc tắt có hiệu lực ngay trên máy chủ. Tắt không xóa vai trò hay quyền của ai; menu Web và Qt
+            {enabledSummary(data)} Bật hoặc tắt có hiệu lực ngay trên máy chủ. Tắt không xóa vai trò hay quyền của ai; menu Web và giao diện cơ bản
             của nhân viên chỉ đổi sau khi họ đăng nhập lại.
           </p>
           <footer>

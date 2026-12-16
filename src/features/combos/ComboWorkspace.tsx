@@ -66,7 +66,7 @@ export function ComboWorkspace() {
   })
 
   return <div className="combo-workspace">
-    <PageHeader eyebrow="Quản lý" title="COMBO" description="20 vị trí bán nhanh như Qt, cùng một biểu mẫu cho thêm và chỉnh sửa." actions={<Button loading={comboQuery.isFetching} onClick={() => void comboQuery.refetch()}>Làm mới</Button>} />
+    <PageHeader eyebrow="Quản lý" title="COMBO" description="20 vị trí bán nhanh, cùng một biểu mẫu cho thêm và chỉnh sửa." actions={<Button loading={comboQuery.isFetching} onClick={() => void comboQuery.refetch()}>Làm mới</Button>} />
     <div className="combo-toolbar">
       <label><input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} /> Hiện COMBO đã ngừng bán</label>
       <span>{combos.length} COMBO</span>

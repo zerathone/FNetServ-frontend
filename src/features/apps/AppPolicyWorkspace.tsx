@@ -80,7 +80,15 @@ export function AppPolicyWorkspace() {
     restrict: restrictQuery.data ?? [],
   }
   const activeQuery = activeType === 'allow' ? allowQuery : restrictQuery
-  const entries = lists[activeType].filter((entry) => matchesApp(entry, search))
+  // Ứng dụng của hệ sinh thái sản phẩm (addedBy = 1) không hiển thị — giống bản MFC
+  // (chỉ list addedBy = USER). `lists` giữ nguyên đủ để kiểm tra trùng tên chéo danh sách.
+  const visibleCount: Record<AppListType, number> = {
+    allow: lists.allow.filter(canMutateApp).length,
+    restrict: lists.restrict.filter(canMutateApp).length,
+  }
+  const entries = lists[activeType].filter(
+    (entry) => canMutateApp(entry) && matchesApp(entry, search),
+  )
   const canAdd = hasRight(RIGHT_ADD_APP)
   const canEdit = hasRight(RIGHT_MODIFY_APP)
   const canDelete = hasRight(RIGHT_DELETE_APP)
@@ -220,7 +228,7 @@ export function AppPolicyWorkspace() {
           className={activeType === 'restrict' ? 'is-active' : ''}
           onClick={() => setActiveType('restrict')}
         >
-          Hạn chế ({lists.restrict.length})
+          Hạn chế ({visibleCount.restrict})
         </button>
         <button
           type="button"
@@ -229,7 +237,7 @@ export function AppPolicyWorkspace() {
           className={activeType === 'allow' ? 'is-active' : ''}
           onClick={() => setActiveType('allow')}
         >
-          Cho phép ({lists.allow.length})
+          Cho phép ({visibleCount.allow})
         </button>
       </nav>
 
@@ -486,7 +494,7 @@ export function AppPolicyWorkspace() {
                 }
               />
               <small>
-                MFC có thể đọc tệp trên máy chủ để tính MD5. Trình duyệt chưa có
+                Giao diện cơ bản có thể đọc tệp trên máy chủ để tính MD5. Trình duyệt chưa có
                 endpoint hash/upload nên WebUI nhận MD5 đã được xác minh.
               </small>
             </label>
@@ -529,7 +537,7 @@ export function AppPolicyWorkspace() {
               <span>
                 <strong>Áp dụng cả máy đang rảnh</strong>
                 <small>
-                  Giữ đúng tùy chọn “Available workstation” của form MFC.
+                  Giữ đúng tùy chọn “Available workstation” của giao diện cơ bản.
                 </small>
               </span>
             </label>

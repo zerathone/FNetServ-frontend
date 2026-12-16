@@ -35,7 +35,7 @@ export function validatePeriod(begin: string, end: string, today: string): strin
   if (!YMD.test(begin) || !YMD.test(end)) return 'Hãy chọn đủ ngày bắt đầu và ngày kết thúc.'
   if (begin > end) return 'Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.'
   if (begin < addDaysYMD(today, -MAX_BEGIN_DAYS_IN_PAST)) {
-    return `Ngày bắt đầu không được sớm hơn ${MAX_BEGIN_DAYS_IN_PAST} ngày so với hôm nay (giống form MFC). Hãy chọn ngày bắt đầu mới.`
+    return `Ngày bắt đầu không được sớm hơn ${MAX_BEGIN_DAYS_IN_PAST} ngày so với hôm nay. Hãy chọn ngày bắt đầu mới.`
   }
   return null
 }

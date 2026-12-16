@@ -192,7 +192,7 @@ export function StaffTab() {
       )}
 
       <p className="staff-roles__muted">
-        Quyền mới áp dụng cho máy chủ ngay; menu Web và Qt của nhân viên cập nhật sau khi họ đăng nhập lại.
+        Quyền mới áp dụng cho máy chủ ngay; menu Web và giao diện cơ bản của nhân viên cập nhật sau khi họ đăng nhập lại.
       </p>
 
       {action?.kind === 'assign' ? (

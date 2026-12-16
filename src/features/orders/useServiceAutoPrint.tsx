@@ -93,7 +93,7 @@ export function useServiceAutoPrint(): ServiceAutoPrint {
   const toggle = (
     <label
       className="pos-print-picker__check"
-      title="Chỉ áp dụng cho đơn do Web duyệt/thu. Bật khi quầy chỉ dùng Web UI — nếu quầy vẫn dùng phần mềm Qt thì Qt đã tự in."
+      title="Chỉ áp dụng cho đơn do Web duyệt/thu. Bật khi quầy chỉ dùng Web UI — nếu quầy vẫn dùng giao diện cơ bản thì giao diện cơ bản đã tự in."
     >
       <input type="checkbox" checked={enabled} onChange={(event) => setEnabledShared(event.target.checked)} />
       <span>Tự in phiếu sau khi hoàn tất</span>

@@ -386,7 +386,7 @@ export function UserGroupWorkspace() {
                                     !canDelete
                                       ? 'Cần quyền Xóa bảng giá (53).'
                                       : !group.active
-                                        ? 'MFC không cho xóa nhóm không hoạt động.'
+                                        ? 'Không thể xóa nhóm không hoạt động.'
                                         : 'Máy chủ sẽ từ chối nếu nhóm còn người dùng hoạt động.'
                                   }
                                   onClick={() => setDeleting(group)}
@@ -515,7 +515,7 @@ export function UserGroupWorkspace() {
       <ConfirmAction
         open={zeroConfirmOpen}
         title="Xác nhận bảng giá có mức 0 đồng?"
-        description="MFC yêu cầu xác nhận riêng khi một nhóm máy có giá bằng 0."
+        description="Cần xác nhận riêng khi một nhóm máy có giá bằng 0."
         confirmLabel="Lưu giá 0 đồng"
         pending={saveMutation.isPending}
         onCancel={() => setZeroConfirmOpen(false)}

@@ -187,6 +187,8 @@ export type UserUsageLog = {
   endTime: string
   timeUsed: number
   moneyUsed: string
+  /** Ghi chú dòng log, vd "Dùng combo <username combo>" khi hội viên chuyển sang dùng combo. */
+  note?: string
 }
 
 /**

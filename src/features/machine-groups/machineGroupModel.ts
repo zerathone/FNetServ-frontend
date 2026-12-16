@@ -20,8 +20,8 @@ export function validateMachineGroupDraft(draft: {
   priceEditable: boolean
 }) {
   if (!draft.name.trim()) return 'Tên nhóm máy không được để trống.'
-  if (draft.name.length > 25) return 'Tên nhóm máy tối đa 25 ký tự theo form MFC.'
-  if (draft.description.length > 100) return 'Mô tả tối đa 100 ký tự theo form MFC.'
+  if (draft.name.length > 25) return 'Tên nhóm máy tối đa 25 ký tự.'
+  if (draft.description.length > 100) return 'Mô tả tối đa 100 ký tự.'
   if (
     draft.priceEditable &&
     draft.anonymPrice !== null &&

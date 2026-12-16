@@ -178,7 +178,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
       {isAnonymous ? (
         <InlineAlert tone="warning">
           Với nhóm khách vãng lai, lưu khung giờ vàng sẽ thay thế toàn bộ cấu hình giá khuyến mãi khác của nhóm này
-          (giống form MFC)
+          (giống giao diện cơ bản)
           {discountCount > 0 ? `, gồm ${discountCount} dòng “Giảm giá theo giờ chơi” đang có` : ''}.
         </InlineAlert>
       ) : null}
@@ -346,7 +346,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
         onConfirm={() => mutation.mutate()}
       >
         <InlineAlert tone="warning">
-          Máy chủ thay thế toàn bộ cấu hình khuyến mãi của nhóm khách vãng lai khi lưu khung giờ (giống form MFC). Nếu cần giữ,
+          Máy chủ thay thế toàn bộ cấu hình khuyến mãi của nhóm khách vãng lai khi lưu khung giờ (giống giao diện cơ bản). Nếu cần giữ,
           hãy nhập lại “Giảm giá theo giờ chơi” sau khi lưu.
         </InlineAlert>
       </ConfirmAction>

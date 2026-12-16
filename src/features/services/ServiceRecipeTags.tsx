@@ -1,4 +1,4 @@
-import { CookingPot, LineVertical, Plus } from '@phosphor-icons/react'
+import { CookingPot, Package, Plus, Warning } from '@phosphor-icons/react'
 import type { ServiceItem } from '../../api/services'
 import { formatAmount, recipeTagState, toppingTagState, worstTagTone, type TagStockTone } from './serviceStockEstimate'
 
@@ -41,6 +41,9 @@ export function ServiceRecipeTags({ service }: { service: ServiceItem }) {
           !state.inactive && state.tone === 'warning' && line.stockQty !== undefined
             ? formatQty(line.stockQty)
             : null
+        // Còn hàng bình thường (không hết, không cảnh báo): icon gói hàng + số lượng còn ở mép phải tag.
+        const inStock =
+          !state.inactive && state.tone === 'normal' && line.stockQty !== undefined ? formatQty(line.stockQty) : null
         const classes = ['service-recipe__tag', state.inactive ? 'is-inactive' : toneClass(state.tone)]
           .filter(Boolean)
           .join(' ')
@@ -51,8 +54,14 @@ export function ServiceRecipeTags({ service }: { service: ServiceItem }) {
             </span>
             {remaining !== null ? (
               <>
-                <LineVertical className="service-recipe__sep" size={12} weight="bold" aria-hidden="true" />
+                <Warning className="service-recipe__sep" size={12} weight="fill" aria-hidden="true" />
                 <span className="service-recipe__tag-stock">{remaining}</span>
+              </>
+            ) : null}
+            {inStock !== null ? (
+              <>
+                <Package className="service-recipe__pkg" size={12} weight="bold" aria-hidden="true" />
+                <span className="service-recipe__tag-stock service-recipe__tag-stock--ok">{inStock}</span>
               </>
             ) : null}
           </span>
@@ -92,15 +101,23 @@ export function ServiceToppingTags({ service }: { service: ServiceItem }) {
         const classes = ['service-recipe__tag', 'service-topping__tag', state.inactive ? 'is-inactive' : toneClass(state.tone)]
           .filter(Boolean)
           .join(' ')
-        // Như tag công thức: chỉ hiện "| <còn lại>" khi chạm mức cảnh báo (số phần còn theo kho).
+        // Như tag công thức: chạm mức cảnh báo ⇒ icon cảnh báo + số phần còn; còn hàng bình thường ⇒ icon gói hàng + số phần còn.
         const remaining = !state.inactive && state.low && state.portions !== null ? formatAmount(state.portions) : null
+        const inStock =
+          !state.inactive && state.tone === 'normal' && state.portions !== null ? formatAmount(state.portions) : null
         return (
           <span className={classes} key={topping.serviceId} title={state.detail}>
             <span className="service-recipe__tag-label">{topping.name}</span>
             {remaining !== null ? (
               <>
-                <LineVertical className="service-recipe__sep" size={12} weight="bold" aria-hidden="true" />
+                <Warning className="service-recipe__sep" size={12} weight="fill" aria-hidden="true" />
                 <span className="service-recipe__tag-stock">{remaining}</span>
+              </>
+            ) : null}
+            {inStock !== null ? (
+              <>
+                <Package className="service-recipe__pkg" size={12} weight="bold" aria-hidden="true" />
+                <span className="service-recipe__tag-stock service-recipe__tag-stock--ok">{inStock}</span>
               </>
             ) : null}
           </span>

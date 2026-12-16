@@ -103,9 +103,9 @@ test('mốc bảo trì: 15/30/60/120/240/480, mặc định 30 nằm trong danh 
 
 test('trạng thái khoá: none/ok có chữ riêng, giá trị lạ (kể cả corrupt cũ) không đoán', () => {
   assert.equal(keyStateInfo('ok').tone, 'success')
-  assert.match(keyStateInfo('ok').label, /sẵn sàng/)
+  assert.equal(keyStateInfo('ok').label, 'Sẵn sàng')
   assert.equal(keyStateInfo('none').tone, 'neutral')
-  assert.match(keyStateInfo('none').label, /Chưa có khóa/)
+  assert.equal(keyStateInfo('none').label, 'Chưa sẵn sàng')
   assert.match(keyStateInfo('none').hint, /tự động/)
   for (const odd of ['corrupt', '', 'OK']) {
     const info = keyStateInfo(odd)

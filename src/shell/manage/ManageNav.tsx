@@ -1,5 +1,5 @@
 // task manage-shell — sidebar của chế độ `manage` theo vai trò đang chọn (Phân tích | Quản lý). Dùng lại class `app-sidebar` /
-// `workspace-nav__*` / `nav-search*` của web; KHÔNG import MainLayout (kéo theo chat/license/poller) và KHÔNG có badge đếm (poller).
+// `workspace-nav__*` / `nav-search*` của web; KHÔNG import MainLayout (kéo theo chat/license/poller). Badge đếm: CHỈ vai trò Quản lý (user chốt 2026-12-16), dùng lại `NavItemBadges` của web.
 // Mục `locked` = nút `aria-disabled` có ổ khóa (không điều hướng, bấm chỉ hiện chú thích); `hidden` = không render.
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -16,6 +16,7 @@ import { IconButton } from '../../design-system/components'
 import { reportPath } from '../../features/reports/reportCatalog'
 import { SHOP_COUNTER_QUERY_KEY } from '../../features/inventory/useMaterialFeature'
 import { buildNavSearchEntries, type NavSearchEntry, type NavSearchSource } from '../../layouts/navSearchIndex'
+import { NavItemBadges } from '../../layouts/NavItemBadges'
 import { NavSearchBox, NavSearchResults } from '../../layouts/NavSearch'
 import { SidebarClock } from '../../layouts/SidebarClock'
 import { useNavSearch } from '../../layouts/useNavSearch'
@@ -400,6 +401,9 @@ export function ManageNav({
                       </span>
                       <span className="workspace-nav__label">{item.label}</span>
                       <span className="workspace-nav__short">{item.shortLabel}</span>
+                      {/* user chốt 2026-12-16: badge đếm menu cho vai trò Quản lý. Mục khóa/ẩn không có badge (không gọi API của
+                          trang đó); chỉ mount sau probe REST (`flagsEnabled`) để không bắn request trước `ready()`. */}
+                      {flagsEnabled ? <NavItemBadges to={item.to} pollNavData={pathname !== '/health_monitor'} /> : null}
                     </NavLink>
                   )}
                 </Fragment>

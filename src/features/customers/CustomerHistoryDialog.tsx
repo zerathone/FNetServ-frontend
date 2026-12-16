@@ -159,6 +159,7 @@ export function CustomerHistoryDialog({ kind, user, onClose }: CustomerHistoryDi
                       <td>
                         <strong>{entry.machineName || '—'}</strong>
                         {entry.ipAddress ? <small>{entry.ipAddress}</small> : null}
+                        {entry.note ? <small>{entry.note}</small> : null}
                       </td>
                       <td>{formatDateTime(entry.enterDate, entry.enterTime)}</td>
                       <td>{formatDateTime(entry.endDate, entry.endTime)}</td>

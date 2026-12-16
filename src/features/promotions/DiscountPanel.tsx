@@ -114,7 +114,7 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
   return (
     <div className="promo-panel">
       <p className="promo-lead">
-        Đặt giá theo thời gian khách đã chơi, giống form MFC “Giảm giá theo thời gian sử dụng”: đợt <strong>Bắt đầu</strong> là
+        Đặt giá theo thời gian khách đã chơi, giống mục “Giảm giá theo thời gian sử dụng” của giao diện cơ bản: đợt <strong>Bắt đầu</strong> là
         những giờ chơi đầu tiên, các đợt <strong>Tiếp theo</strong> là những giờ kế tiếp. Mỗi dòng: “với N giờ thì giá là bao nhiêu”.
       </p>
 

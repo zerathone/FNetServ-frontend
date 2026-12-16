@@ -348,7 +348,7 @@ export function MachineGroupWorkspace() {
                   : !canModifyPrice
                     ? 'Cần quyền Sửa bảng giá (52) để ghi ma trận.'
                     : source.length >= MAX_GROUPS
-                      ? `MFC giới hạn tối đa ${MAX_GROUPS} nhóm máy.`
+                      ? `Hệ thống giới hạn tối đa ${MAX_GROUPS} nhóm máy.`
                       : userGroupsQuery.isError
                         ? 'Không tải được các bảng giá.'
                         : priceGroups.length === 0
@@ -516,7 +516,7 @@ export function MachineGroupWorkspace() {
       <Dialog
         open={createOpen}
         title="Thêm nhóm máy"
-        description="Nhập giá cho mọi bảng vãng lai và hội viên, tương ứng danh sách giá trên form MFC."
+        description="Nhập giá cho mọi bảng vãng lai và hội viên, tương ứng danh sách giá của giao diện cơ bản."
         size="lg"
         onClose={
           createMutation.isPending
@@ -661,7 +661,7 @@ export function MachineGroupWorkspace() {
           {editing?.anonymPriceAmbiguous ? (
             <InlineAlert tone="warning">
               Nhóm có nhiều bảng giá vãng lai. REST không thể chọn đúng PriceId nên
-              WebUI chỉ lưu tên/mô tả; hãy sửa ma trận giá trong form MFC.
+              WebUI chỉ lưu tên/mô tả; hãy sửa ma trận giá trong giao diện cơ bản.
             </InlineAlert>
           ) : (
             <MoneyInput
@@ -683,7 +683,7 @@ export function MachineGroupWorkspace() {
       <ConfirmAction
         open={zeroConfirmOpen}
         title="Xác nhận ma trận có giá 0 đồng?"
-        description="Form MFC cũng khởi tạo các giá mới bằng 0; cần xác nhận trước khi lưu."
+        description="Giao diện cơ bản cũng khởi tạo các giá mới bằng 0; cần xác nhận trước khi lưu."
         confirmLabel="Tạo với giá 0 đồng"
         pending={createMutation.isPending}
         onCancel={() => setZeroConfirmOpen(false)}

@@ -105,7 +105,7 @@ export function RefundSection({ isAdmin }: { isAdmin: boolean }) {
         title="Đổi thời hạn hoàn tiền?"
         consequences={[
           `Thời hạn hoàn tiền mới: ${Number.isFinite(parsed) ? parsed : '?'} phút${saved === undefined ? '' : ` (hiện tại ${saved} phút)`}.`,
-          'Phiếu thu quá thời hạn mới sẽ bị từ chối hoàn tiền, cả trên máy chủ lẫn giao diện MFC.',
+          'Phiếu thu quá thời hạn mới sẽ bị từ chối hoàn tiền, cả trên máy chủ lẫn giao diện cơ bản.',
           'Thay đổi áp dụng ngay cho các lần hoàn tiền tiếp theo.',
         ]}
         pending={mutation.isPending}

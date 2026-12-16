@@ -3860,7 +3860,7 @@ export function WorkstationWorkspace() {
           </label>
           <InlineAlert tone="info">
             Tin nhắn hiện ngay trên màn hình máy khách đang online; máy ngoại tuyến sẽ báo
-            "offline" trong kết quả. Không hiện lại trong cửa sổ chat MFC của thu ngân.
+            "offline" trong kết quả. Không hiện lại trong cửa sổ chat giao diện cơ bản của thu ngân.
           </InlineAlert>
         </div>
       </Dialog>

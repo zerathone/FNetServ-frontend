@@ -5,7 +5,7 @@ import { getPrinters, deletePrinter, discoverPrinters, getPrinterServices, print
 import { getCafeInfo } from '../api/settings'
 import { printerHtmlTestTemplate, renderPrinterHtml } from '../features/printers/browserHtmlRaster'
 import { pushToast } from '../store/toast'
-import { Button, IconButton, PageHeader, Select, unsavedClass } from '../design-system/components';
+import { Button, Drawer, IconButton, PageHeader, Select, unsavedClass } from '../design-system/components';
 import './printer-settings.css'
 
 const PRINTER_TYPES: Array<{ value: Printer['type']; label: string }> = [
@@ -277,34 +277,47 @@ export function PrinterSettingsPage() {
           )}
         </div>
 
-        {/* Context Action Panel (Sidebar) */}
-        {editingPrinter && (
-          <div style={{ 
-            width: '420px',
-            borderLeft: '1px solid var(--border)', 
-            backgroundColor: 'var(--background)', 
-            padding: '2rem 1.5rem',
-            display: 'flex', 
-            flexDirection: 'column',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
-              <div>
-                <div style={{ fontSize: '0.85em', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem' }}>
-                  {editingPrinter.printerId !== undefined ? 'Chỉnh sửa' : 'Tạo mới'}
-                </div>
-                <h3 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--primary)' }}>
-                  Máy In
-                </h3>
-              </div>
-              <IconButton
-                label="Đóng panel"
-                icon={<X size={20} weight="bold" aria-hidden="true" />}
-                onClick={() => setEditingPrinter(null)}
-              />
-            </div>
-          
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {/* Drawer bên PHẢI (design-system Drawer, portal + ds-drawer-layer justify-items:end) — cùng kiểu các trang khác. */}
+        <Drawer
+          open={Boolean(editingPrinter)}
+          title={editingPrinter?.printerId !== undefined ? 'Chỉnh sửa máy in' : 'Thêm máy in'}
+          onClose={() => setEditingPrinter(null)}
+          footer={
+            editingPrinter ? (
+              <>
+                {editingPrinter.printerId !== undefined && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    style={{ marginRight: 'auto' }}
+                    onClick={() => {
+                      if (confirm('Bạn có chắc muốn xóa máy in này?')) {
+                        deleteMutation.mutate(editingPrinter.printerId!)
+                      }
+                    }}
+                    disabled={deleteMutation.isPending}
+                  >
+                    Xóa máy in này
+                  </Button>
+                )}
+                <Button type="button" variant="secondary" onClick={() => setEditingPrinter(null)}>
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  form="printer-form"
+                  variant="primary"
+                  loading={saveMutation.isPending}
+                  disabled={editingPrinter.printerId !== undefined && servicesQuery.isFetching}
+                >
+                  {editingPrinter.printerId !== undefined ? 'Cập nhật' : 'Thêm mới'}
+                </Button>
+              </>
+            ) : null
+          }
+        >
+          {editingPrinter && (
+            <form id="printer-form" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {/* Gom nhóm [nhãn | ô nhập/chọn] trên 1 khung — cùng kiểu "Loại nhóm" ở trang user-groups. */}
               <div className="ds-input-group">
                 <label className="ds-input-group-separator" htmlFor="printer-name">Tên máy in</label>
@@ -428,40 +441,9 @@ export function PrinterSettingsPage() {
                   ))}
                 </fieldset>
               ) : null}
-            
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '1rem' }}>
-                <div className="printer-drawer__row">
-                  <Button type="button" variant="secondary" block onClick={() => setEditingPrinter(null)}>
-                    Hủy
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    block
-                    loading={saveMutation.isPending}
-                    disabled={editingPrinter.printerId !== undefined && servicesQuery.isFetching}
-                  >
-                    {editingPrinter.printerId !== undefined ? 'Cập nhật' : 'Thêm mới'}
-                  </Button>
-                </div>
-                {editingPrinter.printerId !== undefined && (
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={() => {
-                      if (confirm('Bạn có chắc muốn xóa máy in này?')) {
-                        deleteMutation.mutate(editingPrinter.printerId!)
-                      }
-                    }}
-                    disabled={deleteMutation.isPending}
-                  >
-                    Xóa máy in này
-                  </Button>
-                )}
-              </div>
             </form>
-          </div>
-        )}
+          )}
+        </Drawer>
 
         {showDiscover && (
           <div className="modal-overlay">

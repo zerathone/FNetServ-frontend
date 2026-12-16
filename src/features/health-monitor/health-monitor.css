@@ -659,7 +659,7 @@
   cursor: help;
 }
 
-/* Nhan "Toan man hinh": co chu + icon (khong chi dua vao mau). */
+/* Nhan "Toan man hinh": chi icon khung goc (FrameCorners) -- y nghia nam o tooltip + aria-label. */
 .hm-app__fs {
   flex-shrink: 0;
   display: inline-flex;
@@ -676,9 +676,26 @@
 
 .hm-app__idle {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: 400;
+}
+
+/* >= 16 phut khong thao tac: dong ho dem nguoc + chu, nen canh bao nhat (icon mang mau canh bao, chu giu mau van ban
+   de du tuong phan o ca 3 theme). */
+.hm-app__idle--long {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-surface);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.hm-app__idle--long svg {
+  color: var(--color-warning);
 }
 
 /* "—" cua cot nay canh TRAI (cung canh voi chu); khong dung .hm-empty vi no day sang phai (chung quy tac .hm-updated). */
@@ -734,7 +751,7 @@
   }
 }
 
-/* Dong phu ung dung (cung phong cach .hm-detail): 2 muc "Cac ung dung dang chay khac" + "Dung nhieu nhat N phut qua".
+/* Dong phu ung dung (cung phong cach .hm-detail): danh sach cac ung dung dang chay khac (khong tieu de muc).
    Du lieu tinh theo APP (moi app 1 tieu de = cua so gan nhat). */
 .hm-apps-detail {
   gap: var(--space-3);
@@ -746,28 +763,24 @@
   gap: var(--space-1);
 }
 
-.hm-apps-section__title {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  font-weight: 650;
-}
-
+/* 3 cot VUA KHIT NOI DUNG (khong gian rong ra): tieu de cua so + (so tien trinh) + nhan | xu huong + gio | ten exe tho.
+   Tieu de/exe qua dai thi bi cat "..." (fit-content co tran); cac dong dung SUBGRID cua danh sach de cot thang hang. */
 .hm-apps-list {
-  max-width: 60rem;
+  align-self: flex-start;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: fit-content(26rem) max-content fit-content(16rem);
+  column-gap: var(--space-3);
 }
 
 .hm-apps-item {
   display: grid;
-  /* tieu de cua so (chinh, dam) | ten exe tho (phu, mo) | nhan/so lieu */
-  grid-template-columns: minmax(10rem, 1.6fr) minmax(8rem, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  column-gap: var(--space-3);
   padding: 3px 0;
   border-bottom: 1px solid var(--color-border-subtle);
 }
@@ -776,12 +789,56 @@
   border-bottom: 0;
 }
 
+/* Cot 2: [xu huong] [icon foreground + gio] [icon toan man hinh + gio], canh trai (cot rong vua khit dong dai nhat). */
+.hm-hist__mark {
+  display: inline-flex;
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.hm-hist__meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-hist__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: help;
+}
+
+.hm-hist__stat svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+/* Tieu de cua so: cung mau + font manh voi gia tri CPU/GPU (text-secondary, 400), khong dam. */
 .hm-apps-item__title {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.hm-apps-item__name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-text-primary);
-  font-weight: 600;
+}
+
+/* "(3)" = so tien trinh, di lien sau ten cua so; khong bi cat. */
+.hm-apps-item__count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .hm-apps-item__exe {
@@ -792,28 +849,15 @@
   font-size: var(--font-size-xs);
 }
 
-.hm-apps-item__meta {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  white-space: nowrap;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 .hm-apps-item__tag {
+  flex-shrink: 0;
+  align-self: center;
   padding: 0 var(--space-1);
+  font-size: var(--font-size-xs);
   border-radius: var(--radius-sm);
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);
   font-weight: 600;
-}
-
-.hm-apps-detail__note {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
 }
 
 .hm-apps-detail__warn {

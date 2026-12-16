@@ -259,8 +259,8 @@
 
 .service-recipe__tag .service-recipe__sep {
   flex: none;
+  margin-left: 2px;
   color: var(--color-warning);
-  opacity: 0.75;
 }
 
 .service-recipe__tag .service-recipe__tag-stock {
@@ -269,6 +269,19 @@
   font-size: inherit;
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* Còn hàng bình thường: icon gói hàng + số lượng còn, màu phụ (không báo động). */
+.service-recipe__tag .service-recipe__pkg {
+  flex: none;
+  margin-left: 2px;
+  color: var(--color-text-tertiary, var(--color-text-secondary));
+  opacity: 0.8;
+}
+
+.service-recipe__tag .service-recipe__tag-stock--ok {
+  color: var(--color-text-secondary);
+  font-weight: 600;
 }
 
 .service-recipe__tag.is-inactive {

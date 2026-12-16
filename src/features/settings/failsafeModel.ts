@@ -72,14 +72,14 @@ export type FailsafeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info'
 export function keyStateInfo(keyState: string): { label: string; hint: string; tone: FailsafeTone } {
   if (keyState === 'ok') {
     return {
-      label: 'Khóa định danh máy chủ đã sẵn sàng',
+      label: 'Sẵn sàng',
       hint: 'Máy chủ dùng khóa này để ký tín hiệu gửi cho máy trạm.',
       tone: 'success',
     }
   }
   if (keyState === 'none') {
     return {
-      label: 'Chưa có khóa định danh máy chủ',
+      label: 'Chưa sẵn sàng',
       hint: 'Khóa được tạo tự động khi bật tính năng lần đầu.',
       tone: 'neutral',
     }

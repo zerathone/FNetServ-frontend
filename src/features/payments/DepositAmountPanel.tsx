@@ -249,7 +249,7 @@ export function DepositAmountPanel({
 
           <InlineAlert tone="info">
             Nếu license chưa bật FN1, máy chủ sẽ giữ quyền nhập tay theo hành vi
-            MFC và WebUI sẽ đọc lại trạng thái thực sau khi lưu.
+            của giao diện cơ bản và WebUI sẽ đọc lại trạng thái thực sau khi lưu.
           </InlineAlert>
 
           <div className="deposit-amount__editor-actions">

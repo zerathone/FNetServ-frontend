@@ -3,22 +3,25 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   AppWindow,
   ArrowDown,
-  ArrowsOut,
   ArrowUp,
   CaretDown,
   CaretRight,
   Circuitry,
+  ClockCountdown,
   Cpu,
   Fan,
+  FrameCorners,
   GraphicsCard,
   HardDrive,
   Lightning,
   MagnifyingGlass,
   Memory,
   Network,
+  SelectionForeground,
   Speedometer,
   TextColumns,
   Thermometer,
+  TrendUp,
   Warning,
   WindowsLogo,
   X,
@@ -33,6 +36,7 @@ import {
   type WorkstationRuntime,
 } from '../../api/workstations'
 import { appNameHint } from './appNames'
+import { appsApi } from '../../api/apps'
 import { Button, PageHeader, SearchListButton, StateView, type StatusTone } from '../../design-system/components'
 
 const HM_PC_LIST_ID = 'hm-pc-options'
@@ -607,6 +611,8 @@ function PollSteps({
 // qua han: o hien "—", khong co nut mo rong.
 const APPS_STALE_MS = 7 * 60_000
 const APP_IDLE_SHOW_SEC = 60
+// Khong thao tac tu 16 phut tro len: doi sang bieu tuong dong ho dem nguoc + thoi gian (user chot 2026-12-15).
+const APP_IDLE_LONG_SEC = 16 * 60
 // `exe` / `title` la chuoi DO KHACH DIEU KHIEN (ten cua so): chi render bang text React, khong innerHTML.
 
 type ActiveApps =
@@ -635,9 +641,38 @@ function formatSeconds(totalSec: number): string {
   return restMin ? `${h} giờ ${restMin} phút` : `${h} giờ`
 }
 
+/** Viet tat: "4ph" / "1h 5ph" / "55s" -- du 1 phut thi bo giay le, chua du 1 phut moi tinh giay. */
+function formatShort(totalSec: number): string {
+  const s = Number.isFinite(totalSec) ? Math.max(0, Math.round(totalSec)) : 0
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}ph`
+  const h = Math.floor(m / 60)
+  const restMin = m % 60
+  return restMin ? `${h}h ${restMin}ph` : `${h}h`
+}
+
 /** "Không thao tác N phút" (làm tròn xuống phút; chỉ gọi khi idleSec >= APP_IDLE_SHOW_SEC). */
-function idleText(idleSec: number, suffix = ''): string {
-  return `Không thao tác ${formatSeconds(Math.floor(idleSec / 60) * 60)}${suffix}`
+function idleText(idleSec: number): string {
+  return `Không thao tác ${formatSeconds(Math.floor(idleSec / 60) * 60)}`
+}
+
+/** Thoi gian khong thao tac ben canh cua so dang dung: bieu tuong dong ho dem nguoc + "N phut" (khong viet chu
+    "Khong thao tac" -- y nghia nam o bieu tuong + tooltip/aria-label). Tu 16 phut tro len: nen canh bao de nhan ra
+    may bo quen. Dung chung cho dong co cua so lan dong "man hinh cho". */
+function IdleLabel({ idleSec }: { idleSec: number }) {
+  const long = idleSec >= APP_IDLE_LONG_SEC
+  const minutes = formatSeconds(Math.floor(idleSec / 60) * 60)
+  return (
+    <span
+      className={`hm-app__idle${long ? ' hm-app__idle--long' : ''}`}
+      title={idleText(idleSec)}
+      aria-label={idleText(idleSec)}
+    >
+      <ClockCountdown size={13} weight="bold" aria-hidden="true" />
+      {minutes}
+    </span>
+  )
 }
 
 // Du lieu tu may tram (qua Server) co the thieu truong / sai kieu (hwm moi hon, loi nen tang...). Chi render
@@ -664,9 +699,49 @@ function hasForeground(apps: WorkstationAppActivity): apps is WorkstationAppActi
 // Quy uoc hien thi (user chot 2026-12-14): TIEU DE CUA SO la du kien chinh xac nhat -> dong chinh (dam). Tieu de
 // rong/thieu -> dong chinh la TEN EXE THO. Ten exe tho (du kien that) la dong phu nho/mo. "Exe nay la game gi" chi
 // la SUY DOAN -> chi hien qua tooltip tren phan ten exe, kem nhan "Goi y theo ten tep", khong bao gio la dong chinh.
-function appLabels(exe: string, title: unknown): { primary: string; secondary: string | null } {
+//
+// Ngoai le (user chot 2026-12-16): exe trung ten voi ung dung he sinh thai san pham (Chinh sach ung dung -> Cho phep,
+// addedBy = 1) la whitelist he thong -> KHONG hien ten exe (ca dong phu lan tooltip). Co tieu de -> chi hien tieu de;
+// khong co tieu de -> khong con gi de hien (primary = '') -> noi goi phai bo dong / coi nhu khong co cua so.
+function appLabels(
+  exe: string,
+  title: unknown,
+  systemExes?: ReadonlySet<string>,
+): { primary: string; secondary: string | null; primaryIsExe: boolean } {
   const t = text(title).trim()
-  return t ? { primary: t, secondary: exe } : { primary: exe, secondary: null }
+  if (isSystemExe(exe, systemExes)) return { primary: t, secondary: null, primaryIsExe: false }
+  return t ? { primary: t, secondary: exe, primaryIsExe: false } : { primary: exe, secondary: null, primaryIsExe: true }
+}
+
+/** Ten trong whitelist he thong (danh sach Cho phep, addedBy = 1), chu thuong. Ten co the luu co / khong co ".exe" ->
+    them ca 2 dang. Loi tai / khong du quyen -> tap rong (hien nhu cu, khong chan trang). Cung queryKey voi trang
+    Chinh sach ung dung nen react-query dung chung 1 lan tai. */
+function useSystemExes(): ReadonlySet<string> {
+  const query = useQuery({
+    queryKey: ['apps', 'allow'],
+    queryFn: () => appsApi.getList('allow'),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  const entries = query.data
+  return useMemo(() => {
+    const set = new Set<string>()
+    if (!Array.isArray(entries)) return set
+    for (const entry of entries) {
+      if (!entry || entry.addedBy !== 1 || typeof entry.name !== 'string') continue
+      const name = entry.name.trim().toLowerCase()
+      if (!name) continue
+      set.add(name)
+      set.add(name.endsWith('.exe') ? name.slice(0, -4) : `${name}.exe`)
+    }
+    return set
+  }, [entries])
+}
+
+function isSystemExe(exe: unknown, systemExes?: ReadonlySet<string>): boolean {
+  if (!systemExes || systemExes.size === 0 || typeof exe !== 'string') return false
+  const key = exe.trim().toLowerCase()
+  return key !== '' && systemExes.has(key)
 }
 
 /** Tooltip cho phan ten exe: exe tho (+ goi y theo ten tep neu exe co trong bang). */
@@ -675,19 +750,42 @@ function exeTooltip(exe: string): string {
   return hint ? `${exe}\nGợi ý theo tên tệp (chỉ là suy đoán): ${hint}` : exe
 }
 
-/** 2 o dau cua 1 dong trong dong phu (luoi 3 cot: tieu de | exe | meta): tieu de cua so (dam; rong -> exe tho) va
-    ten exe tho (nho, mo; trong khi tieu de rong de khong lap lai). Goi y ten app chi o tooltip. */
-function AppRowIdentity({ exe, title }: { exe: string; title: unknown }) {
-  const { primary, secondary } = appLabels(exe, title)
-  const hinted = appNameHint(secondary ?? primary) !== null
+/** 3 o cua 1 dong trong dong phu (luoi 3 cot: tieu de | cot trang thai/so lieu | exe): tieu de cua so (rong -> exe tho),
+    cot 2 = `stats` (xu huong + gio foreground + gio toan man hinh), ten exe tho (nho, mo; trong khi tieu de rong de
+    khong lap lai). Goi y ten app chi o tooltip. */
+function AppRowIdentity({
+  exe,
+  title,
+  processCount = 0,
+  tags,
+  stats,
+}: {
+  exe: string
+  title: unknown
+  processCount?: number
+  /** Nhan trang thai (Thu nho, N cua so...) -- dat lien sau ten cua so (va "(3)"), khong bi cat. */
+  tags?: ReactNode
+  /** Cot thu 2 (giua ten cua so va ten exe). */
+  stats?: ReactNode
+}) {
+  const systemExes = useSystemExes()
+  const { primary, secondary, primaryIsExe } = appLabels(exe, title, systemExes)
+  const hinted = appNameHint(secondary ?? (primaryIsExe ? primary : '')) !== null
+  // So tien trinh di chung ten cua so, vd "GameMenu (3)" -- luon hien khi co du lieu (>= 1), ke ca "(1)"; ten bi cat
+  // "..." thi so van con. Cac nhan trang thai (tags) dat SAU so nay.
+  const count = Number.isFinite(processCount) && processCount >= 1 ? Math.floor(processCount) : 0
+  const label = primaryIsExe ? exeTooltip(primary) : primary
   return (
     <>
       <span
-        className={`hm-apps-item__title${secondary === null && hinted ? ' hm-hint' : ''}`}
-        title={secondary === null ? exeTooltip(primary) : primary}
+        className={`hm-apps-item__title${primaryIsExe && hinted ? ' hm-hint' : ''}`}
+        title={count ? `${label}\n${count} tiến trình` : label}
       >
-        {primary}
+        <span className="hm-apps-item__name">{primary}</span>
+        {count ? <span className="hm-apps-item__count">({count})</span> : null}
+        {tags}
       </span>
+      <span className="hm-hist__meta">{stats}</span>
       <span
         className={`hm-apps-item__exe${secondary !== null && hinted ? ' hm-hint' : ''}`}
         title={secondary !== null ? exeTooltip(secondary) : undefined}
@@ -712,6 +810,7 @@ function ActiveAppCell({
   expanded: boolean
   onToggle: () => void
 }) {
+  const systemExes = useSystemExes()
   if (activity.state === 'none') return <span className="hm-app__none">{NO_DATA}</span>
   if (activity.state === 'stale') {
     const when = activity.updatedAtSec ? new Date(activity.updatedAtSec * 1000).toLocaleString('vi-VN') : null
@@ -723,7 +822,9 @@ function ActiveAppCell({
   }
   const { apps } = activity
   const idle = Number.isFinite(apps.idleSec) && apps.idleSec >= APP_IDLE_SHOW_SEC ? apps.idleSec : null
-  const labels = hasForeground(apps) ? appLabels(apps.foreground.exe, apps.foreground.title) : null
+  const fgLabels = hasForeground(apps) ? appLabels(apps.foreground.exe, apps.foreground.title, systemExes) : null
+  // Whitelist he thong khong tieu de -> khong con gi de hien -> coi nhu khong co cua so dang dung.
+  const labels = fgLabels && fgLabels.primary !== '' ? fgLabels : null
   const fullscreen = hasForeground(apps) && !!apps.foreground.fullscreen
   return (
     <span className="hm-app">
@@ -732,15 +833,14 @@ function ActiveAppCell({
           <>
             <span className="hm-app__line">
               <strong
-                className={`hm-app__name${labels.secondary === null && appNameHint(labels.primary) ? ' hm-hint' : ''}`}
-                title={labels.secondary === null ? exeTooltip(labels.primary) : labels.primary}
+                className={`hm-app__name${labels.primaryIsExe && appNameHint(labels.primary) ? ' hm-hint' : ''}`}
+                title={labels.primaryIsExe ? exeTooltip(labels.primary) : labels.primary}
               >
                 {labels.primary}
               </strong>
               {fullscreen ? (
-                <span className="hm-app__fs" title="Cửa sổ đang chiếm toàn màn hình">
-                  <ArrowsOut size={11} weight="bold" aria-hidden="true" />
-                  Toàn màn hình
+                <span className="hm-app__fs" title="Toàn màn hình" aria-label="Toàn màn hình">
+                  <FrameCorners size={13} weight="bold" aria-hidden="true" />
                 </span>
               ) : null}
             </span>
@@ -754,7 +854,7 @@ function ActiveAppCell({
                     {labels.secondary}
                   </span>
                 ) : null}
-                {idle !== null ? <span className="hm-app__idle">{idleText(idle)}</span> : null}
+                {idle !== null ? <IdleLabel idleSec={idle} /> : null}
               </span>
             ) : null}
           </>
@@ -763,7 +863,7 @@ function ActiveAppCell({
             <span className="hm-app__none" title="Đang ở màn hình chờ hoặc cửa sổ của phần mềm quản lý">
               {NO_DATA}
             </span>
-            {idle !== null ? <span className="hm-app__idle">{idleText(idle)}</span> : null}
+            {idle !== null ? <IdleLabel idleSec={idle} /> : null}
           </span>
         )}
       </span>
@@ -781,11 +881,76 @@ function ActiveAppCell({
   )
 }
 
+type ListItem = NonNullable<WorkstationAppActivity['list']>[number]
+type HistoryItem = NonNullable<NonNullable<WorkstationAppActivity['history']>['top']>[number]
+
+interface AppRow {
+  key: string
+  exe: string
+  title: unknown
+  processCount: number
+  windowCount: number
+  /** null = khong co so lieu "dung nhieu nhat" cho app nay. */
+  seconds: number | null
+  fullscreenSeconds: number
+}
+
+/** Gop danh sach app dang chay (theo exe) voi "dung nhieu nhat" (theo (exe, tieu de)) THANH 1 DONG / app: cung exe thi
+    cong giay; app co o lich su ma khong con trong danh sach (da dong / la app dang dung) -> dong rieng, tieu de = cua so
+    dung nhieu nhat cua no. exe rong (PID da tai dung) -> gop theo tieu de. */
+function mergeAppRows(list: ListItem[], history: HistoryItem[]): AppRow[] {
+  const keyOf = (exe: string, title: unknown) => (exe.trim() ? exe.trim().toLowerCase() : `\0${text(title)}`)
+  const agg = new Map<string, { exe: string; title: unknown; best: number; seconds: number; fullscreenSeconds: number }>()
+  for (const h of history) {
+    const k = keyOf(h.exe, h.title)
+    const sec = Number.isFinite(h.seconds) ? Math.max(0, h.seconds) : 0
+    const fs = Number.isFinite(h.fullscreenSeconds) ? Math.max(0, h.fullscreenSeconds) : 0
+    const cur = agg.get(k)
+    if (!cur) agg.set(k, { exe: h.exe, title: h.title, best: sec, seconds: sec, fullscreenSeconds: fs })
+    else {
+      cur.seconds += sec
+      cur.fullscreenSeconds += fs
+      if (sec > cur.best) {
+        cur.best = sec
+        cur.title = h.title
+      }
+    }
+  }
+  const rows: AppRow[] = list.map((item, index) => {
+    const k = keyOf(item.exe, item.title)
+    const h = agg.get(k)
+    agg.delete(k) // da gop -> khong tao lai dong rieng
+    return {
+      key: `l-${index}-${item.exe}`,
+      exe: item.exe,
+      title: item.title,
+      processCount: item.processCount,
+      windowCount: item.windowCount,
+      seconds: h ? h.seconds : null,
+      fullscreenSeconds: h ? h.fullscreenSeconds : 0,
+    }
+  })
+  let n = 0
+  for (const h of agg.values()) {
+    rows.push({
+      key: `h-${n++}-${h.exe}`,
+      exe: h.exe,
+      title: h.title,
+      processCount: 0,
+      windowCount: 0,
+      seconds: h.seconds,
+      fullscreenSeconds: h.fullscreenSeconds,
+    })
+  }
+  return rows
+}
+
 /** Dong phu duoi dong may: app con lai + "Dung nhieu nhat N phut qua". Tai LUOI ban day du cua DUNG may nay
     (/workstations/hardware?hostName=) -- chi khi dong duoc mo (component chi mount luc mo). `updatedAtSec` nam
     trong queryKey: /hardware/all co du lieu moi -> tu tai lai, khong poll rieng. Giu du lieu cu luc doi key
     (keepPreviousData) de dong phu khong nhay "Dang tai". */
 function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAtSec: number | null }) {
+  const systemExes = useSystemExes()
   const query = useQuery({
     queryKey: ['workstation-hardware', hostName, updatedAtSec],
     queryFn: () => getWorkstationHardware(hostName),
@@ -811,54 +976,66 @@ function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAt
     const others = validAppItems<NonNullable<WorkstationAppActivity['list']>[number]>(apps.list).filter(
       (item) => fgExe === null || item.exe.trim().toLowerCase() !== fgExe,
     )
-    const historyTop = validAppItems<NonNullable<NonNullable<WorkstationAppActivity['history']>['top']>[number]>(
-      apps.history?.top,
+    const historyTop = validAppItems<HistoryItem>(apps.history?.top)
+    // windowSec = 0 / top rong (hwm gui lich su rong) = khong co du lieu -> khong dong nao co so giay.
+    const history = apps.history && apps.history.windowSec > 0 && historyTop.length > 0 ? apps.history : null
+    const historyLabel = history ? `Dùng nhiều nhất ${Math.max(1, Math.round(history.windowSec / 60))} phút qua` : ''
+    // Whitelist he thong khong co tieu de -> khong con gi de hien (khong lo ten exe) -> bo dong.
+    const rows = mergeAppRows(others, history ? historyTop : []).filter(
+      (row) => !isSystemExe(row.exe, systemExes) || text(row.title).trim() !== '',
     )
-    // windowSec = 0 / top rong (hwm gui lich su rong) = khong co du lieu -> an ca phan.
-    const history =
-      apps.history && apps.history.windowSec > 0 && historyTop.length > 0 ? apps.history : null
     body = (
       <>
         <section className="hm-apps-section">
-          <p className="hm-apps-section__title">Các ứng dụng đang chạy khác</p>
-          {others.length === 0 ? (
+          {rows.length === 0 ? (
             <span className="hm-detail__empty">Không có ứng dụng nào khác</span>
           ) : (
             <ul className="hm-apps-list">
-              {others.map((item, index) => (
-                <li key={`${item.exe}-${index}`} className="hm-apps-item">
-                  <AppRowIdentity exe={item.exe} title={item.title} />
-                  <span className="hm-apps-item__meta">
-                    {item.windowCount > 1 ? <span>{item.windowCount} cửa sổ</span> : null}
-                    {item.processCount > 0 ? <span>{item.processCount} tiến trình</span> : null}
-                    {item.minimized ? <span className="hm-apps-item__tag">Thu nhỏ</span> : null}
-                  </span>
+              {rows.map((row) => (
+                <li key={row.key} className="hm-apps-item">
+                  <AppRowIdentity
+                    exe={row.exe}
+                    title={row.title}
+                    processCount={row.processCount}
+                    tags={
+                      <>
+                        {row.windowCount > 1 ? <span className="hm-apps-item__tag">{row.windowCount} cửa sổ</span> : null}
+                      </>
+                    }
+                    // Cot 2 (truoc ten exe): xu huong (dung nhieu nhat N phut qua) + gio o foreground + gio toan man hinh.
+                    stats={
+                      row.seconds !== null ? (
+                        <>
+                          <span className="hm-hist__mark" title={historyLabel} aria-label={historyLabel}>
+                            <TrendUp size={13} weight="bold" aria-hidden="true" />
+                          </span>
+                          <span
+                            className="hm-hist__stat"
+                            title={`Ở phía trước (foreground): ${formatSeconds(row.seconds)}`}
+                            aria-label={`Ở phía trước: ${formatSeconds(row.seconds)}`}
+                          >
+                            <SelectionForeground size={13} weight="bold" aria-hidden="true" />
+                            {formatShort(row.seconds)}
+                          </span>
+                          {row.fullscreenSeconds > 0 ? (
+                            <span
+                              className="hm-hist__stat"
+                              title={`Toàn màn hình: ${formatSeconds(row.fullscreenSeconds)}`}
+                              aria-label={`Toàn màn hình: ${formatSeconds(row.fullscreenSeconds)}`}
+                            >
+                              <FrameCorners size={13} weight="bold" aria-hidden="true" />
+                              {formatShort(row.fullscreenSeconds)}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : null
+                    }
+                  />
                 </li>
               ))}
             </ul>
           )}
         </section>
-        {history ? (
-          <section className="hm-apps-section">
-            <p className="hm-apps-section__title">Dùng nhiều nhất {Math.max(1, Math.round(history.windowSec / 60))} phút qua</p>
-            <ul className="hm-apps-list">
-              {historyTop.map((item, index) => (
-                <li key={`${item.exe}-${index}`} className="hm-apps-item">
-                  <AppRowIdentity exe={item.exe} title={item.title} />
-                  <span className="hm-apps-item__meta">
-                    <span>{formatSeconds(item.seconds)}</span>
-                    {item.fullscreenSeconds > 0 ? <span>toàn màn hình {formatSeconds(item.fullscreenSeconds)}</span> : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {history.idleSec >= APP_IDLE_SHOW_SEC ? (
-              <span className="hm-apps-detail__note">
-                {idleText(history.idleSec, ` trong ${Math.max(1, Math.round(history.windowSec / 60))} phút qua`)}
-              </span>
-            ) : null}
-          </section>
-        ) : null}
         {text(apps.diagError) ? (
           <span className="hm-apps-detail__warn">
             <Warning size={14} weight="fill" aria-hidden="true" />
@@ -879,7 +1056,6 @@ function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAt
   return (
     <div className="hm-detail hm-apps-detail" role="region" aria-label={`Ứng dụng của ${hostName}`}>
       {body}
-      <span className="hm-apps-detail__note">Cập nhật khoảng 3,5 phút/lần</span>
     </div>
   )
 }

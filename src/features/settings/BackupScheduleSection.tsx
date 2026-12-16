@@ -118,8 +118,8 @@ export function BackupScheduleSection({ isAdmin }: { isAdmin: boolean }) {
       ) : (
         <>
           <InlineAlert tone="info">
-            Bản sao chỉ chép đầy đủ khi cơ sở dữ liệu dùng định dạng MyISAM. Nếu về sau chuyển sang MySQL 8 với InnoDB,
-            bản sao theo cách này sẽ không đầy đủ.
+            Bản sao được tạo bằng cách chép trực tiếp tệp dữ liệu của máy chủ. Nếu sau này thay đổi hoặc nâng cấp hệ quản trị cơ sở dữ liệu,
+            hãy kiểm tra lại bản sao có còn đầy đủ hay không.
           </InlineAlert>
           {data.type === 3 && data.day === null ? (
             <InlineAlert tone="warning">
