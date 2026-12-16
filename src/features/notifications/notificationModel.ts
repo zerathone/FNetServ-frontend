@@ -45,6 +45,8 @@ export type TimelineEvent = {
   atMs: number
   label: string
   tone: TimelineTone
+  /** Dòng phụ dưới nhãn, vd ghi chú nhật ký "Dùng combo <tài khoản combo>". */
+  note?: string
 }
 
 type SystemLogRow = {
@@ -54,6 +56,8 @@ type SystemLogRow = {
   enterDate: string
   enterTime: string
   status: string
+  /** Cột Note của SystemLogTb (vd "Dùng combo CBNGAY36" khi hội viên chuyển sang combo). Server cũ có thể không trả. */
+  note?: string
 }
 
 function logTone(status: string): TimelineTone {
@@ -101,11 +105,13 @@ export function logEventsForHost(hostName: string, rows: SystemLogRow[]): Timeli
     if (row.machineName.toLowerCase() !== host) continue
     const atMs = parseLogTime(row.enterDate, row.enterTime)
     if (atMs === null || !row.status) continue
+    const note = row.note?.trim()
     events.push({
       id: `log_${row.id}`,
       atMs,
       label: row.userName ? `${row.status} · ${row.userName}` : row.status,
       tone: logTone(row.status),
+      ...(note ? { note } : {}),
     })
   }
   return events.sort((left, right) => left.atMs - right.atMs || left.id.localeCompare(right.id))

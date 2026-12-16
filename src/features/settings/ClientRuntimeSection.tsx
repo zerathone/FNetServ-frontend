@@ -167,9 +167,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
               label="Giám sát phần cứng máy trạm"
               description={
                 <>
-                  Máy trạm gửi nhiệt độ, CPU, bộ nhớ về trang Theo dõi hoạt động. Tắt có hiệu lực sau khoảng 3,5 phút kể
-                  từ khi máy trạm nhận cấu hình; bật lại cần khởi động lại phần mềm máy trạm. Ngoài ra, bật ở đây chưa
-                  chắc chạy: máy trạm còn cần cờ cục bộ trên chính máy đó (khóa cấu hình REG_HWM = 1).
+                  Máy trạm gửi nhiệt độ, CPU, bộ nhớ về trang Theo dõi hoạt động.
                   <br />
                   {CLIENT_APPLY_NOTE}
                 </>

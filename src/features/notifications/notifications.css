@@ -375,6 +375,26 @@
   overflow-wrap: anywhere;
 }
 
+/* Ghi chú (vd "Dùng combo …"): dòng thứ 2, chỉ ở cột nội dung. */
+.notification-timeline__note {
+  grid-column: 3;
+  margin-top: -0.15rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* Dòng có ghi chú cao 2 dòng chữ: giữ chấm + đường nối ở giữa DÒNG ĐẦU thay vì giữa cả hàng. */
+.notification-timeline__row--has-note .notification-timeline__dot {
+  align-self: start;
+  margin-top: calc(0.5lh - 0.275rem);
+}
+
+.notification-timeline__row--has-note:not(:last-child)::after {
+  top: calc(0.3rem + 0.5lh);
+  bottom: calc(-0.3rem - 0.5lh);
+}
+
 .notification-item__actions {
   display: flex;
   flex-wrap: wrap;

@@ -17,10 +17,16 @@ export function EventTimeline({ events }: { events: TimelineEvent[] }) {
   return (
     <ol className="notification-timeline">
       {events.map((event) => (
-        <li key={event.id} className={`notification-timeline__row notification-timeline__row--${event.tone}`}>
+        <li
+          key={event.id}
+          className={`notification-timeline__row notification-timeline__row--${event.tone}${
+            event.note ? ' notification-timeline__row--has-note' : ''
+          }`}
+        >
           <time dateTime={new Date(event.atMs).toISOString()}>{clockTime(event.atMs)}</time>
           <span className="notification-timeline__dot" aria-hidden="true" />
           <span className="notification-timeline__text">{event.label}</span>
+          {event.note ? <small className="notification-timeline__note">{event.note}</small> : null}
         </li>
       ))}
     </ol>
