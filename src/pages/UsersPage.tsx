@@ -11,7 +11,7 @@ import {
   UserPlus,
   X,
 } from '@phosphor-icons/react'
-import { getComboCards, getUsers, usersApi, type UserAccount, type UserSearchField } from '../api/users'
+import { getComboCards, getUserCounts, getUsers, usersApi, type UserAccount, type UserSearchField } from '../api/users'
 import {
   Button,
   ConfirmAction,
@@ -24,8 +24,12 @@ import {
   PageHeader,
   RefreshButton,
   Select,
+  StatusBadge,
 } from '../design-system/components'
 import { AutoGenerateMemberDialog } from '../features/customers/AutoGenerateMemberDialog'
+import { BirthdayFilter, type BirthdayChoice } from '../features/customers/BirthdayFilter'
+import { birthdayMonthOptions } from '../features/customers/birthdayModel'
+import { ComboCardInspector } from '../features/customers/ComboCardInspector'
 import { ComboCardTable } from '../features/customers/ComboCardTable'
 import { comboCardToSeed } from '../features/customers/comboCardModel'
 import { CreateUserDialog } from '../features/customers/CreateUserDialog'
@@ -59,6 +63,7 @@ import {
 } from '../features/payments/depositModel'
 import { fingerprintIntent, useIdempotentIntent } from '../lib/idempotency'
 import { invalidateMoneyQueries } from '../lib/fintechQueries'
+import { getBrowserPreferences, updateBrowserPreferences } from '../preferences/preferenceStore'
 import { useAuthStore } from '../store/auth'
 import { pushToast } from '../store/toast'
 import '../features/customers/customers.css'
@@ -183,6 +188,16 @@ function columnDisplay(user: UserAccount, col: CustomerColumn) {
   }
 }
 
+/** Cột hiển thị lưu chung với trang Tài khoản (`/users`) — cùng một tùy chọn trình duyệt. */
+function readVisibleColumns(): CustomerColumn[] {
+  const valid = new Set(CUSTOMER_COLUMNS.map((col) => col.id))
+  const saved = getBrowserPreferences().customerColumns ?? []
+  const optional = saved.filter((id): id is CustomerColumn => valid.has(id as CustomerColumn))
+  return Array.from(
+    new Set<CustomerColumn>(['userName', 'name', ...(optional.length ? optional : DEFAULT_COLUMNS)]),
+  )
+}
+
 type UserType = 'member' | 'staff' | 'combo'
 
 export function UsersPage() {
@@ -202,6 +217,9 @@ export function UsersPage() {
   // `searchField` PHẢI nằm trong queryKey: thiếu nó thì đổi trường tìm sẽ ăn cache của
   // trường trước → hiển thị kết quả sai mà không có lỗi nào báo.
   const [searchField, setSearchField] = useState<UserSearchField>('username')
+  // Bộ lọc sinh nhật gộp: `birthdayChoice` = đang CHỌN gì ('week' hoặc số tháng 1..12), `birthdayActive` = có đang lọc danh sách không.
+  const [birthdayChoice, setBirthdayChoice] = useState<BirthdayChoice>('week')
+  const [birthdayActive, setBirthdayActive] = useState(false)
   const [page, setPage] = useState(0)
   const limit = 50
 
@@ -215,9 +233,11 @@ export function UsersPage() {
   }, [routeSearch])
 
   // ── Sort + Column state ─────────────────────────────────────────────────────
-  const [sortColumn, setSortColumn] = useState<CustomerColumn>('userName')
+  // null = thứ tự server: hội viên mới tạo gần nhất lên đầu (UserId giảm dần), phân trang cũng theo thứ tự này.
+  const [sortColumn, setSortColumn] = useState<CustomerColumn | null>(null)
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
-  const [visibleColumns] = useState<CustomerColumn[]>(DEFAULT_COLUMNS)
+  const [visibleColumns, setVisibleColumns] = useState<CustomerColumn[]>(readVisibleColumns)
+  const [columnMenuOpen, setColumnMenuOpen] = useState(false)
 
   // ── Legacy-only feature modals ──────────────────────────────────────────────
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false)
@@ -307,8 +327,15 @@ export function UsersPage() {
 
   // ── Queries ─────────────────────────────────────────────────────────────────
   const isAdvMode = advFilter !== null
+  // Chip "Sinh nhật tuần này / tháng N": lọc ở server (cả phân trang) — chỉ có nghĩa với hội viên/nhân viên, và chỉ ở chế độ tìm nhanh.
+  const birthdayFilter =
+    birthdayActive && activeTab !== 'combo' && !isAdvMode
+      ? birthdayChoice === 'week' ? ('week' as const) : ('month' as const)
+      : undefined
+  const birthdayMonthArg = typeof birthdayChoice === 'number' ? birthdayChoice : undefined
   const quickQuery = useQuery({
-    queryKey: ['users', activeTab, page, searchQuery, searchField],
+    // `searchField` và `birthdayFilter` PHẢI nằm trong queryKey (xem ghi chú ở searchField).
+    queryKey: ['users', activeTab, page, searchQuery, searchField, birthdayFilter ?? '', birthdayFilter === 'month' ? (birthdayMonthArg ?? 0) : 0],
     queryFn: () =>
       getUsers(
         activeTab,
@@ -316,9 +343,28 @@ export function UsersPage() {
         page * limit,
         searchQuery || undefined,
         activeTab === 'member' ? searchField : undefined,
+        birthdayFilter,
+        birthdayFilter === 'month' ? birthdayMonthArg : undefined,
       ),
     enabled: !isAdvMode && activeTab !== 'combo',
   })
+
+  // Badge tổng số trên tab + số sinh nhật: MỘT request nhẹ cho cả 3 tab. Key nằm dưới ['users'] ⇒ thêm/xóa/đổi tài khoản
+  // vốn đã invalidate ['users'] sẽ tự làm mới số. Server cũ chưa có /users/counts ⇒ lỗi âm thầm, badge ẩn.
+  const countsQuery = useQuery({
+    queryKey: ['users', 'counts'],
+    queryFn: getUserCounts,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const birthdayWeekCount = activeTab === 'combo' ? 0 : (countsQuery.data?.birthdayWeek?.[activeTab] ?? 0)
+  // Dropdown tháng: bắt đầu từ tháng hiện tại (của máy chủ), tăng dần 12 tháng; mỗi tháng kèm số tài khoản của tab đang xem.
+  const birthdayMonths = countsQuery.data?.birthdayMonths
+  const birthdayMonthOptionList = useMemo(
+    () => birthdayMonthOptions(birthdayMonths?.current ?? 0, activeTab === 'combo' ? undefined : birthdayMonths?.[activeTab]),
+    [birthdayMonths, activeTab],
+  )
 
   // Tab Thẻ Combo: dữ liệu khác hội viên (hạn dùng, khung giờ, máy) ⇒ API + bảng riêng, cột như MFC.
   const isComboTab = activeTab === 'combo'
@@ -327,7 +373,7 @@ export function UsersPage() {
     queryFn: () => getComboCards(limit, page * limit, searchQuery || undefined),
     enabled: isComboTab && !isAdvMode,
   })
-  const comboRows = comboQuery.data?.items ?? []
+  const comboRows = useMemo(() => comboQuery.data?.items ?? [], [comboQuery.data])
 
   // Query nâng cao có thể quét toàn bảng PaymentTb (LAPSE) và giữ khoá MyISAM chặn luồng ghi tiền:
   // chỉ chạy khi bấm "Tìm"/đổi trang; không refetch khi focus/mount, không retry, cache 60s.
@@ -345,6 +391,7 @@ export function UsersPage() {
   const activeQuery = isAdvMode ? advQuery : quickQuery
   const { data, isLoading: baseLoading, isError: baseError, error: baseErrorValue } = activeQuery
   const isLoading = isComboTab ? comboQuery.isLoading : baseLoading
+  const isFetching = isComboTab ? comboQuery.isFetching : activeQuery.isFetching
   const isError = isComboTab ? comboQuery.isError : baseError
   const error = isComboTab ? comboQuery.error : baseErrorValue
   const advTotal = advQuery.data?.total ?? 0
@@ -362,11 +409,15 @@ export function UsersPage() {
           ? 'Cần ít nhất một điều kiện lọc (sắp xếp không tính).'
           : null
 
-  const users = isComboTab ? [] : (data?.items ?? [])
+  const users = useMemo(() => (isComboTab ? [] : (data?.items ?? [])), [isComboTab, data])
   const listCount = isComboTab ? comboRows.length : users.length
 
-  // Sync selected user: nếu list refetch thì selected nhận object mới (số dư cập nhật)
-  const selected = users.find((u) => u.userId === selectedSeed?.userId) ?? selectedSeed
+  // Sync selected user: nếu list refetch thì selected nhận object mới (số dư cập nhật).
+  // Thẻ combo: lấy hàng mới nhất từ danh sách (tên đăng nhập/ghi chú đổi sau khi sửa tài khoản phải cập nhật theo).
+  const selectedComboRow = isComboTab ? comboRows.find((row) => row.userId === selectedSeed?.userId) : undefined
+  const selected =
+    (selectedComboRow ? comboCardToSeed(selectedComboRow) : users.find((u) => u.userId === selectedSeed?.userId)) ??
+    selectedSeed
 
   const recipientResults = useQuery({
     queryKey: ['users', 'member', 'transfer-recipient', recipientQuery],
@@ -388,20 +439,35 @@ export function UsersPage() {
     [visibleColumns, isAdvMode, advFilter, activeTab],
   )
 
+  // Cột áp dụng cho tab đang xem: nhân viên bỏ cột ví/nhóm (cả ở bảng lẫn menu "Cột hiển thị").
+  const tabColumns = useMemo(
+    () =>
+      activeTab === 'staff'
+        ? CUSTOMER_COLUMNS.filter((col) => !STAFF_HIDDEN_COLUMNS.includes(col.id))
+        : CUSTOMER_COLUMNS,
+    [activeTab],
+  )
+
   const sortedUsers = useMemo(() => {
     // Nâng cao: giữ NGUYÊN thứ tự server (sắp xếp toàn cục theo đã nạp/còn lại); sort client chỉ
     // xáo trong 1 trang và che mất thứ tự đó.
     if (isAdvMode) return users
     const direction = sortDirection === 'asc' ? 1 : -1
-    // Cột đang sắp xếp bị ẩn (vd chuyển sang tab Nhân viên) ⇒ quay về Tên đăng nhập, không xếp theo cột không nhìn thấy.
-    const sortBy: CustomerColumn = displayedColumns.some((c) => c.id === sortColumn) ? sortColumn : 'userName'
+    // Chưa chọn cột (hoặc cột đang sắp xếp bị ẩn, vd chuyển sang tab Nhân viên):
+    //  - Hội viên: giữ thứ tự server (mới tạo gần nhất trước) — sắp xếp phía client chỉ trong 1 trang sẽ làm lệch phân trang.
+    //  - Nhân viên: server không có thứ tự ổn định ⇒ Tên đăng nhập tăng dần.
+    const sortBy: CustomerColumn | null =
+      sortColumn && displayedColumns.some((c) => c.id === sortColumn)
+        ? sortColumn
+        : activeTab === 'staff' ? 'userName' : null
+    if (!sortBy) return users
     return [...users].sort((a, b) => {
       const av = columnValue(a, sortBy)
       const bv = columnValue(b, sortBy)
       if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * direction
       return String(av).localeCompare(String(bv), 'vi', { numeric: true, sensitivity: 'base' }) * direction
     })
-  }, [users, sortColumn, sortDirection, isAdvMode, displayedColumns])
+  }, [users, sortColumn, sortDirection, isAdvMode, displayedColumns, activeTab])
 
   const tableGridStyle = useMemo(
     () => ({ '--customer-table-columns': displayedColumns.map((c) => c.width).join(' ') }) as CSSProperties,
@@ -496,13 +562,60 @@ export function UsersPage() {
 
   // ── Handlers ────────────────────────────────────────────────────────────────
   const toggleSort = (col: CustomerColumn) => {
-    if (sortColumn === col) {
-      setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))
-    } else {
+    if (sortColumn !== col) {
       setSortColumn(col)
+      setSortDirection('asc')
+    } else if (sortDirection === 'asc') {
+      setSortDirection('desc')
+    } else {
+      // Lần bấm thứ ba trả về thứ tự server (mới tạo gần nhất trước), giống bảng Thẻ combo.
+      setSortColumn(null)
       setSortDirection('asc')
     }
   }
+
+  const toggleColumn = (col: CustomerColumn) => {
+    if (CUSTOMER_COLUMNS.find((item) => item.id === col)?.required) return
+    setVisibleColumns((current) =>
+      current.includes(col) ? current.filter((item) => item !== col) : [...current, col],
+    )
+  }
+
+  const chooseBirthday = (choice: BirthdayChoice) => {
+    setBirthdayChoice(choice)
+    setBirthdayActive(true) // chọn một mục trong danh sách = bật lọc theo mục đó
+    // Lọc sinh nhật là của chế độ tìm nhanh: loại trừ với tìm nâng cao.
+    setAdvFilter(null)
+    setAdvPage(0)
+    setPage(0)
+    setSelectedSeed(null)
+  }
+
+  const toggleBirthday = () => {
+    setBirthdayActive((current) => !current)
+    setAdvFilter(null)
+    setAdvPage(0)
+    setPage(0)
+    setSelectedSeed(null)
+  }
+
+  useEffect(() => {
+    updateBrowserPreferences({ customerColumns: visibleColumns })
+  }, [visibleColumns])
+
+  useEffect(() => {
+    if (!columnMenuOpen) return
+    const closeMenu = () => setColumnMenuOpen(false)
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu()
+    }
+    window.addEventListener('click', closeMenu)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      window.removeEventListener('click', closeMenu)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [columnMenuOpen])
 
   const openAction = (nextAction: CustomerAction) => {
     if (!selected) return
@@ -652,7 +765,7 @@ export function UsersPage() {
         {([
           ['member', 'Hội viên'],
           ['staff', 'Nhân viên'],
-          ['combo', 'Thẻ Combo'],
+          ['combo', 'Thẻ combo'],
         ] as Array<[UserType, string]>).map(([id, label]) => (
           <button
             key={id}
@@ -669,10 +782,16 @@ export function UsersPage() {
             }}
           >
             {label}
+            {typeof countsQuery.data?.[id] === 'number' ? (
+              <StatusBadge tone="neutral" dot={false} title={`Tổng số ${label.toLowerCase()}`}>
+                {new Intl.NumberFormat('vi-VN').format(countsQuery.data[id])}
+              </StatusBadge>
+            ) : null}
           </button>
         ))}
       </div>
 
+      <div className="customer-filterbar">
       <form
         className="customer-search"
         onSubmit={(e) => {
@@ -736,6 +855,19 @@ export function UsersPage() {
           </div>
         </label>
       </form>
+
+      {isComboTab || countsQuery.data?.birthdayWeek === undefined || birthdayMonths === undefined ? null : (
+        // Một nút gộp "Sinh nhật tuần / tháng": nửa trái bật-tắt lọc, mũi tên mở danh sách Tuần này + 12 tháng (tháng hiện tại đứng đầu).
+        <BirthdayFilter
+          active={birthdayActive && !isAdvMode}
+          choice={birthdayChoice}
+          weekCount={birthdayWeekCount}
+          months={birthdayMonthOptionList}
+          onToggle={toggleBirthday}
+          onChoose={chooseBirthday}
+        />
+      )}
+      </div>
 
       {isAdvMode && advFilter ? (
         <div className="user-admin__chip" role="status">
@@ -804,7 +936,7 @@ export function UsersPage() {
           actions={
             <>
               <RefreshButton
-                loading={isLoading || (isAdvMode && advQuery.isFetching)}
+                loading={isFetching}
                 onClick={() =>
                   isAdvMode
                     ? void advQuery.refetch()
@@ -826,6 +958,49 @@ export function UsersPage() {
                   setSelectedSeed(null)
                 }}
               />
+              {/* Bảng Thẻ Combo có bộ cột cố định như MFC; chế độ nâng cao luôn hiện đủ cột ⇒ không có menu chọn cột. */}
+              {isComboTab || isAdvMode ? null : (
+                <div className="customer-column-picker">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-haspopup="menu"
+                    aria-expanded={columnMenuOpen}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setColumnMenuOpen((open) => !open)
+                    }}
+                  >
+                    <span aria-hidden="true">☷</span>
+                    Cột hiển thị
+                  </Button>
+                  {columnMenuOpen ? (
+                    <div
+                      className="customer-column-menu"
+                      role="menu"
+                      aria-label="Chọn cột hiển thị"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <div>
+                        <strong>Cột hiển thị</strong>
+                        <span>Nhấp phải tiêu đề để mở nhanh</span>
+                      </div>
+                      {tabColumns.map((col) => (
+                        <label key={col.id} className={col.required ? 'is-required' : ''}>
+                          <input
+                            type="checkbox"
+                            checked={visibleColumns.includes(col.id)}
+                            disabled={col.required}
+                            onChange={() => toggleColumn(col.id)}
+                          />
+                          <span>{col.label}</span>
+                          {col.required ? <small>Bắt buộc</small> : null}
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )}
             </>
           }
         />
@@ -850,6 +1025,11 @@ export function UsersPage() {
               className="customer-table__header customer-table__grid"
               role="row"
               style={tableGridStyle}
+              onContextMenu={(event) => {
+                if (isAdvMode) return
+                event.preventDefault()
+                setColumnMenuOpen(true)
+              }}
             >
               {displayedColumns.map((col) => (
                 <button
@@ -906,7 +1086,9 @@ export function UsersPage() {
                   Không tìm thấy tài khoản —{' '}
                   {isAdvMode
                     ? 'không có hội viên nào khớp bộ lọc nâng cao.'
-                    : searchQuery
+                    : birthdayFilter
+                      ? (birthdayFilter === 'month' ? `tháng ${birthdayMonthArg} chưa có ai sinh nhật` : 'tuần này chưa có ai sinh nhật') + (searchQuery ? ' khớp từ khóa tìm kiếm.' : '.')
+                      : searchQuery
                       ? 'kiểm tra lại phần đầu tên đăng nhập, số điện thoại hoặc CCCD.'
                       : 'danh sách hiện chưa có dữ liệu.'}
                 </div>
@@ -954,21 +1136,27 @@ export function UsersPage() {
           selected
             ? activeTab === 'staff'
               ? 'Nhân viên' // danh sách nhân viên không trả họ tên; họ tên hiện trong hồ sơ bên dưới
-              : `${displayName(selected)} · ${
-                  selected.groupName || (activeTab === 'member' ? 'Hội viên' : 'Thẻ Combo')
-                }`
+              : isComboTab
+                ? 'Thẻ combo'
+                : `${displayName(selected)} · ${selected.groupName || 'Chưa có nhóm'}`
             : undefined
         }
         onClose={() => setSelectedSeed(null)}
       >
         {selected ? (
-          <CustomerInspector
-            user={selected}
-            userType={activeTab}
-            canDelete={isAdmin}
-            onOpenAction={openAction}
-            onRequestDelete={() => setDeleteRequested(true)}
-          />
+          isComboTab ? (
+            // Thẻ combo không có ví/hồ sơ cá nhân: drawer riêng (loại combo, hạn dùng, khu vực, món kèm, chủ thẻ).
+            <ComboCardInspector user={selected} />
+          ) : (
+            <CustomerInspector
+              user={selected}
+              userType={activeTab}
+              // Xóa đơn đi qua /users/batch (gate quyền 23): thiếu quyền thì ẩn nút. Giữ điều kiện admin cũ.
+              canDelete={isAdmin && canDeleteUsers}
+              onOpenAction={openAction}
+              onRequestDelete={() => setDeleteRequested(true)}
+            />
+          )
         ) : null}
       </Drawer>
 
@@ -1201,6 +1389,7 @@ export function UsersPage() {
         onApply={(filter) => {
           setSearchTerm('')
           setSearchQuery('')
+          setBirthdayActive(false)
           setAdvFilter(filter)
           setAdvPage(0)
           setSelectedSeed(null)
