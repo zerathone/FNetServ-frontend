@@ -44,6 +44,9 @@ export type FnetShell = Readonly<{
   exportFile?(opts: { filename?: string; base64: string }): Promise<ShellExportResult>
   openFile?(path: string): Promise<ShellExportResult>
   showInFolder?(path: string): Promise<ShellExportResult>
+  // task shell-ads (hợp đồng §15): mở URL `https` bằng trình duyệt mặc định. Fire-and-forget — `ok:true` chỉ nghĩa là
+  // message đã gửi tới vỏ; vỏ tự chặn (không https / throttle 1 lần/giây) mà không báo lại.
+  openExternal?(url: string): Promise<{ ok: boolean; error?: string }>
 }>
 
 declare global {

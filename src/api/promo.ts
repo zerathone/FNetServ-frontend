@@ -26,3 +26,9 @@ export function getPromoBanners() {
 export function getPromoClickUrl(id: string) {
   return apiPost<{ url: string }, { id: string }>('/promo/click', { id })
 }
+
+// POST /promo/shell-script (task shell-ads 2026-12-16) — server dựng URL script quảng cáo/điều khiển nạp SAU `ready()`
+// của DisplayShell (mode `report`|`manage`). Bearer gắn tự động bởi apiPost. Xem ARCHITECT/DESIGN_DISPLAY_SHELL_ADS.md.
+export function getShellScriptUrl(mode: 'report' | 'manage') {
+  return apiPost<{ url: string }, { mode: 'report' | 'manage' }>('/promo/shell-script', { mode })
+}

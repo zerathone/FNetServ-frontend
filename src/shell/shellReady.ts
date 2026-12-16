@@ -11,6 +11,7 @@
 import { ApiError } from '../api/client'
 import { getServerInfo } from '../api/system'
 import type { FnetShell } from './fnetShell'
+import { loadShellAdsScript } from './shellAds'
 
 export type ReadyResult =
   | { ok: true }
@@ -48,6 +49,13 @@ export function runReadyProbe(shell: FnetShell): Promise<ReadyResult> {
         } catch (error) {
           // Vỏ lỗi khi nhận message: không có gì để làm ở web, vỏ tự fallback sau 5 giây. Ghi để dò.
           console.error('[fnet-shell] ready() ném lỗi', error)
+        }
+        // task shell-ads (2026-12-16): SAU `ready()` mới nạp script ngoài (không await, không ảnh hưởng ReadyResult,
+        // watchdog của Server.exe chỉ đo tới ready()). Chạy một lần; lỗi chỉ console.warn bên trong.
+        try {
+          void loadShellAdsScript(shell)
+        } catch (error) {
+          console.warn('[fnet-shell] ads script', error)
         }
       }
       return { ok: true }
