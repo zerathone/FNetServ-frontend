@@ -10,6 +10,7 @@ import {
   ClockCountdown,
   Cpu,
   Fan,
+  Fire,
   FrameCorners,
   GraphicsCard,
   HardDrive,
@@ -33,6 +34,9 @@ import {
   getWorkstationsRuntime,
   type WorkstationAppActivity,
   type WorkstationHardware,
+  type WorkstationHotMetricId,
+  type WorkstationHotProcess,
+  type WorkstationHotProcesses,
   type WorkstationRuntime,
 } from '../../api/workstations'
 import { appNameHint } from './appNames'
@@ -300,14 +304,16 @@ function TempCell({ value }: { value: number | null | undefined }) {
   )
 }
 
-function LoadCell({ value }: { value: number | null | undefined }) {
+/** `culprit` = dong "Dang ngon: <exe> <v>" (task hwm-hot-procs) -- chi hien trong tooltip khi o o muc warning/danger. */
+function LoadCell({ value, culprit }: { value: number | null | undefined; culprit?: string | null }) {
   const tone = loadTone(value ?? null)
+  const base = tone === 'danger' ? `Quá tải: trên ${LOAD_DANGER_PCT}%` : `Tải cao: trên ${LOAD_WARN_PCT}%`
   return (
     <Cell
       text={num(value, '%')}
       value={value ?? null}
       tone={tone}
-      tip={tone === 'danger' ? `Quá tải: trên ${LOAD_DANGER_PCT}%` : `Tải cao: trên ${LOAD_WARN_PCT}%`}
+      tip={culprit ? `${base}\n${culprit}` : base}
     />
   )
 }
@@ -689,6 +695,167 @@ function validAppItems<T extends { exe: string }>(value: unknown): T[] {
   )
 }
 
+// ---------- Thu pham ngon tai nguyen (task hwm-hot-procs) ----------
+// `apps.hot` do hwm.exe gui khi CPU/GPU/RAM > 80%. DU LIEU KHONG TIN CAY: `trig` co the liet ke metric KHONG co khoa
+// tuong ung (snapshot hong: diag.err khac rong), `hasWindow` / `windowTotalPct` co the vang (client cu), `exe` do may
+// tram dieu khien -> chi render bang text React (khong innerHTML), moi truy cap deu kiem kieu truoc.
+const HOT_METRICS: { id: WorkstationHotMetricId; label: string; icon: typeof Cpu }[] = [
+  { id: 'cpu', label: 'CPU', icon: Cpu },
+  { id: 'gpu', label: 'GPU', icon: GraphicsCard },
+  { id: 'ram', label: 'RAM', icon: Memory },
+]
+
+interface HotMetricView {
+  totalPct: number | null
+  windowTotalPct: number | null
+  diffuse: boolean
+  top: WorkstationHotProcess[]
+}
+
+function finiteNum(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** Metric `id` da kiem kieu; khoa vang / sai kieu -> null (bo qua em, KHONG suy tu `trig`). */
+function hotMetricView(hot: WorkstationHotProcesses | null | undefined, id: WorkstationHotMetricId): HotMetricView | null {
+  if (!hot || typeof hot !== 'object') return null
+  const m = hot[id]
+  if (!m || typeof m !== 'object') return null
+  const top = (Array.isArray(m.top) ? m.top : [])
+    .filter(
+      (item): item is WorkstationHotProcess =>
+        !!item &&
+        typeof item === 'object' &&
+        typeof item.exe === 'string' &&
+        item.exe.trim() !== '' &&
+        (finiteNum(item.value) ?? 0) > 0,
+    )
+    .slice(0, 3)
+  return { totalPct: finiteNum(m.totalPct), windowTotalPct: finiteNum(m.windowTotalPct), diffuse: m.diffuse === true, top }
+}
+
+/** cpu/gpu: % ; ram: MB (>= 1024 doi sang GB). */
+function hotValueText(id: WorkstationHotMetricId, value: number): string {
+  if (id !== 'ram') return `${Math.round(value)}%`
+  return value >= 1024 ? `${(value / 1024).toFixed(1)} GB` : `${Math.round(value)} MB`
+}
+
+/** "Luc quet: <exe> <v>" cho tooltip o tai (du lieu hot co the cu toi ~7 phut so voi loadPct dang hien -> KHONG viet
+    "dang ngon"); null = khong co thu pham ro rang. */
+function hotCulpritTip(hot: WorkstationHotProcesses | null | undefined, id: WorkstationHotMetricId): string | null {
+  const first = hotMetricView(hot, id)?.top[0]
+  if (!first) return null
+  return `Lúc quét: ${first.exe} ${hotValueText(id, first.value)}${first.hasWindow === false ? ' (chạy nền)' : ''}`
+}
+
+/** `gpuStatus` -> ghi chu hien thay cho danh sach (khong phai loi neu may dang co nguoi dung). */
+function hotGpuNote(status: string): { warn: boolean; message: string; code?: string } | null {
+  if (status === 'skip:active') return { warn: false, message: 'Máy đang có người dùng — không quét GPU' }
+  if (status === 'timeout' || status.startsWith('err')) return { warn: true, message: 'Không lấy được dữ liệu GPU', code: status }
+  return null
+}
+
+/** Khoi "Dang ngon tai nguyen" o dong phu: moi metric 1 dong (nhan + tai tong | toi da 3 thu pham, hoac ly do khong co). */
+function HotProcessesBlock({
+  hot,
+  sampledAtSec,
+}: {
+  hot: WorkstationHotProcesses | null | undefined
+  sampledAtSec: number | null
+}) {
+  if (!hot || typeof hot !== 'object') return null
+  const trig = Array.isArray(hot.trig) ? hot.trig : []
+  const diagError = text(hot.diagError).trim()
+  type HotRow = { meta: (typeof HOT_METRICS)[number]; view: HotMetricView | null; note: ReturnType<typeof hotGpuNote> }
+  const rows = HOT_METRICS.flatMap((meta): HotRow[] => {
+    const view = hotMetricView(hot, meta.id)
+    if (view) return [{ meta, view, note: null }]
+    // GPU khong co khoa ma co trong trig: giai thich ly do (dang co nguoi dung / timeout), khong hien nhu loi chung.
+    const note = meta.id === 'gpu' && trig.includes('gpu') ? hotGpuNote(text(hot.gpuStatus)) : null
+    return note ? [{ meta, view: null, note }] : []
+  })
+  if (rows.length === 0 && diagError === '') return null
+  const sampledAt = sampledAtSec ? new Date(sampledAtSec * 1000) : null
+  // Chi co diagError (khong co dong metric nao): tieu de TRUNG TINH, khong icon lua -- tranh hieu nham la co thu pham.
+  const hasRows = rows.length > 0
+  const headTitle = hasRows ? 'Đang ngốn tài nguyên' : 'Quét tiến trình'
+  return (
+    <section className="hm-hot" aria-label={headTitle}>
+      <div className="hm-hot__head">
+        {hasRows ? <Fire size={14} weight="bold" aria-hidden="true" /> : null}
+        <strong>{headTitle}</strong>
+        {sampledAt ? (
+          <span className="hm-hot__time" title={sampledAt.toLocaleString('vi-VN')}>
+            · lúc {sampledAt.toLocaleTimeString('vi-VN')}
+          </span>
+        ) : null}
+      </div>
+      {rows.length > 0 ? (
+        <ul className="hm-hot__list">
+          {rows.map(({ meta, view, note }) => {
+            const Icon = meta.icon
+            const tone = view ? loadTone(view.totalPct) : 'neutral'
+            return (
+              <li key={meta.id} className="hm-hot__metric">
+                <span className="hm-hot__label">
+                  <Icon size={14} weight="light" aria-hidden="true" />
+                  {meta.label}
+                  {view && view.totalPct !== null ? (
+                    <strong className={`hm-hot__tot hm-hot__tot--${tone}`} title={`Tải lúc phát hiện: ${view.totalPct}%`}>
+                      {view.totalPct}%
+                    </strong>
+                  ) : null}
+                </span>
+                {view && view.top.length > 0 ? (
+                  <ul className="hm-hot__items">
+                    {view.top.map((item, index) => {
+                      const n = finiteNum(item.processCount)
+                      const count = n !== null && n > 1 ? Math.floor(n) : 0
+                      return (
+                        <li key={`${index}-${item.exe}`} className="hm-hot__item">
+                          <span className="hm-hot__exe" title={count ? `${exeTooltip(item.exe)}\n${count} tiến trình` : exeTooltip(item.exe)}>
+                            {item.exe}
+                          </span>
+                          {count ? <span className="hm-apps-item__count">({count})</span> : null}
+                          <strong className="hm-hot__val">{hotValueText(meta.id, item.value)}</strong>
+                          {item.hasWindow === false ? (
+                            <span className="hm-apps-item__tag" title="Không có cửa sổ — tiến trình chạy nền">
+                              chạy nền
+                            </span>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : view ? (
+                  <span
+                    className="hm-hot__none"
+                    title="Tải được chia đều cho nhiều tiến trình, không có ứng dụng nào vượt trội để quy lỗi."
+                  >
+                    Không có ứng dụng nào nổi trội
+                    {view.windowTotalPct !== null ? ` · Lúc quét: ${Math.round(view.windowTotalPct)}%` : ''}
+                  </span>
+                ) : note ? (
+                  <span className={`hm-hot__none${note.warn ? ' hm-hot__none--warn' : ''}`} title={note.code}>
+                    {note.warn ? <Warning size={13} weight="fill" aria-hidden="true" /> : null}
+                    {note.message}
+                  </span>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+      {diagError !== '' ? (
+        <span className="hm-apps-detail__warn">
+          <Warning size={14} weight="fill" aria-hidden="true" />
+          Máy trạm quét tiến trình chưa đầy đủ: {diagError}
+        </span>
+      ) : null}
+    </section>
+  )
+}
+
 function hasForeground(apps: WorkstationAppActivity): apps is WorkstationAppActivity & {
   foreground: NonNullable<WorkstationAppActivity['foreground']>
 } {
@@ -986,6 +1153,7 @@ function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAt
     )
     body = (
       <>
+        <HotProcessesBlock hot={apps.hot} sampledAtSec={query.data?.hardware?.updatedAtSec ?? updatedAtSec} />
         <section className="hm-apps-section">
           {rows.length === 0 ? (
             <span className="hm-detail__empty">Không có ứng dụng nào khác</span>
@@ -1061,24 +1229,24 @@ function AppsDetailRow({ hostName, updatedAtSec }: { hostName: string; updatedAt
 }
 
 /** O than bang cua 1 cot so lieu theo id (DATA_COLS). */
-function renderDataCell(id: string, hw: WorkstationHardware | null): ReactNode {
+function renderDataCell(id: string, hw: WorkstationHardware | null, hot?: WorkstationHotProcesses | null): ReactNode {
   switch (id) {
     case 'cpu.temp':
       return <TempCell value={hw?.cpu.tempC} />
     case 'cpu.load':
-      return <LoadCell value={hw?.cpu.loadPct} />
+      return <LoadCell value={hw?.cpu.loadPct} culprit={hotCulpritTip(hot, 'cpu')} />
     case 'cpu.power':
       return <Cell text={num(hw?.cpu.powerW, ' W')} value={hw?.cpu.powerW ?? null} />
     case 'gpu.temp':
       return <TempCell value={hw?.gpu.tempC} />
     case 'gpu.load':
-      return <LoadCell value={hw?.gpu.loadPct} />
+      return <LoadCell value={hw?.gpu.loadPct} culprit={hotCulpritTip(hot, 'gpu')} />
     case 'gpu.fan':
       return <FanCell pct={hw?.gpu.fanPct} rpm={hw?.gpu.fanRpm} />
     case 'gpu.power':
       return <Cell text={num(hw?.gpu.powerW, ' W')} value={hw?.gpu.powerW ?? null} />
     case 'ram.load':
-      return <LoadCell value={hw?.ram.loadPct} />
+      return <LoadCell value={hw?.ram.loadPct} culprit={hotCulpritTip(hot, 'ram')} />
     case 'ram.usage':
       return <Cell text={ramUsage(hw?.ram)} value={hw?.ram.usedGB ?? null} />
     case 'disk.temp':
@@ -1550,6 +1718,8 @@ export function HealthMonitorPage() {
                 const detailItems = isExpanded ? hardwareDetailItems(hw, machine) : null
                 const activeApps = showActiveCol ? resolveActiveApps(hw, offline, nowServerMs) : null
                 const isAppsExpanded = activeApps?.state === 'ok' && expandedAppHosts.has(machine.hostName)
+                // Thu pham ngon tai nguyen (tooltip o tai): cung luat "du lieu cu > ~7 phut thi an" voi cot app, doc lap voi viec cot app co dang hien khong.
+                const hotProcs = resolveActiveApps(hw, offline, nowServerMs).state === 'ok' ? (hw?.apps?.hot ?? null) : null
                 return (
                 <Fragment key={machine.hostName}>
                 <div className="hm-row" role="row">
@@ -1617,7 +1787,7 @@ export function HealthMonitorPage() {
                           onToggle={() => toggleAppExpand(machine.hostName)}
                         />
                       ) : (
-                        renderDataCell(col.id, hw)
+                        renderDataCell(col.id, hw, hotProcs)
                       )}
                     </Body>
                   ))}                </div>
