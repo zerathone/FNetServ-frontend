@@ -21,9 +21,9 @@
 //             mỗi lần gọi /workstations/runtime, MỌI máy có `updatedAtMs` mới và máy ONLINE đổi `usedSeconds` (nên mọi object
 //             máy đều là tham chiếu mới sau mỗi poll). Cần bật kèm VITE_WORKSTATIONS_MOCK=1 để /machinegroup có nhóm máy.
 //
-// Danh sách máy = 6 máy mẫu của trang Đơn dịch vụ (ordersMock.ts) + 8 máy thêm ở đây, nên bật cùng
+// Danh sách máy = 6 máy mẫu của trang Đơn dịch vụ (ordersMock.ts) + 10 máy thêm ở đây, nên bật cùng
 // VITE_WORKSTATIONS_MOCK / VITE_ORDERS_MOCK không làm vỡ kịch bản bên đó. Khi bật biến này, trang Máy trạm
-// cũng thấy 14 máy này (chung đường dẫn /workstations/runtime) và ngăn kéo chi tiết máy lấy phần cứng từ đây.
+// cũng thấy 16 máy này (chung đường dẫn /workstations/runtime) và ngăn kéo chi tiết máy lấy phần cứng từ đây.
 //
 // Kịch bản có chủ ý (mode 1 / static), đối chiếu ngưỡng ở features/workstations/MachineTechExtras.tsx:
 //   PC-07   GPU 76°C                      → warning "Nóng"
@@ -50,12 +50,20 @@
 //   VIP-01  `"apps": null` (hwm cũ / Server mới + client cũ) → ô "—", không nút ▾
 //   PC-08   có `apps` nhưng dữ liệu đã 25 phút → quá hạn (> 7 phút) → ô "—" + tooltip "Dữ liệu cũ…"
 //   PC-05   máy đã tắt → ô "—" (kể cả khi có apps)
+//
+// "Đang ngốn tài nguyên" (task hwm-hot-procs — `hardware.apps.hot`; ở /hardware/all mỗi metric CHỈ top[0] như Server thật,
+// ở /hardware?hostName= đủ tối đa 3). Tooltip ô tải (warning/danger) thêm "Đang ngốn: …"; khối đầy đủ ở dòng phụ ▾:
+//   PC-12   CPU 1 thủ phạm chạy nền (win=false, có wtot) + RAM 2 thủ phạm có cửa sổ
+//   PC-13   CPU diffuse + wtot THẤP ("Lúc quét: 31%") + GPU `skip:active` ("Máy đang có người dùng — không quét GPU")
+//   PC-14   client cũ (KHÔNG có win/wtot → không nhãn "chạy nền") + exe chứa HTML (phải hiện nguyên văn) + GPU diffuse
+//   PC-07   snapshot hỏng: trig ["gpu","cpu"] nhưng KHÔNG có khoá gpu/cpu, gpuStatus "timeout", diagError khác rỗng
 
 import { ApiError } from './client'
 import { station, workstations, type MockResult } from './ordersMock'
 import type {
   WorkstationAppActivity,
   WorkstationHardware,
+  WorkstationHotProcesses,
   WorkstationHardwareAllResponse,
   WorkstationHardwareResponse,
   WorkstationRuntime,
@@ -80,12 +88,79 @@ type HardwareSpec = {
   ageMin?: number
   /** Kịch bản `hardware.apps` (xem buildApps). undefined = KHÔNG có khoá `apps` (Server cũ). */
   apps?: AppsScenario
+  /** Kịch bản `hardware.apps.hot` (xem buildHot). Chỉ có tác dụng khi `apps` là object (hot nằm TRONG apps). */
+  hotProcs?: HotScenario
 }
 
 type AppsScenario = 'game' | 'browser' | 'nohistory' | 'unknown' | 'nofg' | 'emptyfg' | 'null'
+type HotScenario = 'cpu-bg-ram' | 'cpu-diffuse-gpu-skip' | 'legacy-gpu-diffuse' | 'broken'
+
+/** `apps.hot` giả (đã ở dạng Server chuẩn hoá). `tot` = tải % lấy từ chính spec để khớp ô tải. full=false → mỗi metric chỉ top[0]. */
+function buildHot(scenario: HotScenario, tot: { cpu: number; gpu: number; ram: number }, full: boolean): WorkstationHotProcesses {
+  let hot: WorkstationHotProcesses
+  switch (scenario) {
+    case 'cpu-bg-ram':
+      hot = {
+        trig: ['cpu', 'ram'],
+        windowMs: 2013,
+        gpuStatus: 'na',
+        diagError: '',
+        cpu: { totalPct: tot.cpu, windowTotalPct: Math.max(0, tot.cpu - 5), diffuse: false, top: [{ exe: 'sihost64.exe', value: 71, processCount: 1, hasWindow: false }] },
+        ram: {
+          totalPct: tot.ram,
+          windowTotalPct: tot.ram,
+          diffuse: false,
+          top: [
+            { exe: 'chrome.exe', value: 9800, processCount: 28, hasWindow: true },
+            { exe: 'discord.exe', value: 2400, processCount: 6, hasWindow: true },
+          ],
+        },
+      }
+      break
+    case 'cpu-diffuse-gpu-skip':
+      hot = {
+        trig: ['cpu', 'gpu'],
+        windowMs: 2051,
+        gpuStatus: 'skip:active',
+        diagError: '',
+        cpu: { totalPct: tot.cpu, windowTotalPct: 31, diffuse: true, top: [] },
+      }
+      break
+    case 'legacy-gpu-diffuse':
+      // client cũ: không win, không wtot, không win_ms
+      hot = {
+        trig: ['cpu', 'gpu'],
+        gpuStatus: 'ok',
+        diagError: '',
+        cpu: { totalPct: tot.cpu, diffuse: false, top: [{ exe: '<b>xmrig</b>.exe', value: 64, processCount: 2 }] },
+        gpu: { totalPct: tot.gpu, diffuse: true, top: [] },
+      }
+      break
+    case 'broken':
+      hot = { trig: ['gpu', 'cpu'], gpuStatus: 'timeout', diagError: 'snap B: 0x5' }
+      break
+  }
+  if (!full) {
+    for (const id of ['cpu', 'gpu', 'ram'] as const) {
+      const m = hot[id]
+      if (m) hot[id] = { ...m, top: m.top.slice(0, 1) }
+    }
+  }
+  return hot
+}
 
 /** `hardware.apps` giả. full=false = bản rút gọn của /hardware/all; full=true = bản đầy đủ của /hardware?hostName=. */
-function buildApps(scenario: AppsScenario, full: boolean): WorkstationAppActivity | null {
+function buildApps(
+  scenario: AppsScenario,
+  full: boolean,
+  hotSpec?: { scenario: HotScenario; tot: { cpu: number; gpu: number; ram: number } },
+): WorkstationAppActivity | null {
+  const apps = buildAppsBase(scenario, full)
+  if (apps && hotSpec) apps.hot = buildHot(hotSpec.scenario, hotSpec.tot, full)
+  return apps
+}
+
+function buildAppsBase(scenario: AppsScenario, full: boolean): WorkstationAppActivity | null {
   if (scenario === 'null') return null
   type Item = NonNullable<WorkstationAppActivity['list']>[number]
   const item = (exe: string, title: string, processCount: number, windowCount: number, minimized = false): Item => ({
@@ -234,14 +309,24 @@ function buildHardware(spec: HardwareSpec, nowSec: number, full = false): Workst
     storage: { name: 'Samsung SSD 980 500GB', loadPct: sensor(ssdLoad), tempC: sensor(ssdTemp) },
     ...(errors && errors.length > 0 ? { errors } : {}),
     // apps: undefined trong spec = KHÔNG có khoá (Server cũ); 'null' = có khoá nhưng giá trị null.
-    ...(spec.apps !== undefined ? { apps: buildApps(spec.apps, full) } : {}),
+    ...(spec.apps !== undefined
+      ? {
+          apps: buildApps(
+            spec.apps,
+            full,
+            spec.hotProcs
+              ? { scenario: spec.hotProcs, tot: { cpu: cpuLoad, gpu: gpuLoad, ram: Math.round((ramUsed / RAM_TOTAL_GB) * 100) } }
+              : undefined,
+          ),
+        }
+      : {}),
   }
 }
 
 const PROFILES: Profile[] = [
   { hostName: 'PC-02', spec: { apps: 'browser' } },
   { hostName: 'PC-03', spec: { cpuLoad: 45, gpuLoad: 72, gpuTemp: 66, ramUsed: 9.8, apps: 'game' } },
-  { hostName: 'PC-07', spec: { gpuLoad: 83, gpuTemp: 76, gpuFan: 62, apps: 'unknown' } },
+  { hostName: 'PC-07', spec: { gpuLoad: 83, gpuTemp: 76, gpuFan: 62, apps: 'unknown', hotProcs: 'broken' } },
   { hostName: 'PC-09', spec: { cpuTemp: 66, cpuLoad: 71, gpuLoad: 96, gpuTemp: 84, gpuFan: 85, ramUsed: 12.1 } },
   { hostName: 'PC-11', spec: { cpuLoad: 3, gpuLoad: 1, gpuTemp: 38, gpuFan: 28, cpuTemp: 36, ramUsed: 3.1, netLoad: 0, apps: 'nofg' } },
   { hostName: 'VIP-04', spec: { cpuLoad: 52, gpuLoad: 64, gpuTemp: 63, ramUsed: 10.4, apps: 'nohistory' } },
@@ -251,7 +336,9 @@ const PROFILES: Profile[] = [
   { hostName: 'PC-06', spec: null, extra: station('PC-06', 1, { userId: 0, userName: null, userGroupType: 0 }, 6) },
   { hostName: 'PC-08', spec: { ageMin: 25, cpuLoad: 34, gpuFan: undefined, apps: 'game' }, extra: station('PC-08', 3, { userId: 633, userName: 'tuankiet', userGroupType: 2 }, 8) },
   { hostName: 'PC-10', spec: { errors: [{ part: 'winlicense', message: 'connect 0x80041003' }] }, extra: station('PC-10', 3, { userId: 9003, userName: null, userGroupType: 1 }, 10) },
-  { hostName: 'PC-12', spec: { cpuTemp: 85, cpuLoad: 95, gpuLoad: 55, ramUsed: 14.2, apps: 'emptyfg' }, extra: { ...station('PC-12', 3, { userId: 701, userName: 'ngocmai', userGroupType: 2 }, 12), winLicense: { status: 2, pkey: null, channel: 'Volume:GVLK', graceMinutes: 60 * 24 * 12 } } },
+  { hostName: 'PC-12', spec: { cpuTemp: 85, cpuLoad: 95, gpuLoad: 55, ramUsed: 14.2, apps: 'emptyfg', hotProcs: 'cpu-bg-ram' }, extra: { ...station('PC-12', 3, { userId: 701, userName: 'ngocmai', userGroupType: 2 }, 12), winLicense: { status: 2, pkey: null, channel: 'Volume:GVLK', graceMinutes: 60 * 24 * 12 } } },
+  { hostName: 'PC-13', spec: { cpuLoad: 86, gpuLoad: 84, ramUsed: 7.2, apps: 'browser', hotProcs: 'cpu-diffuse-gpu-skip' }, extra: station('PC-13', 3, { userId: 802, userName: 'minhquan', userGroupType: 2 }, 13) },
+  { hostName: 'PC-14', spec: { cpuLoad: 88, gpuLoad: 91, ramUsed: 6.0, apps: 'game', hotProcs: 'legacy-gpu-diffuse' }, extra: station('PC-14', 3, { userId: 9004, userName: null, userGroupType: 1 }, 14) },
   { hostName: 'VIP-01', spec: { gpuLoad: 88, gpuTemp: 69, gpuFan: 75, cpuLoad: 58, ramUsed: 11.0, apps: 'null' }, extra: station('VIP-01', 3, { userId: 9101, userName: 'ob-vip01', userGroupType: 5 }, 1) },
 ]
 

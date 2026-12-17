@@ -163,6 +163,44 @@ export type WorkstationAppActivity = {
   backgroundCount?: number | null
   history?: WorkstationAppHistory | null
   diagError?: string
+  /** Thu pham ngon tai nguyen khi may qua tai (> 80%) -- task hwm-hot-procs. Vang = may khong qua tai / hwm cu /
+      Server cu. Ban rut gon o `/hardware/all` (moi metric chi `top[0]`), day du o `/hardware?hostName=`.
+      `exe` do may tram dieu khien -> chi render bang text. */
+  hot?: WorkstationHotProcesses
+}
+
+export type WorkstationHotMetricId = 'cpu' | 'gpu' | 'ram'
+
+/** 1 thu pham. `value` = % (cpu/gpu) hoac MB (ram). `hasWindow` vang = client khong biet -> KHONG gan nhan "chay nen". */
+export type WorkstationHotProcess = {
+  exe: string
+  value: number
+  processCount: number
+  hasWindow?: boolean
+}
+
+/** `top` rong = khong co ung dung nao noi troi (xem `diffuse`). `windowTotalPct` = tai do trong chinh cua so quet
+    (vang neu client cu khong gui). */
+export type WorkstationHotMetric = {
+  /** tai tong luc hwm kich hoat; VANG khi client khong gui / sai kieu (khong hien "0%" gia) */
+  totalPct?: number
+  windowTotalPct?: number
+  diffuse: boolean
+  top: WorkstationHotProcess[]
+}
+
+/** Hop dong: handoff/HANDOFF_hwm-hot-procs.md muc 4 + ARCHITECT/DESIGN_HWM_HOT_PROCESSES.md muc 6-7.
+    `trig` co the chua metric KHONG co khoa tuong ung (snapshot hong) -> khong duoc gia dinh `hot[trig[i]]` ton tai. */
+export type WorkstationHotProcesses = {
+  trig: WorkstationHotMetricId[]
+  windowMs?: number
+  /** 'ok' | 'na' | 'skip:active' | 'timeout' | 'err' | 'err:<ma>' */
+  gpuStatus?: string
+  /** loi buoc quet tien trinh phia may tram (rong = khong loi) */
+  diagError?: string
+  cpu?: WorkstationHotMetric
+  gpu?: WorkstationHotMetric
+  ram?: WorkstationHotMetric
 }
 
 export type WorkstationAppWindow = { exe: string; title: string; fullscreen: boolean }
