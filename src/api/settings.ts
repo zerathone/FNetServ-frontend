@@ -273,6 +273,11 @@ export const updateNotifyServerSettings = (data: NotifyServerUpdate) =>
 export interface ClientRuntimeSettings {
   pausedResetMinutes: number
   hwMonitor: boolean
+  /**
+   * task hwm-hot-procs T3b: quét GPU (PDH) khi máy trạm đang trống. Mặc định tắt; luôn false khi `hwMonitor` tắt (máy chủ ép).
+   * Máy chủ cũ không trả trường này ⇒ undefined (giao diện ẩn công tắc).
+   */
+  hwMonitorGpu?: boolean
   hubWeb: boolean
   ipStrict: boolean
   /**

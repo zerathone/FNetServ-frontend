@@ -28,7 +28,7 @@ function LockedLabel({ text }: { text: string }) {
   )
 }
 
-type Draft = { pausedReset?: string; hwMonitor?: boolean; hubWeb?: boolean; ipStrict?: boolean }
+type Draft = { pausedReset?: string; hwMonitor?: boolean; hwMonitorGpu?: boolean; hubWeb?: boolean; ipStrict?: boolean }
 
 /**
  * Cài đặt → Máy trạm → "Vận hành máy trạm" (GET|PUT /settings/client-runtime, PUT chỉ ADMIN). Bốn cờ máy trạm nhận qua
@@ -45,6 +45,9 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
   const pausedText = draft.pausedReset ?? (data ? String(data.pausedResetMinutes) : '')
   const pausedParsed = pausedText.trim() === '' ? Number.NaN : Number(pausedText)
   const hwMonitor = draft.hwMonitor ?? data?.hwMonitor ?? true
+  // Máy chủ cũ không có hwMonitorGpu ⇒ ẩn công tắc. Tắt giám sát phần cứng ⇒ quét GPU luôn tắt (máy chủ cũng ép như vậy).
+  const hwGpuSupported = data?.hwMonitorGpu !== undefined
+  const hwMonitorGpu = hwMonitor && (draft.hwMonitorGpu ?? data?.hwMonitorGpu ?? false)
   const hubWeb = draft.hubWeb ?? data?.hubWeb ?? false
   const ipStrict = draft.ipStrict ?? data?.ipStrict ?? false
   // task manage-shell: công tắc bị khóa/tắt theo manifest (ngoài mode `manage` luôn 'open' ⇒ hành vi cũ). Công tắc không 'open'
@@ -59,6 +62,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
       patch.pausedResetMinutes = pausedParsed
     }
     if (hwMonitor !== data.hwMonitor) patch.hwMonitor = hwMonitor
+    if (hwGpuSupported && hwMonitorGpu !== data.hwMonitorGpu) patch.hwMonitorGpu = hwMonitorGpu
     if (hubWebGate === 'open' && hubWeb !== data.hubWeb) patch.hubWeb = hubWeb
     if (ipStrictGate === 'open' && ipStrict !== data.ipStrict) patch.ipStrict = ipStrict
   }
@@ -93,6 +97,10 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
     const lines: string[] = []
     if (patch.pausedResetMinutes === 0) {
       lines.push('Máy trạm bị treo sẽ không còn tự khởi động lại và không còn bị tự tắt khi lặp lại: mất cơ chế chống gian lận bằng cách treo máy.')
+    }
+    if (patch.hwMonitorGpu === true) {
+      lines.push('Quét GPU mở thêm quyền đọc thông tin vào nhiều tiến trình đang chạy (kể cả game và phần mềm chống gian lận) trong vài mili giây mỗi lần quét.')
+      lines.push('Chưa kiểm chứng với mọi phần mềm chống gian lận. Hãy thử trên một máy có game đang chạy trước khi bật cho cả phòng.')
     }
     if (patch.ipStrict === true) {
       lines.push('Máy chủ sẽ từ chối yêu cầu từ máy trạm khi địa chỉ IP nguồn khác địa chỉ IP của phiên. Máy trạm dùng NAT hoặc có nhiều card mạng có thể bị chặn nhầm.')
@@ -173,6 +181,23 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
                 </>
               }
             />
+            {hwGpuSupported ? (
+              <Switch
+                checked={hwMonitorGpu}
+                savedChecked={data.hwMonitorGpu ?? false}
+                onCheckedChange={(checked) => setDraft((current) => ({ ...current, hwMonitorGpu: checked }))}
+                disabled={disabled || !hwMonitor}
+                label="Quét GPU khi máy trạm đang trống"
+                description={
+                  <>
+                    Chỉ đo GPU khi máy không có người dùng và không có cửa sổ toàn màn hình, không đo dồn dập.
+                    Mặc định tắt. Cần bật “Giám sát phần cứng máy trạm”.
+                    <br />
+                    {CLIENT_APPLY_NOTE}
+                  </>
+                }
+              />
+            ) : null}
             {hubWebGate === 'hidden' ? null : (
             <Switch
               checked={hubWeb}
