@@ -56,6 +56,7 @@ type FieldName = 'username' | 'password' | 'group'
 
 const KIND_LABEL = { member: 'hội viên', staff: 'nhân viên' } as const
 const GROUP_TYPE_CODE = { member: 2, staff: 4 } as const
+const STAFF_GROUP_ID = 4
 
 const EMPTY_DRAFT: Draft = {
   username: '',
@@ -133,12 +134,19 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
     enabled: open,
   })
   const groups = useMemo(
-    () => (groupsQuery.data ?? []).filter((g) => g.typeCode === GROUP_TYPE_CODE[kind] && g.active),
+    // Nhóm nhân viên là nhóm hệ thống: MFC (DAOPriceList::listByUserTypes) không hề lọc Active nên web cũng không lọc,
+    // nếu không DB có nhóm này Active=0 thì form báo "chưa có nhóm" dù nhóm vẫn tồn tại.
+    () => (groupsQuery.data ?? []).filter((g) => g.typeCode === GROUP_TYPE_CODE[kind] && (kind === 'staff' || g.active)),
     [groupsQuery.data, kind],
   )
-  const selectedGroupId = groups.some((g) => g.id === draft.userGroupId)
-    ? draft.userGroupId
-    : groups[0]?.id || 0
+  // Nhân viên: chỉ có DUY NHẤT nhóm hệ thống "Nhân viên" (id 4, type 4), không cho chọn nhóm khác.
+  // Nếu DB cũ lỡ có nhiều nhóm type 4 thì vẫn ưu tiên id 4 rồi mới đến nhóm đầu tiên.
+  const staffGroup = kind === 'staff' ? (groups.find((g) => g.id === STAFF_GROUP_ID) ?? groups[0]) : undefined
+  const selectedGroupId = staffGroup
+    ? staffGroup.id
+    : groups.some((g) => g.id === draft.userGroupId)
+      ? draft.userGroupId
+      : groups[0]?.id || 0
 
   const username = draft.username.trim()
   const errors: Partial<Record<FieldName, string>> = {}
@@ -149,7 +157,7 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
     else if (username.toUpperCase() === 'ADMIN') errors.username = 'Không được dùng tên ADMIN.'
     if (!draft.password) errors.password = 'Nhập mật khẩu hoặc bấm Tạo ngẫu nhiên.'
   }
-  if (!selectedGroupId && !groupsQuery.isLoading) errors.group = `Chưa có nhóm ${KIND_LABEL[kind]} đang hoạt động.`
+  if (!selectedGroupId && !groupsQuery.isLoading) errors.group = kind === 'staff' ? 'Chưa có nhóm nhân viên trong hệ thống.' : `Chưa có nhóm ${KIND_LABEL[kind]} đang hoạt động.`
 
   const reset = () => {
     setDraft(EMPTY_DRAFT)
@@ -450,6 +458,16 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
               </Field>
               <div className="customer-create-form__pair">
               <Field id="create-user-group" label={`Nhóm ${KIND_LABEL[kind]}`} icon={<UsersThree size={18} weight="bold" aria-hidden="true" />} error={shown('group')}>
+                {kind === 'staff' ? (
+                  <input
+                    id="create-user-group"
+                    className="ds-input"
+                    readOnly
+                    value={staffGroup?.name ?? (groupsQuery.isLoading ? 'Đang tải…' : 'Không có nhóm đang hoạt động')}
+                    aria-invalid={Boolean(shown('group'))}
+                    aria-describedby={describedBy('create-user-group', 'group')}
+                  />
+                ) : (
                 <Select
                   id="create-user-group"
                   className="ds-select"
@@ -462,6 +480,7 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
                 >
                   {groups.length ? groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>) : <option value={0}>Không có nhóm đang hoạt động</option>}
                 </Select>
+                )}
               </Field>
               <label className="customer-create-form__check">
                 <input type="checkbox" checked={draft.active} onChange={(e) => patch({ active: e.target.checked })} />

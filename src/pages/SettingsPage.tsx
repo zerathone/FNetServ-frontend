@@ -81,6 +81,7 @@ function validateCredential(
   if (normalized.length > 32 || password.length > 32) {
     return 'Tên đăng nhập và mật khẩu không được vượt quá 32 ký tự'
   }
+  if (normalized !== normalized.toUpperCase()) return 'Tên đăng nhập phải viết HOA'
   if (!password) return 'Mật khẩu mới không được để trống'
   if (password !== confirmation) return 'Xác nhận mật khẩu chưa khớp'
   if (/['\\]/.test(normalized)) return 'Tên đăng nhập chứa ký tự không hợp lệ'
@@ -135,7 +136,7 @@ export function SettingsPage() {
   const [workstationError, setWorkstationError] = useState('')
 
   const [oldPassword, setOldPassword] = useState('')
-  const [newAdminUsername, setNewAdminUsername] = useState(staffName)
+  const [newAdminUsername, setNewAdminUsername] = useState(staffName.toUpperCase())
   const [newAdminPassword, setNewAdminPassword] = useState('')
   const [confirmAdminPassword, setConfirmAdminPassword] = useState('')
   const [wsAdminUsername, setWsAdminUsername] = useState('')
@@ -229,7 +230,7 @@ export function SettingsPage() {
   }, [priceMinQuery.data])
 
   useEffect(() => {
-    setNewAdminUsername(staffName)
+    setNewAdminUsername(staffName.toUpperCase())
   }, [staffName])
 
   // Lưu xong nạp lại giá trị đã lưu để các ô "chưa lưu" hết tô nền.
@@ -770,7 +771,7 @@ export function SettingsPage() {
                       </label>
                       <label className="ds-field">
                         <span className="ds-field__label">Tên đăng nhập mới</span>
-                        <input className="ds-input" value={newAdminUsername} maxLength={32} required onChange={(event) => setNewAdminUsername(event.target.value)} />
+                        <input className="ds-input" value={newAdminUsername} maxLength={32} required onChange={(event) => setNewAdminUsername(event.target.value.toUpperCase())} />
                       </label>
                       <div className="settings-grid settings-grid--2">
                         <label className="ds-field">
@@ -799,7 +800,7 @@ export function SettingsPage() {
                     <div className="settings-grid">
                       <label className="ds-field">
                         <span className="ds-field__label">Tên ADMIN máy trạm mới</span>
-                        <input className="ds-input" value={wsAdminUsername} maxLength={32} required onChange={(event) => setWsAdminUsername(event.target.value)} />
+                        <input className="ds-input" value={wsAdminUsername} maxLength={32} required onChange={(event) => setWsAdminUsername(event.target.value.toUpperCase())} />
                       </label>
                       <div className="settings-grid settings-grid--2">
                         <label className="ds-field">
