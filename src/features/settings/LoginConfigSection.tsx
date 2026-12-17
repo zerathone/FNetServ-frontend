@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { updateLoginConfig, type LoginConfigPatch, type LoginPosition } from '../../api/settings'
+import { NoRightNotice } from '../../components/NoRight'
 import { Button, InlineAlert, RadioCards, StateView, Switch } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { OpsErrorState } from './SettingsOpsKit'
@@ -67,7 +68,7 @@ export function LoginConfigSection({ isAdmin }: { isAdmin: boolean }) {
         <h2>Đăng nhập máy trạm</h2>
         <p>Cách form đăng nhập hiện trên màn hình máy trạm.</p>
       </header>
-      {isAdmin ? null : <InlineAlert tone="warning">Chỉ quản trị viên được thay đổi cài đặt đăng nhập máy trạm.</InlineAlert>}
+      {isAdmin ? null : <NoRightNotice>Chỉ quản trị viên được thay đổi cài đặt đăng nhập máy trạm.</NoRightNotice>}
       {query.isLoading ? (
         <StateView title="Đang tải cấu hình" />
       ) : !data ? (

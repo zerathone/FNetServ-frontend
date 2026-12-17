@@ -526,7 +526,8 @@ export function CustomerInspector({
               className="customer-inspector__account-button"
               label={canEditAccount ? 'Sửa tài khoản' : `Bạn không có quyền sửa tài khoản ${noun}`}
               icon={<UserEditIcon size={26} />}
-              disabled={!canEditAccount || !detailQuery.data}
+              disabled={!detailQuery.data}
+              noRight={!canEditAccount}
               onClick={() => setAccountOpen(true)}
             />
           ) : null}
@@ -635,7 +636,7 @@ export function CustomerInspector({
             type="button"
             variant="danger"
             icon={<Trash size={18} weight="bold" aria-hidden="true" />}
-            disabled={!canDelete}
+            noRight={!canDelete}
             title={!canDelete ? 'Chỉ quản trị viên được xóa tài khoản' : undefined}
             onClick={onRequestDelete}
           >
@@ -661,7 +662,7 @@ export function CustomerInspector({
               variant="secondary"
               className="customer-primary-action customer-primary-action--gift"
               icon={<Gift size={20} weight="bold" aria-hidden="true" />}
-              disabled={!hasRight(RIGHTS.GIVE_MONEY)}
+              noRight={!hasRight(RIGHTS.GIVE_MONEY)}
               title={!hasRight(RIGHTS.GIVE_MONEY) ? `Thiếu quyền ${RIGHTS.GIVE_MONEY}` : undefined}
               onClick={() => onOpenAction('give')}
             >
@@ -683,7 +684,7 @@ export function CustomerInspector({
               variant="secondary"
               className="customer-square-action"
               icon={<ArrowsLeftRight size={18} weight="bold" aria-hidden="true" />}
-              disabled={!hasRight(RIGHTS.MONEY_TRANSFER)}
+              noRight={!hasRight(RIGHTS.MONEY_TRANSFER)}
               title={!hasRight(RIGHTS.MONEY_TRANSFER) ? `Thiếu quyền ${RIGHTS.MONEY_TRANSFER}` : undefined}
               onClick={() => onOpenAction('transfer')}
             >
@@ -704,7 +705,7 @@ export function CustomerInspector({
               variant="danger"
               className="customer-square-action customer-square-action--danger"
               icon={<Trash size={18} weight="bold" aria-hidden="true" />}
-              disabled={!canDelete}
+              noRight={!canDelete}
               title={!canDelete ? 'Chỉ quản trị viên được xóa tài khoản' : undefined}
               onClick={onRequestDelete}
             >
@@ -829,7 +830,8 @@ export function CustomerInspector({
                     type="button"
                     variant="secondary"
                     icon={<IdentificationCard size={16} weight="bold" aria-hidden="true" />}
-                    disabled={!canModifyBasic || !detailQuery.data}
+                    disabled={!detailQuery.data}
+                    noRight={!canModifyBasic}
                     onClick={() => setVerificationFlow('cccd')}
                   >
                     CCCD
@@ -838,7 +840,7 @@ export function CustomerInspector({
                     type="button"
                     variant="primary"
                     icon={<PencilSimple size={16} weight="bold" aria-hidden="true" />}
-                    disabled={!canEdit}
+                    noRight={!canEdit}
                     onClick={startEditing}
                   >
                     Sửa
@@ -901,7 +903,7 @@ export function CustomerInspector({
                       icon={<Camera size={18} weight="bold" aria-hidden="true" />}
                       aria-label="Chụp ảnh"
                       title="Chụp ảnh"
-                      disabled={!canModifyPortrait}
+                      noRight={!canModifyPortrait}
                       onClick={() => setCameraOpen(true)}
                     />
                     <input
@@ -924,7 +926,7 @@ export function CustomerInspector({
                       aria-label="Chọn ảnh"
                       title="Chọn ảnh"
                       loading={portraitMutation.isPending}
-                      disabled={!canModifyPortrait}
+                      noRight={!canModifyPortrait}
                       onClick={() => portraitInputRef.current?.click()}
                     />
                     {detailQuery.data?.portrait.exists ? (
@@ -936,7 +938,7 @@ export function CustomerInspector({
                         aria-label="Gỡ ảnh"
                         title="Gỡ ảnh"
                         loading={portraitDeleteMutation.isPending}
-                        disabled={!canModifyPortrait}
+                        noRight={!canModifyPortrait}
                         onClick={() => portraitDeleteMutation.mutate()}
                       />
                     ) : null}

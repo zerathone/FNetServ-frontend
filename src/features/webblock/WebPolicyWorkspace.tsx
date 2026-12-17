@@ -201,8 +201,8 @@ export function WebPolicyWorkspace() {
             <Button
               type="button"
               variant="primary"
-              disabled={!canAdd}
-              title={canAdd ? undefined : 'Cần quyền Thêm website (81).'}
+              noRight={!canAdd}
+              title={canAdd ? undefined : 'Cần quyền Thêm website.'}
               onClick={openCreate}
             >
               Thêm website
@@ -334,13 +334,14 @@ export function WebPolicyWorkspace() {
                           <Button
                             type="button"
                             variant="ghost"
-                            disabled={!mutable || !canEdit}
+                            disabled={!mutable}
+                            noRight={!canEdit}
                             title={
                               !mutable
                                 ? 'Bản ghi nguồn trung tâm chỉ được xem.'
                                 : canEdit
                                   ? undefined
-                                  : 'Cần quyền Sửa website (82).'
+                                  : 'Cần quyền Sửa website.'
                             }
                             onClick={() => openEdit(item)}
                           >
@@ -349,13 +350,14 @@ export function WebPolicyWorkspace() {
                           <Button
                             type="button"
                             variant="ghost"
-                            disabled={!mutable || !canDelete}
+                            disabled={!mutable}
+                            noRight={!canDelete}
                             title={
                               !mutable
                                 ? 'Bản ghi nguồn trung tâm chỉ được xem.'
                                 : canDelete
                                   ? undefined
-                                  : 'Cần quyền Xóa website (83).'
+                                  : 'Cần quyền Xóa website.'
                             }
                             onClick={() => setDeleting(item)}
                           >

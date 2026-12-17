@@ -26,7 +26,8 @@ import { useShellNavStore } from '../shellNavStore'
 import { LockBadge } from './LockedFeature'
 import { MANAGE_GROUP_BADGES, MANAGE_GROUP_LABELS, MANAGE_PAGE_LIST, type ManagePageDef } from './managePages'
 import { type ManageRole, type ManagePath } from './manageRoutes'
-import { gateOf, LOCKED_HINT } from './manageShellPolicy'
+import { gateOf, isAdminOnlyRoute, LOCKED_HINT } from './manageShellPolicy'
+import { NO_RIGHT_HINT, NoRightBadge } from '../../components/NoRight'
 import { useAnalysisPages } from './useAnalysisPages'
 
 const REPORT_ICONS: Record<string, ReactNode> = {
@@ -211,10 +212,11 @@ export function ManageNav({
   const [hintPath, setHintPath] = useState<string | null>(null)
 
   const analysisPages = useAnalysisPages()
-  const { shiftEnabled, materialEnabled } = useNavFlags(flagsEnabled && isAdmin)
+  // [control-panel 2026-12-17] thu ngân cũng thấy menu Quản lý (cu: chỉ admin). Quyền từng trang do trang tự kiểm + server chặn thật.
+  const { shiftEnabled, materialEnabled } = useNavFlags(flagsEnabled)
   const menuItems = useMemo(
-    () => (isAdmin ? manageMenuItems(shiftEnabled, materialEnabled) : []),
-    [isAdmin, shiftEnabled, materialEnabled],
+    () => manageMenuItems(shiftEnabled, materialEnabled),
+    [shiftEnabled, materialEnabled],
   )
 
   // Chọn mục xong thì đóng ngăn kéo (cửa sổ hẹp) và bỏ chú thích khóa.
@@ -371,7 +373,31 @@ export function ManageNav({
                   {item.group !== prev?.group
                     ? groupHeader(item.group, MANAGE_GROUP_LABELS[item.group], MANAGE_GROUP_BADGES[item.group])
                     : null}
-                  {collapsedGroups.has(item.group) ? null : item.locked ? (
+                  {collapsedGroups.has(item.group) ? null : !isAdmin && isAdminOnlyRoute(item.to) ? (
+                    <>
+                      {/* user chốt 2026-12-17: trang chỉ-admin ⇒ mục bị LÀM MỜ + khiên cảnh báo, KHÔNG điều hướng (dùng lại style nút khóa). */}
+                      <button
+                        type="button"
+                        className="workspace-nav__link workspace-nav__link--locked workspace-nav__link--no-right"
+                        aria-disabled="true"
+                        aria-label={`${item.label} (${NO_RIGHT_HINT})`}
+                        title={`${item.label} - ${NO_RIGHT_HINT}`}
+                        onClick={() => setHintPath((current) => (current === item.to ? null : item.to))}
+                      >
+                        <span className="workspace-nav__icon" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        <span className="workspace-nav__label">{item.label}</span>
+                        <span className="workspace-nav__short">{item.shortLabel}</span>
+                        <NoRightBadge size={18} />
+                      </button>
+                      {hintPath === item.to ? (
+                        <p className="workspace-nav__locked-hint" role="status">
+                          {NO_RIGHT_HINT}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : item.locked ? (
                     <>
                       <button
                         type="button"

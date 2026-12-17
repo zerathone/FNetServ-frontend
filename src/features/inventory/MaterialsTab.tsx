@@ -190,8 +190,9 @@ export function MaterialsTab() {
           type="button"
           variant="primary"
           className="service-filters__add"
-          disabled={!canCatalog || !supported}
-          title={canCatalog ? undefined : 'Cần quyền Quản lý kho (64)'}
+          disabled={!supported}
+          noRight={!canCatalog}
+          title={canCatalog ? undefined : 'Cần quyền Quản lý kho'}
           onClick={() => setEditing({ material: null })}
         >
           Thêm nguyên liệu
@@ -214,8 +215,8 @@ export function MaterialsTab() {
                     type="button"
                     variant="primary"
                     icon={BATCH_BUTTON_ICON[type]}
-                    disabled={!canStock}
-                    title={canStock ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                    noRight={!canStock}
+                    title={canStock ? undefined : 'Cần quyền Điều chỉnh kho'}
                     onClick={() => setBatchType(type)}
                   >
                     {BATCH_BUTTON_LABEL[type]}
@@ -350,7 +351,7 @@ export function MaterialsTab() {
                       className="inv-table__switch"
                       title={
                         !canCatalog
-                          ? 'Cần quyền Quản lý kho (64)'
+                          ? 'Cần quyền Quản lý kho'
                           : m.isActive === 1
                             ? 'Đang dùng — tắt để ngừng dùng'
                             : 'Đang ngừng dùng — bật để dùng lại'
@@ -369,8 +370,9 @@ export function MaterialsTab() {
                       type="button"
                       variant="outline"
                       icon={BATCH_BUTTON_ICON[1]}
-                      disabled={!canStock || m.isActive !== 1}
-                      title={canStock ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                      disabled={m.isActive !== 1}
+                      noRight={!canStock}
+                      title={canStock ? undefined : 'Cần quyền Điều chỉnh kho'}
                       onClick={() => setStock({ material: m, msType: 1 })}
                     >
                       Nhập
@@ -379,8 +381,9 @@ export function MaterialsTab() {
                       type="button"
                       variant="outline"
                       icon={BATCH_BUTTON_ICON[2]}
-                      disabled={!canStock || m.isActive !== 1}
-                      title={canStock ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                      disabled={m.isActive !== 1}
+                      noRight={!canStock}
+                      title={canStock ? undefined : 'Cần quyền Điều chỉnh kho'}
                       onClick={() => setStock({ material: m, msType: 2 })}
                     >
                       Xuất
@@ -389,8 +392,9 @@ export function MaterialsTab() {
                       type="button"
                       variant="outline"
                       icon={BATCH_BUTTON_ICON[3]}
-                      disabled={!canStock || m.isActive !== 1}
-                      title={canStock ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                      disabled={m.isActive !== 1}
+                      noRight={!canStock}
+                      title={canStock ? undefined : 'Cần quyền Điều chỉnh kho'}
                       onClick={() => setStock({ material: m, msType: 3 })}
                     >
                       Kiểm kê
@@ -398,8 +402,8 @@ export function MaterialsTab() {
                     <Button
                       type="button"
                       variant="warning-outline"
-                      disabled={!canCatalog}
-                      title={canCatalog ? undefined : 'Cần quyền Quản lý kho (64)'}
+                      noRight={!canCatalog}
+                      title={canCatalog ? undefined : 'Cần quyền Quản lý kho'}
                       onClick={() => setEditing({ material: m })}
                     >
                       Sửa

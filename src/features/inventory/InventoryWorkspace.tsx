@@ -85,8 +85,8 @@ export function InventoryWorkspace() {
             <Button
               type="button"
               variant="outline"
-              disabled={!canUnit}
-              title={canUnit ? 'Danh sách đơn vị tính dùng chung cho dịch vụ và nguyên liệu' : 'Cần quyền Quản lý đơn vị tính (67)'}
+              noRight={!canUnit}
+              title={canUnit ? 'Danh sách đơn vị tính dùng chung cho dịch vụ và nguyên liệu' : 'Cần quyền Quản lý đơn vị tính'}
               onClick={() => setUnitsOpen(true)}
             >
               Đơn vị tính
@@ -121,8 +121,8 @@ export function InventoryWorkspace() {
                   type="button"
                   variant="primary"
                   icon={<Plus size={16} weight="bold" aria-hidden="true" />}
-                  disabled={!canStock}
-                  title={canStock ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                  noRight={!canStock}
+                  title={canStock ? undefined : 'Cần quyền Điều chỉnh kho'}
                   onClick={() => setVoucher(voucherType)}
                 >
                   {VOUCHER_BUTTON_LABEL[voucherType]}

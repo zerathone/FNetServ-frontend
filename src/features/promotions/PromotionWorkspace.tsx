@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getMachineGroups } from '../../api/machine-groups'
 import { getUserGroups } from '../../api/user-groups'
-import { Button, ConfirmAction, InlineAlert, PageHeader, Segmented, Select, StateView } from '../../design-system/components'
+import { NoRightNotice } from '../../components/NoRight'
+import { Button, ConfirmAction, PageHeader, Segmented, Select, StateView } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
 import { supportsUserGroupPricingAndPromotion } from '../user-groups/userGroupModel'
 import { DiscountPanel } from './DiscountPanel'
@@ -62,7 +63,7 @@ export function PromotionWorkspace() {
         description="Chọn nhóm người dùng, rồi đặt khuyến mãi áp dụng cho nhóm đó. Mỗi tab lưu riêng."
       />
 
-      {canSave ? null : <InlineAlert tone="warning">Bạn chỉ xem được khuyến mãi. Cần quyền Khuyến mãi (54) để thay đổi.</InlineAlert>}
+      {canSave ? null : <NoRightNotice>Bạn chỉ xem được khuyến mãi. Cần quyền Khuyến mãi để thay đổi.</NoRightNotice>}
 
       {userGroupsQuery.isLoading ? (
         <StateView title="Đang tải nhóm người dùng…" />

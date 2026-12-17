@@ -75,7 +75,7 @@ export function ComboWorkspace() {
       <section className="combo-slot-grid" aria-label="20 vị trí COMBO">
         {slots.map(({ order, combo }) => {
           if (!combo) {
-            return <button className="combo-empty-slot" key={order} disabled={!canCreate} title={canCreate ? undefined : 'Cần quyền Thêm COMBO (6011)'} onClick={() => setEditing(emptyCombo(order))}>
+            return <button className="combo-empty-slot" key={order} disabled={!canCreate} title={canCreate ? undefined : 'Cần quyền Thêm COMBO'} onClick={() => setEditing(emptyCombo(order))}>
               <span className="combo-empty-slot__plus" aria-hidden="true"><Plus size={20} weight="bold" /></span>
               <strong>Thêm COMBO</strong>
               <span>Vị trí {order + 1}</span>
@@ -95,8 +95,8 @@ export function ComboWorkspace() {
               <li className={groups ? undefined : 'is-missing'}><Desktop size={16} aria-hidden="true" /><span title={groups || undefined}>{groups || 'Chưa có nhóm máy'}</span></li>
             </ul>
             <div className="combo-card__actions">
-              <IconButton className="combo-card__action combo-card__action--edit" label={canEdit ? `Sửa COMBO ${combo.name}` : 'Cần quyền Sửa COMBO (6012)'} icon={<PencilSimple size={18} weight="bold" />} disabled={!canEdit} onClick={() => setEditing(combo)} />
-              <IconButton className="combo-card__action combo-card__action--delete" label={canDelete ? `Xóa COMBO ${combo.name}` : 'Cần quyền Xóa COMBO (6013)'} icon={<Trash size={18} weight="bold" />} disabled={!canDelete} onClick={() => setDeleting(combo)} />
+              <IconButton className="combo-card__action combo-card__action--edit" label={canEdit ? `Sửa COMBO ${combo.name}` : 'Cần quyền Sửa COMBO'} icon={<PencilSimple size={18} weight="bold" />} disabled={!canEdit} onClick={() => setEditing(combo)} />
+              <IconButton className="combo-card__action combo-card__action--delete" label={canDelete ? `Xóa COMBO ${combo.name}` : 'Cần quyền Xóa COMBO'} icon={<Trash size={18} weight="bold" />} disabled={!canDelete} onClick={() => setDeleting(combo)} />
             </div>
           </article>
         })}

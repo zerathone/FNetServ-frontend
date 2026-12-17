@@ -91,7 +91,8 @@ export function SaveBar({
           type="button"
           variant="primary"
           loading={pending}
-          disabled={!canSave || !dirty || Boolean(error)}
+          disabled={!dirty || Boolean(error)}
+          noRight={!canSave}
           title={!canSave ? noRightHint : undefined}
           onClick={onSave}
         >

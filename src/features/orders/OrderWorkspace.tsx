@@ -1397,7 +1397,7 @@ export function OrderWorkspace() {
                 <Button
                   type="button"
                   variant="danger"
-                  disabled={!canCancel}
+                  noRight={!canCancel}
                   title={cancelTitle}
                   onClick={() =>
                     setConfirmation({

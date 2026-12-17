@@ -107,8 +107,8 @@ export function FinishedTab() {
               type="button"
               variant="primary"
               icon={<Plus size={16} weight="bold" aria-hidden="true" />}
-              disabled={!canImport}
-              title={canImport ? undefined : 'Cần quyền Quản lý kho (64)'}
+              noRight={!canImport}
+              title={canImport ? undefined : 'Cần quyền Quản lý kho'}
               onClick={() => setVoucher('import')}
             >
               Tạo phiếu nhập
@@ -119,8 +119,8 @@ export function FinishedTab() {
               type="button"
               variant="primary"
               icon={<Plus size={16} weight="bold" aria-hidden="true" />}
-              disabled={!canStocktake}
-              title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+              noRight={!canStocktake}
+              title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho'}
               onClick={() => setVoucher('stocktake')}
             >
               Tạo phiếu kiểm kê
@@ -245,8 +245,8 @@ function StockOnHand() {
                 type="button"
                 variant="primary"
                 icon={<Plus size={16} weight="bold" aria-hidden="true" />}
-                disabled={!canImport}
-                title={canImport ? undefined : 'Cần quyền Quản lý kho (64)'}
+                noRight={!canImport}
+                title={canImport ? undefined : 'Cần quyền Quản lý kho'}
                 onClick={() => setVoucher('import')}
               >
                 Tạo phiếu nhập
@@ -255,8 +255,8 @@ function StockOnHand() {
                 type="button"
                 variant="primary"
                 icon={<Plus size={16} weight="bold" aria-hidden="true" />}
-                disabled={!canStocktake}
-                title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                noRight={!canStocktake}
+                title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho'}
                 onClick={() => setVoucher('stocktake')}
               >
                 Tạo phiếu kiểm kê
@@ -448,8 +448,9 @@ function ClosingButton() {
         type="button"
         variant="primary"
         icon={<ListChecks size={16} weight="bold" aria-hidden="true" />}
-        disabled={!canClose || query.isLoading || preview.managedCount === 0}
-        title={canClose ? undefined : 'Cần quyền Chốt kho (69)'}
+        disabled={query.isLoading || preview.managedCount === 0}
+        noRight={!canClose}
+        title={canClose ? undefined : 'Cần quyền Chốt kho'}
         onClick={() => setOpen(true)}
       >
         Chốt kho

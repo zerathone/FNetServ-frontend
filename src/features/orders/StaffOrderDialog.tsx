@@ -1024,7 +1024,8 @@ export function StaffOrderDialog({ open, presetHostName, defaultMode = 'machine'
             <Button
               type="button"
               variant={actions.suggestCancel ? 'danger' : 'danger-outline'}
-              disabled={pending || !canCancel}
+              disabled={pending}
+              noRight={!canCancel}
               title={canCancel ? undefined : `Thiếu quyền hủy đơn (${ORDER_RIGHTS.DELETE_ORDER})`}
               onClick={() => setView({ name: 'cancel-confirm' })}
             >

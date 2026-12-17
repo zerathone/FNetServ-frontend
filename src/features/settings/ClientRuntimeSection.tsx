@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getClientRuntime, updateClientRuntime, type ClientRuntimeUpdate } from '../../api/settings'
+import { NoRightNotice } from '../../components/NoRight'
 import { Button, InlineAlert, StateView, Switch, changedClass } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 import { LockBadge } from '../../shell/manage/LockedFeature'
@@ -125,7 +126,7 @@ export function ClientRuntimeSection({ isAdmin }: { isAdmin: boolean }) {
           hình.
         </p>
       </header>
-      {isAdmin ? null : <InlineAlert tone="warning">Chỉ quản trị viên được đổi cấu hình vận hành máy trạm.</InlineAlert>}
+      {isAdmin ? null : <NoRightNotice>Chỉ quản trị viên được đổi cấu hình vận hành máy trạm.</NoRightNotice>}
       {query.isLoading ? (
         <StateView title="Đang tải cấu hình" />
       ) : query.isError || !data ? (

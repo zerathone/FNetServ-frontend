@@ -7,6 +7,8 @@ import {
   updateComboPaymentSettings,
   updateServicePaymentSettings,
 } from '../../api/settings'
+import { forbiddenText, isForbiddenError } from '../../api/client'
+import { NoRightNotice } from '../../components/NoRight'
 import { Button, InlineAlert, StateView, Switch } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 
@@ -133,21 +135,25 @@ export function PaymentMethodsSection({ isAdmin }: { isAdmin: boolean }) {
         <StateView title="Đang tải cấu hình" />
       ) : (
         <>
-          {comboQuery.isError ? (
+          {/* [control-panel 2026-12-17] 403 ⇒ khiên + câu thông báo (không phải lỗi tải). */}
+          {[comboQuery, serviceQuery, counterQuery].some((query) => isForbiddenError(query.error)) ? (
+            <NoRightNotice>{forbiddenText([comboQuery, serviceQuery, counterQuery].find((query) => isForbiddenError(query.error))?.error)}</NoRightNotice>
+          ) : null}
+          {comboQuery.isError && !isForbiddenError(comboQuery.error) ? (
             <InlineAlert tone="danger">
               Không tải được cấu hình combo
               {comboQuery.error ? `: ${(comboQuery.error as Error).message}` : ''}. Máy chủ có thể chưa được cập nhật.{' '}
               <Button type="button" variant="secondary" onClick={() => void comboQuery.refetch()}>Thử lại</Button>
             </InlineAlert>
           ) : null}
-          {serviceQuery.isError ? (
+          {serviceQuery.isError && !isForbiddenError(serviceQuery.error) ? (
             <InlineAlert tone="danger">
               Không tải được cấu hình menu order
               {serviceQuery.error ? `: ${(serviceQuery.error as Error).message}` : ''}. Máy chủ có thể chưa được cập nhật.{' '}
               <Button type="button" variant="secondary" onClick={() => void serviceQuery.refetch()}>Thử lại</Button>
             </InlineAlert>
           ) : null}
-          {counterQuery.isError ? (
+          {counterQuery.isError && !isForbiddenError(counterQuery.error) ? (
             <InlineAlert tone="danger">
               Không tải được cấu hình nạp tiền tại quầy: {(counterQuery.error as Error).message}{' '}
               <Button type="button" variant="secondary" onClick={() => void counterQuery.refetch()}>Thử lại</Button>

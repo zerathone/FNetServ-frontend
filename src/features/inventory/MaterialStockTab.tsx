@@ -128,8 +128,8 @@ export function MaterialStockTab() {
                   type="button"
                   variant="primary"
                   icon={<Plus size={16} weight="bold" aria-hidden="true" />}
-                  disabled={!canStock}
-                  title={canStock ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                  noRight={!canStock}
+                  title={canStock ? undefined : 'Cần quyền Điều chỉnh kho'}
                   onClick={() => setVoucher(type)}
                 >
                   {VOUCHER_BUTTON_LABEL[type]}

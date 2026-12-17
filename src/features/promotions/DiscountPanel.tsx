@@ -212,7 +212,7 @@ function DiscountForm({ priceId, machineGroups, canSave, onDirtyChange, data }: 
         pending={mutation.isPending}
         error={error}
         canSave={canSave}
-        noRightHint="Cần quyền Khuyến mãi (54)."
+        noRightHint="Cần quyền Khuyến mãi."
         saveLabel="Lưu giảm giá"
         onSave={() => mutation.mutate()}
         onReset={() => {

@@ -325,7 +325,7 @@ function TimeForm({ priceId, isAnonymous, machineGroups, canSave, onDirtyChange,
         pending={mutation.isPending}
         error={error}
         canSave={canSave}
-        noRightHint="Cần quyền Khuyến mãi (54)."
+        noRightHint="Cần quyền Khuyến mãi."
         saveLabel="Lưu khung giờ vàng"
         onSave={requestSave}
         onReset={() => {

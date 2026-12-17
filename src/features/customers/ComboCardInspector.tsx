@@ -178,7 +178,8 @@ export function ComboCardInspector({ user }: Props) {
             className="customer-inspector__account-button"
             label={permissions.canEditAccount ? 'Sửa tài khoản' : 'Bạn không có quyền sửa tài khoản thẻ combo'}
             icon={<UserEditIcon size={26} />}
-            disabled={!permissions.canEditAccount || !accountQuery.data}
+            disabled={!accountQuery.data}
+            noRight={!permissions.canEditAccount}
             onClick={() => setAccountOpen(true)}
           />
         </div>

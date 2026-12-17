@@ -10,7 +10,7 @@
 // GIỮ: ToastHost (thông báo 403 RBAC từ api/client.ts) + React Query không refetch ngầm (g_MySQLConn là MỘT kết nối dùng chung).
 // Khóa/ẩn: xem manageShellPolicy.ts (khóa = giao diện, KHÔNG phải bảo mật).
 
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowClockwise, List, Warning, WarningCircle, X } from '@phosphor-icons/react'
@@ -35,7 +35,8 @@ import { ManageThemeSwitch } from './ManageThemeSwitch'
 import { useAnalysisPages } from './useAnalysisPages'
 import { MANAGE_PAGE_LIST } from './managePages'
 import { isManageRootPath, landingOf, MANAGE_LANDING, resolveManageRoute, type ManageRole } from './manageRoutes'
-import { gateOf } from './manageShellPolicy'
+import { gateOf, isAdminOnlyRoute } from './manageShellPolicy'
+import { NoRightPage } from '../../components/NoRight'
 import './manageShell.css'
 
 const ReportRoutePage = lazy(() =>
@@ -100,7 +101,8 @@ function ManageErrorScreen({
 
 /** Đích mặc định khi không rõ vai trò: admin → landing Quản lý, còn lại → báo cáo mặc định. Đọc quyền TƯƠI mỗi lần gọi. */
 function defaultRoute(): string {
-  return useAuthStore.getState().isAdmin ? MANAGE_LANDING : getShellDefaultRoute()
+  // [control-panel 2026-12-17] cu: isAdmin ? MANAGE_LANDING : getShellDefaultRoute(). Thu ngân cũng vào Bảng điều khiển ⇒ cùng landing.
+  return MANAGE_LANDING
 }
 
 /** Nghe `fnet-shell:navigate` (hợp đồng mục 4/§14): kiểm allowlist riêng của `manage`; hidden/lạ ⇒ landing + warn. */
@@ -132,6 +134,13 @@ function RequireAdmin() {
   return isAdmin ? <Outlet /> : <Navigate to={getShellDefaultRoute()} replace />
 }
 
+/** Trang chỉ-admin (xem ROUTE_ADMIN_ONLY): không phải admin ⇒ màn khiên, trang gốc KHÔNG mount (không gọi API, không sửa được). */
+function AdminOnlyPage({ path, title, children }: { path: string; title: string; children: ReactNode }) {
+  const isAdmin = useAuthStore((state) => state.isAdmin)
+  if (isAdmin || !isAdminOnlyRoute(path)) return <>{children}</>
+  return <NoRightPage title={title} />
+}
+
 /** Route ngoài allowlist hoặc `hidden` (nhóm Nhật ký, `/analysis/dashboard/:slug`, `/login`, route Thu ngân…): về landing của vai trò. */
 function ManageFallback({ role }: { role: ManageRole }) {
   const { pathname } = useLocation()
@@ -157,14 +166,23 @@ function ManageRoutes({ initialRoute, role }: { initialRoute: string; role: Mana
       <Route element={<RequireAdmin />}>
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/dynamic-reports" element={<DynamicReportPage />} />
-        {/* Quản lý — trạng thái do manifest: locked ⇒ màn LockedFeature (KHÔNG mount trang ⇒ không gọi API của trang); hidden ⇒ không có route. */}
-        {MANAGE_PAGE_LIST.map((page) => {
-          const gate = gateOf('route', page.to)
-          if (gate === 'hidden') return null
-          const element = gate === 'locked' ? <LockedFeature title={page.label} /> : <page.Component />
-          return <Route key={page.to} path={page.to} element={element} />
-        })}
       </Route>
+      {/* Quản lý — [control-panel 2026-12-17] mở cho cả thu ngân (cu: nằm trong RequireAdmin). Quyền từng trang do trang tự kiểm; server
+          chặn thật bằng token strictRbac. Trạng thái do manifest: locked ⇒ màn LockedFeature (KHÔNG mount trang ⇒ không gọi API của trang);
+          hidden ⇒ không có route; trang chỉ-admin (theo server) ⇒ NoRightPage (không mount trang). */}
+      {MANAGE_PAGE_LIST.map((page) => {
+        const gate = gateOf('route', page.to)
+        if (gate === 'hidden') return null
+        const element =
+          gate === 'locked' ? (
+            <LockedFeature title={page.label} />
+          ) : (
+            <AdminOnlyPage path={page.to} title={page.label}>
+              <page.Component />
+            </AdminOnlyPage>
+          )
+        return <Route key={page.to} path={page.to} element={element} />
+      })}
       <Route path="*" element={<ManageFallback role={role} />} />
     </Routes>
   )
@@ -239,7 +257,6 @@ function ManageShellSession({ shell }: { shell: FnetShell }) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const token = useAuthStore((state) => state.token)
-  const isAdmin = useAuthStore((state) => state.isAdmin)
   const collapsed = useShellNavStore((state) => state.collapsed)
   const mobileOpen = useShellNavStore((state) => state.mobileOpen)
   const analysisPages = useAnalysisPages()
@@ -267,15 +284,15 @@ function ManageShellSession({ shell }: { shell: FnetShell }) {
   // Vai trò đang chọn: suy từ đường dẫn hiện tại; route không thuộc vai trò nào (khóa/tắt/lạ) giữ vai trò gần nhất.
   const resolved = resolveManageRoute(pathname + search)
   const [lastRole, setLastRole] = useState<ManageRole>(
-    () => resolveManageRoute(shell.initialRoute).role ?? (isAdmin ? 'management' : 'analysis'),
+    () => resolveManageRoute(shell.initialRoute).role ?? 'management',
   )
   if (resolved.role && resolved.role !== lastRole) setLastRole(resolved.role)
-  let role: ManageRole = resolved.role ?? lastRole
-  if (role === 'management' && !isAdmin) role = 'analysis'
+  // [control-panel 2026-12-17] cu: `if (role === 'management' && !isAdmin) role = 'analysis'` và roles.push('management') chỉ khi isAdmin.
+  const role: ManageRole = resolved.role ?? lastRole
 
   const roles: ManageRole[] = []
   if (analysisPages.length > 0) roles.push('analysis')
-  if (isAdmin) roles.push('management')
+  roles.push('management')
 
   // Phiên mất giữa chừng (một trang nhận 401 ⇒ api/client.ts logout()): không đẩy về /login (không có ở chế độ này).
   if (token === null || (probe.status === 'error' && probe.reason === 'session')) {

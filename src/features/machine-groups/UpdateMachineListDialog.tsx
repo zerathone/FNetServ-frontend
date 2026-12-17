@@ -64,12 +64,12 @@ export function UpdateMachineListDialog({ open, groups, canManage, onClose }: Up
       footer={
         <>
           <Button type="button" variant="secondary" disabled={mutation.isPending} onClick={onClose}>Hủy</Button>
-          <Button type="button" variant="primary" loading={mutation.isPending} disabled={!canManage || !targetGroupId || targetGroupId === sourceGroupId || selectedHosts.length === 0} onClick={() => mutation.mutate()}>Chuyển {selectedHosts.length} máy</Button>
+          <Button type="button" variant="primary" loading={mutation.isPending} disabled={!targetGroupId || targetGroupId === sourceGroupId || selectedHosts.length === 0} noRight={!canManage} onClick={() => mutation.mutate()}>Chuyển {selectedHosts.length} máy</Button>
         </>
       }
     >
       <div className="machine-transfer-dialog">
-        {!canManage ? <InlineAlert tone="warning">Bạn cần quyền Cập nhật danh sách máy (9414).</InlineAlert> : null}
+        {!canManage ? <InlineAlert tone="warning">Bạn cần quyền Cập nhật danh sách máy.</InlineAlert> : null}
         <div className="machine-transfer-dialog__groups">
           <label className="ds-field">
             <span className="ds-field__label">Nhóm nguồn</span>

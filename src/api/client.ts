@@ -63,6 +63,21 @@ export class RbacDeniedError extends Error {
   }
 }
 
+/** 403 (RBAC_DENIED hoặc "forbidden" của ensureAdminOrLoopback) ⇒ tài khoản thiếu quyền, KHÔNG phải lỗi tải/mạng. */
+export function isForbiddenError(error: unknown): boolean {
+  if (error instanceof RbacDeniedError) return true
+  if (!(error instanceof ApiError)) return false
+  if (error.httpStatus === 403) return true
+  // `ensureAdminOrLoopback` (server) trả HTTP 200 + status "0" + message "forbidden" (không phải 403) ⇒ ApiError httpStatus 200.
+  return /^forbidden$/i.test(error.message.trim()) || /^forbidden$/i.test(error.code ?? '')
+}
+
+/** Câu "thiếu quyền" ngắn gọn cho khối/trang: có tên quyền (server RBAC_DENIED gửi kèm) thì ghi tên, không thì chỉ "Chưa có quyền". Không bao giờ in mã số. */
+export function forbiddenText(error: unknown): string {
+  const name = error instanceof RbacDeniedError ? error.requiredRightName?.trim() : ''
+  return name && !/^\d+$/.test(name) ? `Chưa có quyền: ${name}` : 'Chưa có quyền'
+}
+
 /**
  * task work-shift S5-FE (F4) — MỘT chỗ dùng chung cho lỗi chặn theo ca: `SHIFT_REQUIRED` (thu tiền / tạo QR khi chưa mở ca,
  * chế độ Bắt buộc) và `ORDER_PAUSED` (tạo đơn món khi đang dừng nhận đơn / chưa có ca). Hai mã này luôn là lỗi nghiệp vụ

@@ -17,11 +17,13 @@ import {
   PlusCircle,
   Power,
   Printer,
+  ShieldCheckered,
   TrashSimple,
   XCircle,
   ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import { Children, forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { NO_RIGHT_HINT, isNoRightDisabled, isNoRightShield } from './noRight'
 
 export type ButtonVariant =
   | 'primary'
@@ -39,6 +41,11 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean
   block?: boolean
   icon?: ReactNode
+  /**
+   * Thiếu quyền cho thao tác của nút ⇒ disabled (bấm không có tác dụng); Bảng điều khiển: thêm khiên màu warning vẫn nổi.
+   * Chi tiết: ./noRight.ts. Thay cho `disabled={!hasRight(...)}`.
+   */
+  noRight?: boolean
 }
 
 const actionIconProps = { size: 18, weight: 'bold' as const, 'aria-hidden': true }
@@ -86,25 +93,45 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     icon,
     className = '',
     disabled,
+    noRight,
     children,
     ...props
   },
   ref,
 ) {
-  const resolvedIcon = icon ?? inferActionIcon(children)
+  const shield = isNoRightShield(noRight)
+  // Nút chữ: khiên THAY icon thao tác. Nút chỉ có icon (không children): giữ icon, khiên nhỏ ở góc để còn biết nút làm gì.
+  const iconOnly = Children.count(children) === 0
+  const shieldReplacesIcon = shield && !iconOnly
+  const resolvedIcon = shieldReplacesIcon ? <ShieldCheckered {...actionIconProps} weight="fill" /> : (icon ?? inferActionIcon(children))
   const classes = [
     'ds-button',
     `ds-button--${variant}`,
     block ? 'ds-button--block' : '',
+    shieldReplacesIcon ? 'ds-button--no-right' : '',
     className,
   ]
     .filter(Boolean)
     .join(' ')
+  // Khiên: giữ title có sẵn của nơi gọi (thường đã giải thích quyền cần), chỉ bổ sung nếu chưa có.
+  const title = shield ? (props.title ?? NO_RIGHT_HINT) : props.title
 
   return (
-    <button ref={ref} className={classes} disabled={disabled || loading} {...props}>
+    <button
+      ref={ref}
+      className={classes}
+      disabled={disabled || loading || isNoRightDisabled(noRight)}
+      {...props}
+      title={title}
+      data-no-right={shield ? 'true' : undefined}
+    >
       {loading ? <span className="ds-spinner" aria-hidden="true" /> : resolvedIcon ? <span className="ds-button__icon">{resolvedIcon}</span> : null}
       {children}
+      {shield && iconOnly ? (
+        <span className="ds-icon-button__shield" aria-hidden="true">
+          <ShieldCheckered size={11} weight="fill" />
+        </span>
+      ) : null}
     </button>
   )
 })

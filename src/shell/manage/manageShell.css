@@ -131,10 +131,31 @@ button.workspace-nav__link--locked:focus-visible {
 }
 
 /* Sidebar thu gọn chỉ còn icon + nhãn ngắn: ổ khóa gắn vào góc phải trên của nút. */
-.app-shell--collapsed button.workspace-nav__link--locked .manage-lock-badge {
+.app-shell--collapsed button.workspace-nav__link--locked .manage-lock-badge,
+.app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge {
   position: absolute;
   top: 0.15rem;
   right: 0.2rem;
+}
+
+/* Khiên ở sidebar bung: 18px (24px nhìn nặng hơn icon mục). Thu gọn: icon mục chiếm chỗ ⇒ khiên về huy hiệu nhỏ ở góc. */
+.app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 900px) {
+  .app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Mục chỉ-admin với tài khoản không phải admin (control-panel 2026-12-17): mờ hơn mục khóa; khiên màu cảnh báo, không mờ theo nhãn. */
+button.workspace-nav__link--no-right .workspace-nav__icon,
+button.workspace-nav__link--no-right .workspace-nav__label,
+button.workspace-nav__link--no-right .workspace-nav__short {
+  opacity: 0.45;
 }
 
 /* Trên ngăn kéo (<= 900px) sidebar luôn bung đủ, giữ 3 cột. */
@@ -143,7 +164,8 @@ button.workspace-nav__link--locked:focus-visible {
     grid-template-columns: 1.5rem minmax(0, 1fr) auto;
   }
 
-  .app-shell--collapsed button.workspace-nav__link--locked .manage-lock-badge {
+  .app-shell--collapsed button.workspace-nav__link--locked .manage-lock-badge,
+  .app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge {
     position: static;
   }
 }

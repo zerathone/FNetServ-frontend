@@ -419,8 +419,9 @@ export function ClosingCommitButton() {
       <Button
         type="button"
         variant="primary"
-        disabled={!canClose || !hasPeriod || rows.length === 0}
-        title={canClose ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+        disabled={!hasPeriod || rows.length === 0}
+        noRight={!canClose}
+        title={canClose ? undefined : 'Cần quyền Điều chỉnh kho'}
         onClick={() => setConfirmOpen(true)}
       >
         Chốt kỳ

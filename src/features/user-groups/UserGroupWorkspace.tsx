@@ -198,8 +198,8 @@ export function UserGroupWorkspace() {
             <Button
               type="button"
               variant="secondary"
-              disabled={!canPromotion}
-              title={canPromotion ? undefined : 'Cần quyền Khuyến mãi (54).'}
+              noRight={!canPromotion}
+              title={canPromotion ? undefined : 'Cần quyền Khuyến mãi.'}
               icon={<Percent size={16} weight="bold" aria-hidden="true" />}
               onClick={() => navigate('/promotions')}
             >
@@ -208,10 +208,11 @@ export function UserGroupWorkspace() {
             <Button
               type="button"
               variant="primary"
-              disabled={!canAdd || machineGroups.length === 0}
+              disabled={machineGroups.length === 0}
+              noRight={!canAdd}
               title={
                 !canAdd
-                  ? 'Cần quyền Thêm bảng giá (51).'
+                  ? 'Cần quyền Thêm bảng giá.'
                   : machineGroups.length === 0
                     ? 'Cần ít nhất một nhóm máy.'
                     : undefined
@@ -368,8 +369,8 @@ export function UserGroupWorkspace() {
                                   type="button"
                                   variant="secondary"
                                   icon={<PencilSimple size={16} weight="bold" aria-hidden="true" />}
-                                  disabled={!canEdit}
-                                  title={canEdit ? undefined : 'Cần quyền Sửa bảng giá (52).'}
+                                  noRight={!canEdit}
+                                  title={canEdit ? undefined : 'Cần quyền Sửa bảng giá.'}
                                   onClick={() => openEdit(group)}
                                 >
                                   Sửa
@@ -384,7 +385,7 @@ export function UserGroupWorkspace() {
                                   }
                                   title={
                                     !canDelete
-                                      ? 'Cần quyền Xóa bảng giá (53).'
+                                      ? 'Cần quyền Xóa bảng giá.'
                                       : !group.active
                                         ? 'Không thể xóa nhóm không hoạt động.'
                                         : 'Máy chủ sẽ từ chối nếu nhóm còn người dùng hoạt động.'

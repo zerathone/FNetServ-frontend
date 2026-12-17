@@ -391,7 +391,7 @@ function commandDisabledReason(
 ) {
   if (machines.length === 0) return 'Hãy chọn ít nhất một máy'
   if (definition.adminOnly && !isAdmin) return 'Chỉ quản trị viên được thực hiện'
-  if (definition.right && !hasRight(definition.right)) return `Thiếu quyền ${definition.right}`
+  if (definition.right && !hasRight(definition.right)) return 'Chưa có quyền'
   if (
     definition.availableOnly &&
     machines.some((machine) => machine.status !== WORKSTATION_STATUS.AVAILABLE)

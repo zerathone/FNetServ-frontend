@@ -218,7 +218,7 @@ export function AutoGroupMachinesDialog({
     >
       <div className="auto-group-dialog">
         {!canMoveMachines ? (
-          <InlineAlert tone="warning">Bạn cần quyền Cập nhật danh sách máy (9414) để chuyển máy.</InlineAlert>
+          <InlineAlert tone="warning">Bạn cần quyền Cập nhật danh sách máy để chuyển máy.</InlineAlert>
         ) : null}
 
         {result ? (
@@ -311,7 +311,7 @@ export function AutoGroupMachinesDialog({
                               ) : null}
                               {isNew && !canCreateNew ? (
                                 <StatusBadge tone="warning">
-                                  {canCreateGroup ? 'Chưa có bảng giá để tạo ma trận' : 'Thiếu quyền tạo nhóm (9411, 52)'}
+                                  {canCreateGroup ? 'Chưa có bảng giá để tạo ma trận' : 'Thiếu quyền tạo nhóm'}
                                 </StatusBadge>
                               ) : null}
                             </>

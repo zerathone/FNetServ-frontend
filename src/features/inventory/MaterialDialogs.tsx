@@ -183,7 +183,7 @@ export function UnitsDialog({ open, onClose, canEdit }: { open: boolean; onClose
     <Dialog
       open={open}
       title="Đơn vị tính"
-      description={canEdit ? 'Thêm đơn vị mới, đổi tên hoặc ẩn đơn vị không dùng.' : 'Bạn chưa có quyền quản lý đơn vị (67).'}
+      description={canEdit ? 'Thêm đơn vị mới, đổi tên hoặc ẩn đơn vị không dùng.' : 'Bạn chưa có quyền quản lý đơn vị.'}
       onClose={onClose}
       footer={
         <Button type="button" variant="secondary" onClick={onClose}>

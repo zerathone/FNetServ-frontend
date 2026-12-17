@@ -217,7 +217,7 @@ function MemberForm({ priceId, data, canSave, onDirtyChange }: { priceId: number
         pending={mutation.isPending}
         error={error}
         canSave={canSave}
-        noRightHint="Cần quyền Khuyến mãi (54)."
+        noRightHint="Cần quyền Khuyến mãi."
         saveLabel="Lưu khuyến mãi nạp tiền"
         onSave={() => mutation.mutate()}
         onReset={() => {

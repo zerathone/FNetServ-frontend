@@ -29,7 +29,7 @@ export class WsCommandError extends Error {
   constructor(status: string, requiredRight?: number, reason?: string) {
     super(
       status === 'forbidden'
-        ? `Không đủ quyền thực hiện lệnh${requiredRight ? ` (${requiredRight})` : ''}.`
+        ? 'Không đủ quyền thực hiện lệnh.'
         : status === 'offline'
           ? 'Máy trạm đang ngoại tuyến.'
           : status === 'timeout'

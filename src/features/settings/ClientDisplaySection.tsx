@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getClientDisplaySettings, updateClientDisplaySettings } from '../../api/settings'
+import { forbiddenText, isForbiddenError } from '../../api/client'
+import { NoRightNotice } from '../../components/NoRight'
 import { Button, InlineAlert, StateView, Switch } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
 
@@ -46,9 +48,11 @@ export function ClientDisplaySection({ isAdmin }: { isAdmin: boolean }) {
           dùng máy giữ cách hiển thị cũ cho đến khi đăng nhập lại.
         </p>
       </header>
-      {!isAdmin ? <InlineAlert tone="warning">Chỉ quản trị viên được đổi cách hiển thị trên máy trạm.</InlineAlert> : null}
+      {!isAdmin ? <NoRightNotice>Chỉ quản trị viên được đổi cách hiển thị trên máy trạm.</NoRightNotice> : null}
       {query.isLoading ? (
         <StateView title="Đang tải cấu hình" />
+      ) : isForbiddenError(query.error) ? (
+        <NoRightNotice>{forbiddenText(query.error)}</NoRightNotice>
       ) : query.isError || !query.data ? (
         <StateView
           title="Không tải được cấu hình"

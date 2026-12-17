@@ -117,8 +117,8 @@ export function ServiceCatalogWorkspace() {
     <Button
       type="button"
       variant="outline"
-      disabled={!canUnit}
-      title={canUnit ? 'Danh sách đơn vị tính dùng chung cho dịch vụ và nguyên liệu' : 'Cần quyền Quản lý đơn vị tính (67)'}
+      noRight={!canUnit}
+      title={canUnit ? 'Danh sách đơn vị tính dùng chung cho dịch vụ và nguyên liệu' : 'Cần quyền Quản lý đơn vị tính'}
       onClick={() => setUnitsOpen(true)}
     >
       Đơn vị tính
@@ -319,8 +319,8 @@ export function ServiceCatalogWorkspace() {
             <Button
               type="button"
               variant="outline"
-              disabled={!canGroup}
-              title={canGroup ? undefined : 'Cần quyền Quản lý nhóm dịch vụ (66)'}
+              noRight={!canGroup}
+              title={canGroup ? undefined : 'Cần quyền Quản lý nhóm dịch vụ'}
               onClick={() => setGroupsOpen(true)}
             >
               Nhóm dịch vụ
@@ -491,8 +491,8 @@ export function ServiceCatalogWorkspace() {
           type="button"
           variant="primary"
           className="service-filters__add"
-          disabled={!canAdd}
-          title={canAdd ? undefined : 'Cần quyền Thêm dịch vụ (61)'}
+          noRight={!canAdd}
+          title={canAdd ? undefined : 'Cần quyền Thêm dịch vụ'}
           onClick={() => setEditor(null)}
         >
           Thêm mặt hàng
@@ -513,8 +513,8 @@ export function ServiceCatalogWorkspace() {
                   type="button"
                   variant="primary"
                   icon={<TrayArrowDown size={18} weight="bold" aria-hidden="true" />}
-                  disabled={!canImport}
-                  title={canImport ? undefined : 'Cần quyền Quản lý kho (64)'}
+                  noRight={!canImport}
+                  title={canImport ? undefined : 'Cần quyền Quản lý kho'}
                   onClick={() => setStockDialog({ kind: 'import', ids: selectedIds })}
                 >
                   Nhập kho
@@ -523,8 +523,8 @@ export function ServiceCatalogWorkspace() {
                   type="button"
                   variant="primary"
                   icon={<ListChecks size={18} weight="bold" aria-hidden="true" />}
-                  disabled={!canStocktake}
-                  title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                  noRight={!canStocktake}
+                  title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho'}
                   onClick={() => setStockDialog({ kind: 'stocktake', ids: selectedIds })}
                 >
                   Kiểm kê
@@ -694,10 +694,10 @@ export function ServiceCatalogWorkspace() {
                               : stopped
                                 ? canEdit
                                   ? 'Đang ngừng bán — bật để bán lại'
-                                  : 'Cần quyền Sửa dịch vụ (62)'
+                                  : 'Cần quyền Sửa dịch vụ'
                                 : canDisable
                                   ? 'Đang mở bán — tắt để ngừng bán'
-                                  : 'Cần quyền Xoá/ngừng bán dịch vụ (63)'
+                                  : 'Cần quyền Xoá/ngừng bán dịch vụ'
                           }
                         >
                           <Switch
@@ -724,8 +724,8 @@ export function ServiceCatalogWorkspace() {
                                   type="button"
                                   variant="outline"
                                   icon={<TrayArrowDown size={18} weight="bold" aria-hidden="true" />}
-                                  disabled={!canImport}
-                                  title={canImport ? undefined : 'Cần quyền Quản lý kho (64)'}
+                                  noRight={!canImport}
+                                  title={canImport ? undefined : 'Cần quyền Quản lý kho'}
                                   onClick={() => setStockDialog({ kind: 'import', ids: [service.id] })}
                                 >
                                   Nhập kho
@@ -734,8 +734,8 @@ export function ServiceCatalogWorkspace() {
                                   type="button"
                                   variant="outline"
                                   icon={<ListChecks size={18} weight="bold" aria-hidden="true" />}
-                                  disabled={!canStocktake}
-                                  title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho (68)'}
+                                  noRight={!canStocktake}
+                                  title={canStocktake ? undefined : 'Cần quyền Điều chỉnh kho'}
                                   onClick={() => setStockDialog({ kind: 'stocktake', ids: [service.id] })}
                                 >
                                   Kiểm kê
@@ -745,8 +745,8 @@ export function ServiceCatalogWorkspace() {
                             <Button
                               type="button"
                               variant="warning-outline"
-                              disabled={!canEdit}
-                              title={canEdit ? undefined : 'Cần quyền Sửa dịch vụ (62)'}
+                              noRight={!canEdit}
+                              title={canEdit ? undefined : 'Cần quyền Sửa dịch vụ'}
                               onClick={() => setEditor(service)}
                             >
                               Sửa

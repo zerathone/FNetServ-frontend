@@ -312,10 +312,11 @@ export function MachineGroupWorkspace() {
             <Button
               type="button"
               variant="secondary"
-              disabled={!canUpdateList || !groupsQuery.data}
+              disabled={!groupsQuery.data}
+              noRight={!canUpdateList}
               title={
                 !canUpdateList
-                  ? 'Cần quyền Cập nhật danh sách máy (9414).'
+                  ? 'Cần quyền Cập nhật danh sách máy.'
                   : 'Đề xuất chia nhóm theo chữ cái đầu của tên máy (MAY-01, PC-01, VIP-123…).'
               }
               onClick={() => setAutoGroupOpen(true)}
@@ -325,8 +326,9 @@ export function MachineGroupWorkspace() {
             <Button
               type="button"
               variant="secondary"
-              disabled={!canUpdateList || source.length === 0}
-              title={!canUpdateList ? 'Cần quyền Cập nhật danh sách máy (9414).' : undefined}
+              disabled={source.length === 0}
+              noRight={!canUpdateList}
+              title={!canUpdateList ? 'Cần quyền Cập nhật danh sách máy.' : undefined}
               onClick={() => setUpdateListOpen(true)}
             >
               Chuyển máy giữa nhóm
@@ -344,9 +346,9 @@ export function MachineGroupWorkspace() {
               }
               title={
                 !canAdd
-                  ? 'Cần quyền Thêm nhóm máy (9411).'
+                  ? 'Cần quyền Thêm nhóm máy.'
                   : !canModifyPrice
-                    ? 'Cần quyền Sửa bảng giá (52) để ghi ma trận.'
+                    ? 'Cần quyền Sửa bảng giá để ghi ma trận.'
                     : source.length >= MAX_GROUPS
                       ? `Hệ thống giới hạn tối đa ${MAX_GROUPS} nhóm máy.`
                       : userGroupsQuery.isError
@@ -488,18 +490,18 @@ export function MachineGroupWorkspace() {
                       <IconButton
                         label={`Sửa nhóm ${group.name}`}
                         icon={<PencilSimple size={18} weight="bold" />}
-                        disabled={!canEdit}
-                        title={canEdit ? `Sửa nhóm ${group.name}` : 'Cần quyền Sửa nhóm máy (9413).'}
+                        noRight={!canEdit}
+                        title={canEdit ? `Sửa nhóm ${group.name}` : 'Cần quyền Sửa nhóm máy.'}
                         onClick={() => openEdit(group)}
                       />
                       <IconButton
                         label={`Xóa nhóm ${group.name}`}
                         icon={<Trash size={18} weight="bold" />}
                         className="machine-group-delete"
-                        disabled={!canDelete}
+                        noRight={!canDelete}
                         title={
                           !canDelete
-                            ? 'Cần quyền Xóa nhóm máy (9412).'
+                            ? 'Cần quyền Xóa nhóm máy.'
                             : 'Xóa nhóm. Máy chủ sẽ từ chối nếu nhóm còn tài khoản đang hoạt động.'
                         }
                         onClick={() => setDeleting(group)}

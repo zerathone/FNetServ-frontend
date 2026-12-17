@@ -46,6 +46,25 @@ export const SETTINGS_FIELDS: Readonly<Record<string, Gate>> = {
   'client-runtime.ipStrict': 'locked',
 }
 
+/**
+ * task control-panel (2026-12-17): trang CHỈ ADMIN dùng được (khớp menu MFC `g_bAdminRight`: ServerSideDlg.cpp MenuOnOff). Với tài khoản
+ * không phải admin (user chốt 2026-12-17): mục menu trái bị LÀM MỜ + khiên màu cảnh báo, KHÔNG bấm để mở trang được; nếu vẫn tới được
+ * route (gõ link/tìm kiếm/lệnh từ vỏ) ⇒ màn `NoRightPage` (khiên + câu thông báo), trang gốc KHÔNG mount ⇒ không gọi API, không sửa được gì.
+ * ⚠ Khác `ROUTE_GATES`: khóa (ổ khóa) = tính năng chưa mở ở cửa sổ này; khiên = tài khoản chưa đủ quyền.
+ * ⚠ Chỉ là lớp giao diện của Bảng điều khiển — web thường đã có AdminRoute; server hard-gate riêng từng endpoint (xem handler).
+ */
+export const ROUTE_ADMIN_ONLY: ReadonlySet<string> = new Set([
+  '/staff-rights', // MFC IDR_STAFFRIGHT = admin; GET + POST /staff/rights: ensureAdminOrLoopback (SystemHandlers.cpp StaffRightsRequestHandler)
+  '/anonyms', // MFC IDR_ANONYMOUS_INFO = admin ("Quản lý thông tin khách vãng lai"); trang web trước đây không kiểm quyền gì
+])
+
+/** Trang chỉ admin dùng được (theo server) — chỉ có nghĩa ở mode `manage`. Đường dẫn thường hoặc có `?query`. */
+export function isAdminOnlyRoute(path: string): boolean {
+  if (!isManageMode()) return false
+  const clean = path.split(/[?#]/, 1)[0].toLowerCase()
+  return ROUTE_ADMIN_ONLY.has(clean.length > 1 ? clean.replace(/\/+$/, '') : clean)
+}
+
 export type GateKind = 'route' | 'settingsTab' | 'settingsBlock' | 'settingsField'
 
 function routeGate(path: string): Gate {

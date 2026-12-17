@@ -79,14 +79,14 @@ export function ScheduledShutdownDialog({ open, canManage, onClose }: ScheduledS
         onClose={scheduleMutation.isPending ? () => undefined : onClose}
         footer={
           <>
-            <Button type="button" variant="danger" disabled={!canManage || scheduleMutation.isPending} onClick={() => setConfirmNow(true)}>Tắt tất cả ngay</Button>
+            <Button type="button" variant="danger" disabled={scheduleMutation.isPending} noRight={!canManage} onClick={() => setConfirmNow(true)}>Tắt tất cả ngay</Button>
             <Button type="button" variant="secondary" disabled={scheduleMutation.isPending} onClick={onClose}>Hủy</Button>
-            <Button type="button" variant="primary" loading={scheduleMutation.isPending} disabled={!canManage || query.isLoading || query.isError} onClick={submit}>Lưu lịch</Button>
+            <Button type="button" variant="primary" loading={scheduleMutation.isPending} disabled={query.isLoading || query.isError} noRight={!canManage} onClick={submit}>Lưu lịch</Button>
           </>
         }
       >
         <div className="ws-dialog-stack">
-          {!canManage ? <InlineAlert tone="warning">Bạn cần quyền Tắt tất cả máy trạm (131) để lưu hoặc thực hiện ngay.</InlineAlert> : null}
+          {!canManage ? <InlineAlert tone="warning">Bạn cần quyền Tắt tất cả máy trạm để lưu hoặc thực hiện ngay.</InlineAlert> : null}
           {query.isLoading ? <StateView title="Đang tải lịch…" /> : null}
           {query.isError ? <StateView title="Không tải được lịch" description={(query.error as Error).message} action={<Button onClick={() => query.refetch()}>Thử lại</Button>} /> : null}
           {query.data ? (

@@ -242,10 +242,11 @@ export function ImportVoucherDialog({
             <Button
               type="button"
               variant="outline"
-              disabled={!canConvert || !unitsTarget}
+              disabled={!unitsTarget}
+              noRight={!canConvert}
               title={
                 !canConvert
-                  ? 'Cần quyền Quản lý đơn vị quy đổi (65)'
+                  ? 'Cần quyền Quản lý đơn vị quy đổi'
                   : unitsTarget
                     ? `Quản lý đơn vị quy đổi của ${unitsTarget.name}`
                     : 'Chọn mặt hàng trước'
@@ -778,8 +779,8 @@ export function ConvertUnitsDialog({
                           <Button
                             type="button"
                             variant="danger-outline"
-                            disabled={!canEdit}
-                            title={canEdit ? undefined : 'Cần quyền Quản lý đơn vị quy đổi (65)'}
+                            noRight={!canEdit}
+                            title={canEdit ? undefined : 'Cần quyền Quản lý đơn vị quy đổi'}
                             onClick={() => setRemoving({ id: r.id, unit: r.unit })}
                           >
                             Xoá
@@ -827,8 +828,9 @@ export function ConvertUnitsDialog({
                   type="button"
                   variant="primary"
                   loading={saveMutation.isPending}
-                  disabled={!canEdit || !picked || parsed === null}
-                  title={canEdit ? undefined : 'Cần quyền Quản lý đơn vị quy đổi (65)'}
+                  disabled={!picked || parsed === null}
+                  noRight={!canEdit}
+                  title={canEdit ? undefined : 'Cần quyền Quản lý đơn vị quy đổi'}
                   onClick={() => saveMutation.mutate()}
                 >
                   Thêm đơn vị quy đổi

@@ -241,6 +241,40 @@
   padding: 0;
 }
 
+/* task control-panel: thiếu quyền nhưng KHÔNG disabled (chỉ ở Bảng điều khiển) — khiên nhỏ ở góc, nút giữ nguyên biểu tượng thao tác. */
+.ds-icon-button--no-right {
+  position: relative;
+}
+
+.ds-icon-button__shield {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+  color: var(--color-warning);
+  pointer-events: none;
+}
+
+/* Nút chữ có khiên: khiên thay icon thao tác, tô màu cảnh báo (user chốt 2026-12-17). */
+.ds-button--no-right .ds-button__icon {
+  color: var(--color-warning);
+}
+
+/* Nút có khiên = disabled nhưng khiên phải NỔI: không dùng opacity của nút (làm mờ luôn cả khiên) mà làm mờ bằng màu nền/chữ/viền. */
+.ds-button[data-no-right='true']:disabled {
+  opacity: 1;
+  color: var(--color-text-muted);
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-default);
+}
+
+.ds-button[data-no-right='true']:disabled .ds-button__icon,
+.ds-button[data-no-right='true']:disabled .ds-icon-button__shield {
+  color: var(--color-warning);
+}
+
 .ds-spinner {
   width: 0.875rem;
   height: 0.875rem;
@@ -1438,6 +1472,13 @@ input[type="radio"]:disabled {
 
 .ds-alert__icon {
   font-weight: 800;
+}
+
+/* Icon SVG (vd khiên thiếu quyền): canh giữa theo chiều dọc với dòng chữ. */
+.ds-alert__icon:has(> svg) {
+  display: grid;
+  place-items: center;
+  line-height: 0;
 }
 
 .ds-state {

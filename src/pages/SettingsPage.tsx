@@ -44,6 +44,8 @@ import {
   validateSystemSettings,
 } from '../features/settings/settingsModel'
 import { parseSettingsSection, SETTINGS_SECTIONS, type SettingsSection } from '../features/settings/settingsCatalog'
+import { forbiddenText, isForbiddenError } from '../api/client'
+import { NoRightNotice } from '../components/NoRight'
 import { GatedBlock, LockBadge, LockedFeature } from '../shell/manage/LockedFeature'
 import { gateOf, LOCKED_HINT } from '../shell/manage/manageShellPolicy'
 import { ChatSettingsSection } from '../features/chat/ChatSettingsSection'
@@ -430,7 +432,18 @@ export function SettingsPage() {
           ? [retentionQuery]
           : []
   const loadingSection = queriesForSection.some((query) => query.isLoading)
-  const sectionError = queriesForSection.find((query) => query.isError)
+  // [control-panel 2026-12-17] 403 (thiếu quyền xem) KHÔNG là "không tải được": giữ khung khối + khiên + câu thông báo (xem `noRightFrame`).
+  const sectionError = queriesForSection.find((query) => query.isError && !isForbiddenError(query.error))
+  const isDenied = (...queries: Array<{ error: unknown }>) => queries.some((query) => isForbiddenError(query.error))
+  const noRightFrame = (title: string, description: string, ...queries: Array<{ error: unknown }>) => (
+    <section className="settings-section settings-section--compact">
+      <header>
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </header>
+      <NoRightNotice>{forbiddenText(queries.find((query) => isForbiddenError(query.error))?.error)}</NoRightNotice>
+    </section>
+  )
 
   // Đến từ tìm kiếm menu (?focus=): chờ mục tải xong rồi cuộn tới đúng cài đặt + nháy sáng.
   useEffect(() => {
@@ -497,6 +510,19 @@ export function SettingsPage() {
               title={SETTINGS_SECTIONS.find((item) => item.id === requestedSection)?.label ?? 'Cài đặt'}
             />
           ) : null}
+
+          {section === 'general' && isDenied(cafeQuery)
+            ? noRightFrame('Thông tin phòng máy', 'Hiển thị trên biên nhận và thông tin liên hệ.', cafeQuery)
+            : null}
+          {section === 'general' && isDenied(roundingQuery, priceMinQuery)
+            ? noRightFrame('Quy tắc hệ thống', 'Thay đổi ảnh hưởng tất cả nhân viên và giao dịch mới.', roundingQuery, priceMinQuery)
+            : null}
+          {section === 'workstation' && isDenied(wsGeneralQuery, wsShutdownQuery, wsCloseAppQuery)
+            ? noRightFrame('Máy trạm', 'Phạm vi hệ thống · hành vi client khi đăng nhập, chờ và mất kết nối.', wsGeneralQuery, wsShutdownQuery, wsCloseAppQuery)
+            : null}
+          {section === 'security' && isDenied(retentionQuery)
+            ? noRightFrame('Lưu trữ nhật ký', 'Thời gian giữ từng loại nhật ký trước khi máy chủ tự dọn.', retentionQuery)
+            : null}
 
           {section === 'general' && cafeQuery.data ? (
             <form className="settings-section settings-section--compact" onSubmit={saveCafe}>
@@ -637,7 +663,7 @@ export function SettingsPage() {
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!hasRight(RIGHT_SHUTDOWN_ALL)}
+                  noRight={!hasRight(RIGHT_SHUTDOWN_ALL)}
                   title={!hasRight(RIGHT_SHUTDOWN_ALL) ? `Thiếu quyền ${RIGHT_SHUTDOWN_ALL}` : undefined}
                   onClick={() => setShutdownScheduleOpen(true)}
                 >
@@ -756,6 +782,12 @@ export function SettingsPage() {
                   <h2>Tài khoản quản trị</h2>
                   <p>Đổi tên đăng nhập và mật khẩu ADMIN. Hai tài khoản độc lập, lưu riêng.</p>
                 </header>
+                {/* [control-panel 2026-12-17] cả hai form đổi mật khẩu đều CHỈ ADMIN (server: ensureAdminOrLoopback ở /admin/changepass và
+                    /admin-ws/password; MFC: IDR_CHANGE_INTERNAL_PASSWORD = admin). Không phải admin ⇒ giữ khung + khiên, KHÔNG dựng ô nhập mật khẩu. */}
+                {!isAdmin ? (
+                  <NoRightNotice>Chưa có quyền</NoRightNotice>
+                ) : null}
+                {isAdmin ? (
                 <div className="settings-split">
                   <form id="setting-admin-account" className="settings-subform" onSubmit={requestAdminPasswordChange}>
                     <div>
@@ -818,6 +850,7 @@ export function SettingsPage() {
                     </div>
                   </form>
                 </div>
+                ) : null}
               </div>
 
               {retentionQuery.data ? (

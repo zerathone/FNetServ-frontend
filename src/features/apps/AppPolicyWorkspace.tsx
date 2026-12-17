@@ -211,8 +211,8 @@ export function AppPolicyWorkspace() {
           <Button
             type="button"
             variant="primary"
-            disabled={!canAdd}
-            title={canAdd ? undefined : 'Cần quyền Thêm ứng dụng (71).'}
+            noRight={!canAdd}
+            title={canAdd ? undefined : 'Cần quyền Thêm ứng dụng.'}
             onClick={openCreate}
           >
             Thêm ứng dụng
@@ -351,10 +351,11 @@ export function AppPolicyWorkspace() {
                           <Button
                             type="button"
                             variant="ghost"
-                            disabled={!canEdit || !canMutateApp(entry)}
+                            disabled={!canMutateApp(entry)}
+                            noRight={!canEdit}
                             title={
                               !canEdit
-                                ? 'Cần quyền Sửa ứng dụng (72).'
+                                ? 'Cần quyền Sửa ứng dụng.'
                                 : !canMutateApp(entry)
                                   ? 'Chính sách không thuộc nguồn tại quán được giữ chỉ đọc.'
                                   : undefined
@@ -366,10 +367,11 @@ export function AppPolicyWorkspace() {
                           <Button
                             type="button"
                             variant="ghost"
-                            disabled={!canDelete || !canMutateApp(entry)}
+                            disabled={!canMutateApp(entry)}
+                            noRight={!canDelete}
                             title={
                               !canDelete
-                                ? 'Cần quyền Xóa ứng dụng (73).'
+                                ? 'Cần quyền Xóa ứng dụng.'
                                 : !canMutateApp(entry)
                                   ? 'Chính sách không thuộc nguồn tại quán được giữ chỉ đọc.'
                                   : undefined

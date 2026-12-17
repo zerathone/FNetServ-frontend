@@ -564,7 +564,7 @@ export function ServiceEditorDialog({
                     aria-label="Chọn ảnh"
                     title="Chọn ảnh từ máy"
                     loading={imageBusy}
-                    disabled={!canConfigure}
+                    noRight={!canConfigure}
                     onClick={() => fileInput.current?.click()}
                   />
                   <Button
@@ -574,7 +574,8 @@ export function ServiceEditorDialog({
                     icon={<Images size={18} weight="bold" aria-hidden="true" />}
                     aria-label="Thư viện ảnh"
                     title="Chọn một ảnh có sẵn trong thư viện (dùng chung với iCafe)"
-                    disabled={!canConfigure || imageBusy}
+                    disabled={imageBusy}
+                    noRight={!canConfigure}
                     onClick={() => setLibraryOpen(true)}
                   />
                   {imageDraft.action === 'new' || imageDraft.action === 'library' ? (
@@ -605,7 +606,7 @@ export function ServiceEditorDialog({
                       icon={<Trash size={18} weight="bold" aria-hidden="true" />}
                       aria-label="Gỡ ảnh"
                       title="Gỡ ảnh"
-                      disabled={!canConfigure}
+                      noRight={!canConfigure}
                       onClick={() => setImageDraft({ action: 'clear' })}
                     />
                   ) : null}
@@ -701,7 +702,7 @@ export function ServiceEditorDialog({
               />
               {configProblem ? <span className="inv-error">{configProblem}</span> : null}
               {!canConfigure ? (
-                <small className="svc-muted">Cần quyền Sửa dịch vụ (62) để cấu hình công thức và món bán kèm.</small>
+                <small className="svc-muted">Cần quyền Sửa dịch vụ để cấu hình công thức và món bán kèm.</small>
               ) : null}
             </section>
           </>
@@ -870,7 +871,7 @@ export function GroupsDialog({ open, onClose, canEdit }: { open: boolean; onClos
         description={
           canEdit
             ? 'Thêm nhóm, đổi tên, chọn nhóm thường hoặc nhóm kèm thêm, ngừng dùng hoặc dùng lại. Dùng nút mũi tên để đổi thứ tự hiển thị.'
-            : 'Bạn chưa có quyền quản lý nhóm dịch vụ (66).'
+            : 'Bạn chưa có quyền quản lý nhóm dịch vụ.'
         }
         size="lg"
         onClose={saveMutation.isPending ? () => undefined : onClose}
@@ -996,7 +997,8 @@ export function GroupsDialog({ open, onClose, canEdit }: { open: boolean; onClos
                           label={`Chuyển nhóm ${group.name} lên`}
                           icon={<CaretUp size={16} weight="bold" aria-hidden="true" />}
                           variant="secondary"
-                          disabled={!canEdit || index === 0 || moveMutation.isPending}
+                          disabled={index === 0 || moveMutation.isPending}
+                          noRight={!canEdit}
                           onClick={() => moveMutation.mutate({ groupId: group.groupId, direction: -1 })}
                         />
                         <IconButton
@@ -1004,13 +1006,15 @@ export function GroupsDialog({ open, onClose, canEdit }: { open: boolean; onClos
                           label={`Chuyển nhóm ${group.name} xuống`}
                           icon={<CaretDown size={16} weight="bold" aria-hidden="true" />}
                           variant="secondary"
-                          disabled={!canEdit || index === rows.length - 1 || moveMutation.isPending}
+                          disabled={index === rows.length - 1 || moveMutation.isPending}
+                          noRight={!canEdit}
                           onClick={() => moveMutation.mutate({ groupId: group.groupId, direction: 1 })}
                         />
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={!canEdit || editing !== null}
+                          disabled={editing !== null}
+                          noRight={!canEdit}
                           onClick={() => startEdit(group)}
                         >
                           Sửa
@@ -1019,7 +1023,7 @@ export function GroupsDialog({ open, onClose, canEdit }: { open: boolean; onClos
                           <Button
                             type="button"
                             variant="danger-outline"
-                            disabled={!canEdit}
+                            noRight={!canEdit}
                             onClick={() => setToggling(group)}
                           >
                             Ngừng dùng
@@ -1028,7 +1032,7 @@ export function GroupsDialog({ open, onClose, canEdit }: { open: boolean; onClos
                           <Button
                             type="button"
                             variant="outline"
-                            disabled={!canEdit}
+                            noRight={!canEdit}
                             loading={activeMutation.isPending && activeMutation.variables?.groupId === group.groupId}
                             onClick={() => activeMutation.mutate({ groupId: group.groupId, active: true })}
                           >

@@ -608,7 +608,7 @@ export function OnlineBookingWorkspace() {
                 type="button"
                 variant="primary"
                 icon={<CheckCircle size={18} weight="bold" aria-hidden="true" />}
-                disabled={!canApprove}
+                noRight={!canApprove}
                 title={canApprove ? undefined : `Cần quyền Duyệt (${OB_RIGHTS.APPROVE})`}
                 onClick={() => setAction({ type: 'approve', booking })}
               >
@@ -618,7 +618,7 @@ export function OnlineBookingWorkspace() {
                 type="button"
                 variant="danger-outline"
                 icon={<XCircle size={18} weight="bold" aria-hidden="true" />}
-                disabled={!canApprove}
+                noRight={!canApprove}
                 title={canApprove ? undefined : `Cần quyền Duyệt (${OB_RIGHTS.APPROVE})`}
                 onClick={() => setAction({ type: 'reject', booking })}
               >
@@ -635,7 +635,7 @@ export function OnlineBookingWorkspace() {
                   type="button"
                   variant="secondary"
                   icon={<ArrowsLeftRight size={18} weight="bold" aria-hidden="true" />}
-                  disabled={!canApprove}
+                  noRight={!canApprove}
                   title={canApprove ? undefined : `Cần quyền Duyệt (${OB_RIGHTS.APPROVE})`}
                   onClick={() => setMoveTarget(booking)}
                 >
@@ -645,7 +645,7 @@ export function OnlineBookingWorkspace() {
               <Button
                 type="button"
                 variant="danger-outline"
-                disabled={!canCancel}
+                noRight={!canCancel}
                 title={canCancel ? undefined : `Cần quyền Huỷ đơn (${OB_RIGHTS.CANCEL})`}
                 onClick={() => setAction({ type: 'cancel', booking })}
               >
@@ -654,7 +654,7 @@ export function OnlineBookingWorkspace() {
               <Button
                 type="button"
                 variant="warning-outline"
-                disabled={!canCancel}
+                noRight={!canCancel}
                 title={canCancel ? undefined : `Cần quyền Huỷ đơn (${OB_RIGHTS.CANCEL})`}
                 onClick={() => setAction({ type: 'cancelCredit', booking })}
               >
@@ -677,7 +677,7 @@ export function OnlineBookingWorkspace() {
             <Button
               type="button"
               variant="primary"
-              disabled={!canApprove}
+              noRight={!canApprove}
               title={canApprove ? undefined : `Cần quyền Đặt hộ / Duyệt (${OB_RIGHTS.APPROVE})`}
               onClick={() => setStaffDialogOpen(true)}
             >

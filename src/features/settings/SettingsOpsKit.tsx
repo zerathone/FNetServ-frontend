@@ -1,4 +1,5 @@
-import { ApiError } from '../../api/client'
+import { ApiError, forbiddenText, isForbiddenError } from '../../api/client'
+import { NoRightNotice } from '../../components/NoRight'
 import { Button, StateView } from '../../design-system/components'
 import '../../pages/settings.css'
 import './settings-ops.css'
@@ -14,6 +15,8 @@ function isOldServerError(error: unknown): boolean {
  * kỹ thuật, và không làm vỡ phần còn lại của trang.
  */
 export function OpsErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  // [control-panel 2026-12-17] thiếu quyền xem ⇒ vẫn giữ khung khối (do nơi gọi dựng) + khiên + câu thông báo, KHÔNG báo "không tải được".
+  if (isForbiddenError(error)) return <NoRightNotice>{forbiddenText(error)}</NoRightNotice>
   const oldServer = isOldServerError(error)
   return (
     <StateView
