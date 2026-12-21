@@ -23,10 +23,15 @@ function signalReadyOnce() {
 }
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
+// Bản build (minify CSS) rút `#ffffff` thành `#fff` (vd chủ đề classic) ⇒ phải nhận cả dạng 3 ký tự rồi nở ra `#rrggbb`.
+const HEX_COLOR_SHORT = /^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/
 
 function readCssColor(name: string): string | null {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  return HEX_COLOR.test(value) ? value : null
+  if (HEX_COLOR.test(value)) return value
+  const short = HEX_COLOR_SHORT.exec(value)
+  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
+  return null
 }
 
 export function FullShellBridge() {
