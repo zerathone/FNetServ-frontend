@@ -21,7 +21,7 @@
 //             mỗi lần gọi /workstations/runtime, MỌI máy có `updatedAtMs` mới và máy ONLINE đổi `usedSeconds` (nên mọi object
 //             máy đều là tham chiếu mới sau mỗi poll). Cần bật kèm VITE_WORKSTATIONS_MOCK=1 để /machinegroup có nhóm máy.
 //
-// Danh sách máy = 6 máy mẫu của trang Đơn dịch vụ (ordersMock.ts) + 10 máy thêm ở đây, nên bật cùng
+// Danh sách máy = 6 máy mẫu của trang Đơn dịch vụ (ordersMock.ts) + 10 máy thêm ở đây + 20 máy game/foreground (PC-101…PC-120, xem topAppsProfiles), nên bật cùng
 // VITE_WORKSTATIONS_MOCK / VITE_ORDERS_MOCK không làm vỡ kịch bản bên đó. Khi bật biến này, trang Máy trạm
 // cũng thấy 16 máy này (chung đường dẫn /workstations/runtime) và ngăn kéo chi tiết máy lấy phần cứng từ đây.
 //
@@ -92,7 +92,9 @@ type HardwareSpec = {
   hotProcs?: HotScenario
 }
 
-type AppsScenario = 'game' | 'browser' | 'nohistory' | 'unknown' | 'nofg' | 'emptyfg' | 'null'
+/** Cửa sổ foreground tuỳ ý (dùng cho 20 máy thêm PC-101…PC-120): 1 app duy nhất đang chạy, không lịch sử. */
+type FgScenario = { exe: string; title: string; fullscreen: boolean }
+type AppsScenario = 'game' | 'browser' | 'nohistory' | 'unknown' | 'nofg' | 'emptyfg' | 'null' | FgScenario
 type HotScenario = 'cpu-bg-ram' | 'cpu-diffuse-gpu-skip' | 'legacy-gpu-diffuse' | 'broken'
 
 /** `apps.hot` giả (đã ở dạng Server chuẩn hoá). `tot` = tải % lấy từ chính spec để khớp ô tải. full=false → mỗi metric chỉ top[0]. */
@@ -163,6 +165,21 @@ function buildApps(
 function buildAppsBase(scenario: AppsScenario, full: boolean): WorkstationAppActivity | null {
   if (scenario === 'null') return null
   type Item = NonNullable<WorkstationAppActivity['list']>[number]
+  if (typeof scenario === 'object') {
+    const base = { idleSec: 3, foreground: { ...scenario }, appCount: 1 }
+    if (!full) return base
+    return {
+      ...base,
+      list: [{ exe: scenario.exe, title: scenario.title, processCount: 2, windowCount: 1, minimized: false }],
+      backgroundCount: 60,
+      history: {
+        windowSec: 300,
+        idleSec: 0,
+        top: [{ exe: scenario.exe, title: scenario.title, seconds: 280, fullscreenSeconds: scenario.fullscreen ? 270 : 0 }],
+      },
+      diagError: '',
+    }
+  }
   const item = (exe: string, title: string, processCount: number, windowCount: number, minimized = false): Item => ({
     exe,
     title,
@@ -342,6 +359,43 @@ const PROFILES: Profile[] = [
   { hostName: 'VIP-01', spec: { gpuLoad: 88, gpuTemp: 69, gpuFan: 75, cpuLoad: 58, ramUsed: 11.0, apps: 'null' }, extra: station('VIP-01', 3, { userId: 9101, userName: 'ob-vip01', userGroupType: 5 }, 1) },
 ]
 
+// ----- 20 máy thêm (PC-101…PC-120) đang ở foreground / toàn màn hình, để thanh thống kê có khối "Top app" -----
+// Ngưỡng hiển thị: app phải có > 5 máy (ở foreground, máy ONLINE, dữ liệu còn hạn). Đếm kèm 2 máy valorant của 16 máy mẫu
+// (PC-03, PC-14; PC-05 đã tắt, PC-08 dữ liệu cũ nên KHÔNG tính) và chrome của PC-02/PC-13:
+//   valorant-win64-shipping.exe  6 máy thêm + 2 = 8   → #1 (tiêu đề chung "VALORANT", toàn màn hình)
+//   leagueoflegends.exe          7                     → #2
+//   cs2.exe                      6 (2 máy chạy cửa sổ)  → #3 (đúng ngưỡng > 5)
+//   chrome.exe                   1 + 2 = 3             → bị loại khỏi thống kê (và chưa đủ ngưỡng)
+// Muốn thử app dưới ngưỡng / tiêu đề rỗng (hiện tên exe thô): thêm 1 dòng vào `plan`, vd fg('dota2.exe', ''), count: 4.
+function topAppsProfiles(): Profile[] {
+  const fg = (exe: string, title: string, fullscreen = true): FgScenario => ({ exe, title, fullscreen })
+  const plan: { app: FgScenario; count: number }[] = [
+    { app: fg('valorant-win64-shipping.exe', 'VALORANT'), count: 6 },
+    { app: fg('leagueoflegends.exe', 'League of Legends (TM) Client'), count: 7 },
+    { app: fg('cs2.exe', 'Counter-Strike 2'), count: 6 },
+    { app: fg('chrome.exe', 'Facebook - Google Chrome', false), count: 1 },
+  ]
+  const profiles: Profile[] = []
+  let n = 100
+  for (const { app, count } of plan) {
+    for (let i = 0; i < count; i += 1) {
+      n += 1
+      // vài máy cs2 chạy cửa sổ (fullscreen=false) để cột "toàn màn hình" trong danh sách ▾ lệch với số máy
+      const windowed = app.exe === 'cs2.exe' && i % 3 === 0
+      const hostName = `PC-${n}`
+      profiles.push({
+        hostName,
+        spec: { cpuLoad: 40, gpuLoad: 55, apps: windowed ? { ...app, fullscreen: false } : app },
+        extra: station(hostName, 3, { userId: 9500 + n, userName: null, userGroupType: 1 }, n - 80),
+      })
+    }
+  }
+  return profiles
+}
+
+const TOPAPPS_PROFILES = topAppsProfiles()
+const ALL_PROFILES: Profile[] = [...PROFILES, ...TOPAPPS_PROFILES]
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const jitter = (value: number, spread: number, min: number, max: number) =>
   clamp(Math.round(value + (Math.random() * 2 - 1) * spread), min, max)
@@ -441,7 +495,7 @@ function runtimeSnapshot(mode: string): WorkstationsRuntimeSnapshot {
   if (mode === 'empty') return { serverTimeMs: Date.now(), items: [] }
   const base = workstations()
   const known = new Set(base.items.map((m) => m.hostName))
-  const extras = PROFILES.flatMap((p) => (p.extra && !known.has(p.hostName) ? [p.extra] : []))
+  const extras = ALL_PROFILES.flatMap((p) => (p.extra && !known.has(p.hostName) ? [p.extra] : []))
   return { serverTimeMs: base.serverTimeMs, items: [...base.items, ...extras] }
 }
 
@@ -449,7 +503,7 @@ function runtimeSnapshot(mode: string): WorkstationsRuntimeSnapshot {
 function hardwareAll(mode: string, full = false): WorkstationHardwareAllResponse {
   if (mode === 'empty' || mode === 'nodata') return { items: [] }
   const nowSec = Math.floor(Date.now() / 1000)
-  const profiles: Profile[] = mode === 'many' ? MANY_MACHINES : PROFILES
+  const profiles: Profile[] = mode === 'many' ? MANY_MACHINES : ALL_PROFILES
   return {
     items: profiles.flatMap((p) =>
       p.spec ? [{ hostName: p.hostName, hardware: buildHardware(specFor(mode, p.spec), nowSec, full) }] : [],

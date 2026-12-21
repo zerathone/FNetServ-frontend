@@ -9,15 +9,19 @@ import {
   Circuitry,
   ClockCountdown,
   Cpu,
+  Desktop,
   Fan,
   Fire,
   FrameCorners,
+  Funnel,
   GraphicsCard,
   HardDrive,
   Lightning,
   MagnifyingGlass,
   Memory,
+  MinusCircle,
   Network,
+  PlusCircle,
   SelectionForeground,
   Speedometer,
   TextColumns,
@@ -1048,6 +1052,223 @@ function ActiveAppCell({
   )
 }
 
+// ---------- Thong ke app/game dang o foreground tren thanh tren cung ----------
+// Moi may dem 1 lan theo `foreground.exe` (gop theo exe, khong theo tieu de vi tieu de doi theo cua so). Chi tinh may
+// co du lieu CON HAN (cung luat resolveActiveApps) va co cua so that. Muc toi thieu: app phai co > 5 may moi hien
+// (loc nhieu: vai may choi le khong phai "xu huong").
+const TOP_APP_MIN_MACHINES = 6
+const TOP_APP_BAR_COUNT = 3
+// Danh sach exe KHONG dua vao thong ke (trinh duyet...). Mac dinh: Chrome, Coc Coc, Edge (user chot 2026-12-18); nguoi dung
+// them/bot bang nut loc o thanh thong ke -> luu localStorage (rieng tung may xem web). Chu thuong, luon co duoi ".exe".
+const TOP_APP_EXCLUDED_DEFAULT = ['chrome.exe', 'coccoc.exe', 'msedge.exe']
+const TOP_APP_EXCLUDED_STORAGE_KEY = 'fnet.health-monitor.top-apps-excluded.v1'
+
+/** Ten exe nhap tay / tu may tram -> dang chuan ("Chrome" -> "chrome.exe"); rong / ky tu la / qua dai -> null. */
+function normalizeExeName(raw: string): string | null {
+  const name = raw.trim().toLowerCase()
+  if (!name || name.length > 100 || !/^[\p{L}\p{N}._ ()-]+$/u.test(name)) return null
+  return name.endsWith('.exe') ? name : `${name}.exe`
+}
+
+function getInitialTopAppExcluded(): string[] {
+  try {
+    const stored = window.localStorage.getItem(TOP_APP_EXCLUDED_STORAGE_KEY)
+    if (stored !== null) {
+      const parsed: unknown = JSON.parse(stored)
+      // Mang rong la HOP LE (nguoi dung da go het) -> khong ep ve mac dinh.
+      if (Array.isArray(parsed)) {
+        const names = parsed.flatMap((item) => (typeof item === 'string' ? [normalizeExeName(item)] : []))
+        return [...new Set(names.filter((name): name is string => name !== null))]
+      }
+    }
+  } catch {
+    // JSON hong / localStorage bi chan -> mac dinh
+  }
+  return [...TOP_APP_EXCLUDED_DEFAULT]
+}
+interface TopApp {
+  key: string
+  exe: string
+  /** Tieu de cua so chung cua da so may (>= 1/2); null = moi may mot tieu de (vd trinh duyet) -> hien ten exe tho. */
+  title: string | null
+  machines: number
+}
+
+function computeTopApps(
+  rows: { machine: { status: number }; hw: WorkstationHardware | null }[],
+  nowMs: number,
+  systemExes: ReadonlySet<string>,
+  excluded: ReadonlySet<string>,
+): TopApp[] {
+  const agg = new Map<string, { exe: string; machines: number; titles: Map<string, number> }>()
+  for (const { machine, hw } of rows) {
+    const activity = resolveActiveApps(hw, machine.status === WORKSTATION_STATUS.DISCONNECT, nowMs)
+    if (activity.state !== 'ok' || !hasForeground(activity.apps)) continue
+    const { exe, title } = activity.apps.foreground
+    const key = exe.trim().toLowerCase()
+    if (isSystemExe(exe, systemExes) || excluded.has(key.endsWith('.exe') ? key : `${key}.exe`)) continue
+    let cur = agg.get(key)
+    if (!cur) {
+      cur = { exe: exe.trim(), machines: 0, titles: new Map() }
+      agg.set(key, cur)
+    }
+    cur.machines += 1
+    const t = text(title).trim()
+    if (t) cur.titles.set(t, (cur.titles.get(t) ?? 0) + 1)
+  }
+  const result: TopApp[] = []
+  for (const [key, cur] of agg) {
+    if (cur.machines < TOP_APP_MIN_MACHINES) continue
+    let bestTitle: string | null = null
+    let bestCount = 0
+    for (const [t, n] of cur.titles) {
+      if (n > bestCount) {
+        bestTitle = t
+        bestCount = n
+      }
+    }
+    result.push({
+      key,
+      exe: cur.exe,
+      title: bestTitle !== null && bestCount * 2 >= cur.machines ? bestTitle : null,
+      machines: cur.machines,
+    })
+  }
+  return result.sort((a, b) => b.machines - a.machines || a.key.localeCompare(b.key))
+}
+
+/** Nhom "Top app" tren thanh thong ke: [trend-up] tag ten + so may (top 3) + nut ▾ (danh sach day du) + nut loc (exe bi loai). */
+function TopAppsGroup({
+  apps,
+  excluded,
+  onAddExcluded,
+  onRemoveExcluded,
+}: {
+  apps: TopApp[]
+  excluded: string[]
+  /** Tra ve thong bao loi (hien duoi o nhap) hoac null neu them duoc. */
+  onAddExcluded: (raw: string) => string | null
+  onRemoveExcluded: (name: string) => void
+}) {
+  const listRef = useRef<HTMLDetailsElement>(null)
+  const filterRef = useRef<HTMLDetailsElement>(null)
+  const [draft, setDraft] = useState('')
+  const [draftError, setDraftError] = useState<string | null>(null)
+  useEffect(() => {
+    // Bam ra ngoai / Esc dong menu dang mo (mo menu nay thi bam vao nut menu kia cung la "ben ngoai" -> tu dong).
+    const menus = [listRef, filterRef]
+    const onPointerDown = (event: PointerEvent) => {
+      for (const ref of menus) {
+        const menu = ref.current
+        if (menu?.open && !menu.contains(event.target as Node)) menu.open = false
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      for (const ref of menus) if (ref.current?.open) ref.current.open = false
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
+  const nameOf = (app: TopApp) => app.title ?? app.exe
+  const tipOf = (app: TopApp) => `${nameOf(app)}\n${exeTooltip(app.exe)}\n${app.machines} máy đang dùng`
+  const submitDraft = () => {
+    const error = onAddExcluded(draft)
+    setDraftError(error)
+    if (error === null) setDraft('')
+  }
+  return (
+    <div className="hm-alerts__group hm-topapps">
+      <span className="hm-topapps__label" title="Ứng dụng / game đang dùng nhiều nhất (foreground)" role="img" aria-label="Ứng dụng đang dùng nhiều nhất">
+        <TrendUp size={20} weight="bold" aria-hidden="true" />
+      </span>
+      <ol className="hm-topapps__list">
+        {apps.slice(0, TOP_APP_BAR_COUNT).map((app, index) => (
+          <li key={app.key} className="hm-topapps__item" title={`Hạng ${index + 1}\n${tipOf(app)}`}>
+            <span className="hm-topapps__name">{nameOf(app)}</span>
+            <strong className="hm-topapps__count">{app.machines}</strong>
+          </li>
+        ))}
+      </ol>
+      {apps.length > 0 ? (
+        <details className="hm-topapps__more" ref={listRef}>
+          <summary aria-label="Xem danh sách đầy đủ" title="Xem danh sách đầy đủ">
+            <CaretDown size={14} weight="bold" aria-hidden="true" />
+          </summary>
+          <div className="hm-topapps__menu hm-topapps__menu--rank">
+            <ol>
+              {apps.map((app, index) => (
+                <li key={app.key} title={tipOf(app)}>
+                  <span className="hm-topapps__rank">#{index + 1}</span>
+                  <span className="hm-topapps__name">
+                    {nameOf(app)}
+                    {app.title !== null ? <small>{app.exe}</small> : null}
+                  </span>
+                  <strong className="hm-topapps__count">{app.machines}</strong>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </details>
+      ) : null}
+      <details className="hm-topapps__more" ref={filterRef}>
+        <summary aria-label="Loại trừ ứng dụng khỏi thống kê" title="Loại trừ ứng dụng khỏi thống kê">
+          <Funnel size={14} weight="bold" aria-hidden="true" />
+        </summary>
+        <div className="hm-topapps__menu hm-topapps__menu--filter">
+          <form
+            className="hm-topapps__add"
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitDraft()
+            }}
+          >
+            <input
+              className="ds-input"
+              type="text"
+              value={draft}
+              maxLength={100}
+              placeholder="Tên exe cần loại, vd: firefox.exe"
+              aria-label="Tên exe cần loại khỏi thống kê"
+              onChange={(event) => {
+                setDraft(event.target.value)
+                setDraftError(null)
+              }}
+            />
+            <button type="submit" className="hm-topapps__icon-btn" title="Thêm vào danh sách loại trừ" aria-label="Thêm vào danh sách loại trừ">
+              <PlusCircle size={20} weight="bold" aria-hidden="true" />
+            </button>
+          </form>
+          {draftError ? <span className="hm-topapps__error" role="alert">{draftError}</span> : null}
+          {excluded.length === 0 ? (
+            <span className="hm-topapps__empty">Chưa loại trừ ứng dụng nào.</span>
+          ) : (
+            <ul className="hm-topapps__excluded">
+              {excluded.map((name) => (
+                <li key={name}>
+                  <span className="hm-topapps__name" title={name}>{name}</span>
+                  <button
+                    type="button"
+                    className="hm-topapps__icon-btn hm-topapps__icon-btn--remove"
+                    title="Bỏ khỏi danh sách loại trừ (app này sẽ được thống kê lại)"
+                    aria-label={`Bỏ ${name} khỏi danh sách loại trừ`}
+                    onClick={() => onRemoveExcluded(name)}
+                  >
+                    <MinusCircle size={20} weight="bold" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
+    </div>
+  )
+}
 type ListItem = NonNullable<WorkstationAppActivity['list']>[number]
 type HistoryItem = NonNullable<NonNullable<WorkstationAppActivity['history']>['top']>[number]
 
@@ -1347,6 +1568,23 @@ export function HealthMonitorPage() {
       else next.add(id)
       return next
     })
+  // Exe bi loai khoi thong ke "Top app" (nut loc o thanh thong ke). Luu localStorage.
+  const [topAppExcluded, setTopAppExcluded] = useState<string[]>(getInitialTopAppExcluded)
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TOP_APP_EXCLUDED_STORAGE_KEY, JSON.stringify(topAppExcluded))
+    } catch {
+      // localStorage bi chan -> bo qua, chi mat ghi nho
+    }
+  }, [topAppExcluded])
+  const addTopAppExcluded = (raw: string): string | null => {
+    const name = normalizeExeName(raw)
+    if (name === null) return raw.trim() ? 'Tên exe không hợp lệ.' : 'Nhập tên exe cần loại.'
+    if (topAppExcluded.includes(name)) return `${name} đã có trong danh sách.`
+    setTopAppExcluded((current) => [...current, name])
+    return null
+  }
+  const removeTopAppExcluded = (name: string) => setTopAppExcluded((current) => current.filter((item) => item !== name))
   const columnsMenuRef = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -1498,6 +1736,14 @@ export function HealthMonitorPage() {
 
   const totalMachines = allRows.length
 
+  // Dem tren TOAN BO may (khong theo o tim kiem), nhu alertCounts.
+  const systemExes = useSystemExes()
+  const excludedSet = useMemo(() => new Set(topAppExcluded), [topAppExcluded])
+  const topApps = computeTopApps(allRows, nowServerMs, systemExes, excludedSet)
+  // Co app du nguong nhung bi bo loc loai het -> van hien nhom (chi con nut loc) de nguoi dung go bo loc duoc.
+  const hiddenByFilter =
+    topApps.length === 0 && excludedSet.size > 0 && computeTopApps(allRows, nowServerMs, systemExes, new Set()).length > 0
+
   const withDataCount = rows.filter((row) => row.hw !== null).length
 
   return (
@@ -1522,8 +1768,8 @@ export function HealthMonitorPage() {
       />
 
       {/* Chi hien khi co it nhat 1 may warning/danger; nut nao 0 may thi khong hien. */}
-      {hasAlerts ? (
-        <div className="hm-alerts" aria-label="Thống kê cảnh báo phần cứng">
+      {hasAlerts || topApps.length > 0 || hiddenByFilter ? (
+        <div className="hm-alerts" aria-label="Thống kê cảnh báo phần cứng và ứng dụng đang dùng">
           {ALERT_DEVICES.map((device) => {
             const DeviceIcon = device.icon
             const buttons = device.metrics.flatMap((metric) =>
@@ -1559,6 +1805,14 @@ export function HealthMonitorPage() {
               </div>
             )
           })}
+          {topApps.length > 0 || hiddenByFilter ? (
+            <TopAppsGroup
+              apps={topApps}
+              excluded={topAppExcluded}
+              onAddExcluded={addTopAppExcluded}
+              onRemoveExcluded={removeTopAppExcluded}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -1599,9 +1853,16 @@ export function HealthMonitorPage() {
         </div>
         <div className="ws-toolbar__end">
           <div className="ws-toolbar__count" aria-live="polite">
-            <strong>{rows.length}</strong>
-            <span>
-              / {totalMachines} máy · {withDataCount} có dữ liệu phần cứng
+            <span className="hm-count-stat" title={`${withDataCount} máy có dữ liệu phần cứng`}>
+              <Circuitry size={16} weight="bold" aria-hidden="true" />
+              {withDataCount}
+              <span className="ds-visually-hidden"> máy có dữ liệu phần cứng</span>
+            </span>
+            <span className="hm-count-sep" aria-hidden="true">·</span>
+            <span className="hm-count-stat" title={`Tổng ${totalMachines} máy`}>
+              <Desktop size={16} weight="bold" aria-hidden="true" />
+              {totalMachines}
+              <span className="ds-visually-hidden"> máy tổng</span>
             </span>
           </div>
           <details className="ws-columns hm-columns-menu" ref={columnsMenuRef}>
