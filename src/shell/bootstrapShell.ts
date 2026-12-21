@@ -3,13 +3,16 @@
 // của zustand có thể đổi). Gọi lại an toàn (idempotent) — nút "Thử lại" gọi lại để dựng lại phiên sau 401.
 
 import { useAuthStore } from '../store/auth'
-import { getFnetShell, hasFnetShell } from './fnetShell'
+// import { getFnetShell, hasFnetShell } from './fnetShell'
+import { getFnetShell, hasFnetShell, isFullShell } from './fnetShell'
 
 /** Theme cố định cho vỏ báo cáo: không đọc/ghi localStorage (ThemeProvider thường có), không có nút đổi theme. */
 const REPORT_SHELL_THEME = 'light'
 
 export function bootstrapFnetShell(): void {
   if (!hasFnetShell()) return // không có vỏ ⇒ không đụng gì (hành vi cũ)
+  // task electron-full-web: vỏ Electron `full` ⇒ không ép theme, không nạp phiên (thu ngân tự đăng nhập trong web).
+  if (isFullShell()) return
 
   document.documentElement.dataset.theme = REPORT_SHELL_THEME
 
