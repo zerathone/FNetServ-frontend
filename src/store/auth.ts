@@ -19,6 +19,15 @@ type AuthState = {
   staffName: string
   isAdmin: boolean
   rights: Right[]
+  /**
+   * task session-lock-fe — tạm khóa phiên. Cùng `persist` sessionStorage nên F5 vẫn khóa; phiên mất (logout/401/đóng tab)
+   * thì cờ mất theo. TUYỆT ĐỐI không lưu tên đăng nhập hay mật khẩu ở đây.
+   */
+  locked: boolean
+  /** Chuỗi giờ máy chủ "YYYY-MM-DD HH:MM:SS" lúc khóa (không đổi múi giờ). */
+  lockedAt: string | null
+  setLocked: (lockedAt: string) => void
+  clearLock: () => void
   setCredentials: (payload: Credentials) => void
   updateStaffName: (staffName: string) => void
   logout: () => void
@@ -49,8 +58,14 @@ export const useAuthStore = create<AuthState>()(
       staffName: '',
       isAdmin: false,
       rights: [],
+      locked: false,
+      lockedAt: null,
+      setLocked: (lockedAt) => set({ locked: true, lockedAt }),
+      clearLock: () => set({ locked: false, lockedAt: null }),
       setCredentials: ({ token, sessionId, staffId, staffName, isAdmin, rights }) => {
-        set({ token, sessionId, staffId, staffName, isAdmin, rights })
+        // set({ token, sessionId, staffId, staffName, isAdmin, rights })
+        // session-lock-fe: đăng nhập mới luôn ở trạng thái mở khóa.
+        set({ token, sessionId, staffId, staffName, isAdmin, rights, locked: false, lockedAt: null })
       },
       updateStaffName: (staffName) => set({ staffName }),
       logout: () => {
@@ -61,6 +76,9 @@ export const useAuthStore = create<AuthState>()(
           staffName: '',
           isAdmin: false,
           rights: [],
+          // session-lock-fe: phiên mất ⇒ khóa mất theo (401, đá phiên UNLOCK_KICKED, đăng xuất).
+          locked: false,
+          lockedAt: null,
         })
       },
       hasRight: (code) => {

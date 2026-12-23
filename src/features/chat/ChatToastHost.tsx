@@ -132,6 +132,8 @@ function ChatToastItem({
  */
 export function ChatToastHost() {
   const token = useAuthStore((state) => state.token)
+  // task session-lock-fe: đang tạm khóa ⇒ chỉ đổi PHẦN HIỂN THỊ (truy vấn/poll/entries giữ nguyên để mở khóa xong toast thật hiện lại).
+  const locked = useAuthStore((state) => state.locked)
   const wsConnected = useWsStatusStore((state) => state.connected)
   const viewingConvId = useChatOpenStore((state) => state.viewingConvId)
   const sessionId = useAuthStore((state) => state.sessionId)
@@ -192,6 +194,31 @@ export function ChatToastHost() {
   const onGone = useMemo(() => (convId: string) => setEntries((prev) => removeLeavingEntry(prev, convId)), [])
 
   const hasActive = activeEntryCount(entries) > 0
+
+  // Khi khóa: KHÔNG hiện tên/ảnh đại diện/tag/lastText/người xử lý; MỘT thẻ chung, không bấm được (không openChat, không dismiss
+  // — để mở khóa xong toast thật vẫn còn), ẩn nhóm nút Tạm tắt. Mục đang rời (leaving) không tính vào N.
+  if (locked) {
+    const activeCount = activeEntryCount(entries)
+    if (activeCount === 0) return null
+    return (
+      <div className="chat-toast-host">
+        <div className="chat-toast-list" role="log" aria-live="polite" aria-relevant="additions">
+          <div className="chat-toast">
+            <div className="chat-toast__clip">
+              <div className="chat-toast__card">
+                <div className="chat-toast__main" style={{ cursor: 'default' }}>
+                  <span className="chat-toast__text">
+                    <span className="chat-toast__msg">Có {activeCount} cuộc trò chuyện có tin nhắn mới</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (entries.length === 0 && !muted) return null
 
   return (

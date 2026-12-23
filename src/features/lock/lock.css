@@ -1,0 +1,68 @@
+/* task session-lock-fe — màn hình khóa. Dùng lại khung .login-shell/.login-card-glass của trang đăng nhập; chỉ thêm phần riêng. */
+
+.lock-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lock-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+}
+
+.lock-meta dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.lock-meta dd {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lock-status {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* Vùng báo lỗi luôn có trong DOM (role="alert") để trình đọc màn hình đọc được khi nội dung xuất hiện. */
+.lock-feedback {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.lock-feedback:empty {
+  display: none;
+}
+
+.lock-feedback__text.status-text {
+  margin: 0;
+}
+
+.lock-actions {
+  margin-top: 20px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lock-card {
+    animation: lock-card-in 200ms ease-out;
+  }
+}
+
+@keyframes lock-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

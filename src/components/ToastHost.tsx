@@ -1,7 +1,11 @@
 import { useEffect } from 'react'
+import { useAuthStore } from '../store/auth'
 import { useToastStore, type Toast } from '../store/toast'
 
 const AUTO_DISMISS_MS = 6000
+
+// task session-lock-fe: đang tạm khóa ⇒ vẫn hiện toast (và âm báo ở nơi khác giữ nguyên) nhưng KHÔNG lộ nội dung đơn/khách.
+const LOCKED_TOAST_MESSAGE = 'Có thông báo mới'
 
 const KIND_COLOR: Record<Toast['kind'], string> = {
   error: '#b3261e',
@@ -11,6 +15,7 @@ const KIND_COLOR: Record<Toast['kind'], string> = {
 
 function ToastItem({ toast }: { toast: Toast }) {
   const dismiss = useToastStore((s) => s.dismiss)
+  const locked = useAuthStore((s) => s.locked)
 
   useEffect(() => {
     const timer = window.setTimeout(() => dismiss(toast.id), AUTO_DISMISS_MS)
@@ -35,7 +40,8 @@ function ToastItem({ toast }: { toast: Toast }) {
         lineHeight: 1.4,
       }}
     >
-      <span style={{ flex: 1 }}>{toast.message}</span>
+      {/* <span style={{ flex: 1 }}>{toast.message}</span> */}
+      <span style={{ flex: 1 }}>{locked ? LOCKED_TOAST_MESSAGE : toast.message}</span>
       <button
         type="button"
         onClick={() => dismiss(toast.id)}

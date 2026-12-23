@@ -13,6 +13,8 @@ import { ChatCenter } from '../features/chat/ChatCenter'
 import { NotificationCenter } from '../features/notifications/NotificationCenter'
 import { LicenseButton } from '../features/license/LicenseButton'
 import { useLicenseInfo } from '../features/license/useLicenseInfo'
+import { LockScreen } from '../features/lock/LockScreen'
+import { useSessionLock } from '../features/lock/useSessionLock'
 import { PaymentOnlineButton } from '../features/payment-online/PaymentOnlineButton'
 import { PromoBannerCluster } from '../features/promo-banner/PromoBannerCluster'
 import { ShiftIncomeWidget } from '../features/shift-income/ShiftIncomeWidget'
@@ -39,6 +41,7 @@ import {
   CreditCard, Storefront,
   CurrencyCircleDollar, Coins, Clock, Gauge, HandCoins, Wallet, ChartPie, Timer, Notebook, Heartbeat,
   CalendarPlus, CalendarCheck, BellRinging, Warehouse, ClipboardText, UserGear,
+  Lock,
 } from '@phosphor-icons/react'
 import { REPORT_PAGES, reportPath, reportViewCodes } from '../features/reports/reportCatalog'
 
@@ -266,6 +269,8 @@ export function MainLayout({ children }: { children: ReactNode }) {
   const logout = useAuthStore((state) => state.logout)
   const staffName = useAuthStore((state) => state.staffName)
   const isAdmin = useAuthStore((state) => state.isAdmin)
+  // task session-lock-fe: đang tạm khóa ⇒ render <LockScreen/> thay cho toàn bộ giao diện (rẽ nhánh ở JSX cuối, SAU mọi hook).
+  const locked = useAuthStore((state) => state.locked)
   const wsConnected = useWsStatusStore((state) => state.connected)
   const wsCloseInfo = useWsStatusStore((state) => state.closeInfo)
   const wsCloseText = wsConnected ? null : describeWsCloseCode(wsCloseInfo)
@@ -409,6 +414,17 @@ export function MainLayout({ children }: { children: ReactNode }) {
     else logoutMutation.mutate()
   }
 
+  // task session-lock-fe: Tạm khóa (nút + Ctrl+L). Gọi server trước, thành công mới khóa. Khi vào màn hình khóa, đặt lại mọi state
+  // mở của dialog/menu thuộc layout (chúng không được render lúc khóa, và không được bật lại khi mở khóa).
+  const sessionLock = useSessionLock({
+    onLocked: () => {
+      setClosingShift(null)
+      setThemeMenuOpen(false)
+      setWorkspaceMenuOpen(false)
+      setMobileNavOpen(false)
+    },
+  })
+
   const changeWorkspace = (nextId: WorkspaceId) => {
     const nextWorkspace = getWorkspace(nextId)
     if (!availableWorkspaces.some((item) => item.id === nextId)) return
@@ -437,6 +453,10 @@ export function MainLayout({ children }: { children: ReactNode }) {
     navSearch.clear()
     setMobileNavOpen(false)
   }
+
+  // task session-lock-fe: khóa ⇒ gỡ HẾT (sidebar, topbar, trang, ShiftGate, ShiftBlockNotice, dialog/menu) khỏi cây — không dùng lớp phủ CSS.
+  // Mọi hook đã được gọi ở trên nên rẽ nhánh ở đây không vi phạm luật hook.
+  if (locked) return <LockScreen />
 
   return (
     <div
@@ -671,6 +691,19 @@ export function MainLayout({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="app-sidebar__footer">
+          {/* task session-lock-fe: ẩn khi máy chủ chưa hỗ trợ (404/501) hoặc tài khoản sysadmin (staffId 0). */}
+          {sessionLock.canLock ? (
+            <Button
+              variant="ghost"
+              block
+              loading={sessionLock.locking}
+              onClick={() => void sessionLock.requestLock()}
+              title="Tạm khóa phiên (Ctrl+L) — ca làm việc vẫn giữ nguyên"
+            >
+              <span aria-hidden="true"><Lock size={20} weight="bold" /></span>
+              <span className="workspace-nav__label">Tạm khóa</span>
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             block

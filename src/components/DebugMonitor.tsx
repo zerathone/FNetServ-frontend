@@ -1,11 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bug, ClipboardText, Trash, WarningCircle } from '@phosphor-icons/react'
 import { Button, Dialog } from '../design-system/components'
+import { useAuthStore } from '../store/auth'
 import { useDebugStore } from '../store/debugStore'
 
 export function DebugMonitor() {
   const [isOpen, setIsOpen] = useState(false)
   const { logs, clearLogs } = useDebugStore()
+  // task session-lock-fe: nhật ký có payload phản hồi API ⇒ đang tạm khóa thì không hiện nút mở và đóng dialog (nếu đang mở).
+  const locked = useAuthStore((state) => state.locked)
+  useEffect(() => {
+    if (locked) setIsOpen(false)
+  }, [locked])
+  if (locked) return null
 
   const handleCopy = () => {
     navigator.clipboard.writeText(JSON.stringify(logs, null, 2))
