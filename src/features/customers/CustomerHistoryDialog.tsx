@@ -32,21 +32,64 @@ function formatDuration(seconds: number) {
   return parts.join(' ') || '< 1 phút'
 }
 
+/**
+ * Phiên vào máy bằng đơn đặt máy trước chạy qua một tài khoản combo ẩn tên "OB" + mã đơn (vd OBDMQ7WTZD),
+ * nên server ghi "Dùng combo OBDMQ7WTZD" — dễ nhầm với hội viên mua combo vào dùng. Hiển thị lại thành
+ * "Đặt máy <mã đơn>" (cả dòng log cũ đã lưu trong DB); các ghi chú khác giữ nguyên.
+ */
+function usageNoteLabel(note: string | undefined) {
+  const text = (note ?? '').trim()
+  const booking = /^Dùng combo OB(DM[A-Za-z0-9]+)$/.exec(text)
+  return booking ? `Đặt máy ${booking[1]}` : text
+}
+
+/**
+ * Tên loại giao dịch theo PaymentTb.PaymentType — lấy từ backend (DAOPayment.h enum PY_TYPE + chú thích,
+ * DAOPayment::py_note, ShiftHandlers paymentTypeName). Nhật ký nạp tiền trả MỌI loại phiếu của hội viên
+ * (không chỉ nạp), nên cần đủ tên để không rơi vào "giao dịch khác".
+ */
+const PAYMENT_TYPE_LABELS: Record<number, string> = {
+  1: 'Dịch vụ cho khách không dùng máy',
+  2: 'Phí dịch vụ (tiền mặt)',
+  3: 'Phí dịch vụ (cấn trừ)',
+  4: 'Tiền mặt',
+  5: 'Trả nợ',
+  6: 'Mượn tiền',
+  7: 'Tặng thời gian miễn phí',
+  8: 'Chuyển tiền giữa hội viên',
+  9: 'Chuyển phí dịch vụ',
+  10: 'Chuyển thời gian phí',
+  11: 'Tặng tiền miễn phí',
+  12: 'Bán thẻ nạp tiền',
+  13: 'Thẻ nạp',
+  16: 'Tặng tiền từ khuyến mãi',
+  17: 'Bán combo (tiền mặt)',
+  18: 'Dịch vụ tặng',
+  19: 'Khuyến mãi mua hàng',
+  20: 'Chuyển khoản',
+  22: 'Đặt chỗ',
+  23: 'Bán combo (chuyển khoản)',
+  24: 'Bán combo (cấn trừ)',
+  25: 'Bán combo (QR)',
+  26: 'QR',
+  27: 'Dịch vụ (chuyển khoản)',
+  28: 'Dịch vụ (QR)',
+  29: 'Cấn trừ',
+  30: 'Khách vãng lai (tiền mặt)',
+  31: 'Khách vãng lai (chuyển khoản)',
+  32: 'Khách vãng lai (QR)',
+  33: 'Hoàn tiền (tiền mặt)',
+  34: 'Hoàn tiền (chuyển khoản)',
+  35: 'Hoàn tiền (QR)',
+  36: 'Hoàn tiền dịch vụ (tiền mặt)',
+  37: 'Hoàn tiền dịch vụ (chuyển khoản)',
+  38: 'Hoàn tiền dịch vụ (QR)',
+  39: 'Trừ tiền đặt máy trước',
+  40: 'Hoàn tiền huỷ đặt máy trước',
+}
+
 function rechargeMethodLabel(paymentType: number) {
-  switch (paymentType) {
-    case 4:
-      return 'Tiền mặt'
-    case 13:
-      return 'Thẻ nạp'
-    case 20:
-      return 'Chuyển khoản'
-    case 26:
-      return 'QR'
-    case 29:
-      return 'Cấn trừ'
-    default:
-      return `Giao dịch khác (${paymentType})`
-  }
+  return PAYMENT_TYPE_LABELS[paymentType] ?? `Loại giao dịch ${paymentType}`
 }
 
 export function CustomerHistoryDialog({ kind, user, onClose }: CustomerHistoryDialogProps) {
@@ -151,6 +194,7 @@ export function CustomerHistoryDialog({ kind, user, onClose }: CustomerHistoryDi
                     <th>Kết thúc</th>
                     <th className="is-number">Thời lượng</th>
                     <th className="is-number">Đã dùng</th>
+                    <th>Ghi chú</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -159,12 +203,12 @@ export function CustomerHistoryDialog({ kind, user, onClose }: CustomerHistoryDi
                       <td>
                         <strong>{entry.machineName || '—'}</strong>
                         {entry.ipAddress ? <small>{entry.ipAddress}</small> : null}
-                        {entry.note ? <small>{entry.note}</small> : null}
                       </td>
                       <td>{formatDateTime(entry.enterDate, entry.enterTime)}</td>
                       <td>{formatDateTime(entry.endDate, entry.endTime)}</td>
                       <td className="is-number">{formatDuration(entry.timeUsed)}</td>
                       <td className="is-number"><strong>{formatMoney(entry.moneyUsed)}</strong></td>
+                      <td className="customer-history-dialog__note">{usageNoteLabel(entry.note)}</td>
                     </tr>
                   ))}
                 </tbody>

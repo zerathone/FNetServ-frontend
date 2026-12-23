@@ -1,23 +1,33 @@
+/* Khung trang chuẩn .page-fill (App.css): một .page-card gom cảnh báo + tìm kiếm + bảng, chỉ vùng bảng cuộn. */
 .machine-group-workspace {
   min-width: 0;
-  display: grid;
-  gap: var(--page-gap);
 }
 
-.machine-group-panel {
-  min-height: 12rem;
+.machine-group-page {
+  min-width: 0;
+}
+
+.machine-group-page > .machine-group-toolbar,
+.machine-group-page > .machine-group-notices {
+  flex: none;
+}
+
+.machine-group-notices {
+  max-height: 40%;
   display: grid;
-  align-content: start;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  margin-bottom: var(--page-gap);
+  overflow-y: auto;
+}
+
+.machine-group-list {
+  flex: 1;
+  min-height: 0;
 }
 
 /* Thanh công cụ: ô tìm kiếm bên trái, tóm tắt "n/20 nhóm · m máy" bên phải. */
 .machine-group-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .machine-group-search {
@@ -48,13 +58,9 @@
 }
 
 /* ---- Bảng nhóm máy: so sánh giá giữa các nhóm bằng mắt nên số căn phải, chữ số đều nhau ---- */
+/* Khung viền/bo góc do .log-table-card đảm nhiệm; vùng cuộn là .log-table-card__scroll. */
 .machine-group-table-wrap {
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
 }
 
 .machine-group-table {
@@ -71,6 +77,9 @@
 }
 
 .machine-group-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
@@ -382,12 +391,6 @@
 
 /* Màn hẹp: mỗi nhóm thành một thẻ; tên ở trên, "nhãn … giá trị" bên dưới, thao tác dưới cùng. */
 @media (max-width: 720px) {
-  .machine-group-table-wrap {
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
   .machine-group-table,
   .machine-group-table tbody,
   .machine-group-table tr,

@@ -2,6 +2,7 @@
    Màu của máy lấy từ bộ icon trạng thái (workstation-icons.css); đồ vật / tường chỉ là dấu mốc nên MỜ. */
 
 .wsmap {
+  position: relative; /* chỗ neo của lớp khung chữ nhật (.wsmap-shapes) */
   display: grid;
   width: max-content;
   user-select: none;
@@ -80,6 +81,103 @@
 .wsmap-wallpiece__arm--e { right: 0; border-radius: 0 999px 999px 0; }
 .wsmap-wallpiece__arm--w { left: 0; border-radius: 999px 0 0 999px; }
 
+/* ----- khung chữ nhật / vuông (task ws-map-rect) ----- */
+
+/* Lớp khung không nằm trong luồng lưới. Xem: nằm DƯỚI các ô (máy / nhãn vẽ đè lên). Chỉnh sửa: nằm TRÊN ô để bắt cạnh / góc. */
+.wsmap-shapes {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.wsmap--edit .wsmap-shapes { z-index: 2; }
+
+.wsmap-shape {
+  position: absolute;
+  pointer-events: none;
+}
+
+.wsmap-rect {
+  --wsmap-rect-t: max(2px, calc(var(--wsmap-cell) * 0.06));
+  --wsmap-rect-color: color-mix(in srgb, var(--color-text-muted) 70%, transparent);
+  position: absolute;
+  inset: calc(var(--wsmap-cell) * 0.06); /* thụt vào để khung hai khu kề nhau không dính nhau, không đè lên máy ở ô mép */
+  box-sizing: border-box;
+  border: var(--wsmap-rect-t) solid var(--wsmap-rect-color);
+  border-radius: calc(var(--wsmap-cell) * 0.12);
+  pointer-events: none;
+}
+
+.wsmap-rect--dashed { border-style: dashed; }
+
+.wsmap-rect--preview {
+  --wsmap-rect-color: var(--color-action-primary);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--color-action-primary) 10%, transparent);
+}
+
+.wsmap-rect.is-selected {
+  --wsmap-rect-color: var(--color-action-primary);
+  background: color-mix(in srgb, var(--color-action-primary) 7%, transparent);
+}
+
+/* Bốn cạnh bắt chuột (dải ~12px quanh nét vẽ); ruột khung vẫn xuyên chuột. Chỉ bật khi công cụ là Chọn / Xóa. */
+.wsmap-rect__edge {
+  position: absolute;
+  pointer-events: none;
+}
+
+.wsmap-shapes.is-interactive .wsmap-rect__edge {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.wsmap-rect__edge--n,
+.wsmap-rect__edge--s { left: 0; right: 0; height: 12px; }
+.wsmap-rect__edge--e,
+.wsmap-rect__edge--w { top: 0; bottom: 0; width: 12px; }
+.wsmap-rect__edge--n { top: calc(var(--wsmap-rect-t) / 2 - 6px); }
+.wsmap-rect__edge--s { bottom: calc(var(--wsmap-rect-t) / 2 - 6px); }
+.wsmap-rect__edge--w { left: calc(var(--wsmap-rect-t) / 2 - 6px); }
+.wsmap-rect__edge--e { right: calc(var(--wsmap-rect-t) / 2 - 6px); }
+
+/* Bốn núm ở góc của khung đang chọn: kéo để đổi cỡ. */
+.wsmap-rect__handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-action-primary);
+  border-radius: 3px;
+  background: var(--color-surface-default, #fff);
+  pointer-events: none;
+  touch-action: none;
+}
+
+.wsmap-shapes.is-interactive .wsmap-rect__handle { pointer-events: auto; }
+
+.wsmap-rect__handle--nw { top: calc(var(--wsmap-rect-t) / 2 - 7px); left: calc(var(--wsmap-rect-t) / 2 - 7px); cursor: nwse-resize; }
+.wsmap-rect__handle--se { bottom: calc(var(--wsmap-rect-t) / 2 - 7px); right: calc(var(--wsmap-rect-t) / 2 - 7px); cursor: nwse-resize; }
+.wsmap-rect__handle--ne { top: calc(var(--wsmap-rect-t) / 2 - 7px); right: calc(var(--wsmap-rect-t) / 2 - 7px); cursor: nesw-resize; }
+.wsmap-rect__handle--sw { bottom: calc(var(--wsmap-rect-t) / 2 - 7px); left: calc(var(--wsmap-rect-t) / 2 - 7px); cursor: nesw-resize; }
+
+/* Bảng thuộc tính của khung đang chọn */
+.wsmap-shapeprops { display: grid; gap: var(--space-2); }
+.wsmap-shapeprops__size { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.wsmap-shapeprops__lines { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+
+/* Hình nhỏ của nút khung trong bảng chọn */
+.wsmap-rect-swatch {
+  display: inline-block;
+  width: 22px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+}
+.wsmap-rect-swatch--dashed { border-style: dashed; }
+
 /* ----- nhãn chữ (task ws-map-label): neo giữa ô, một dòng, tràn ra hai bên ----- */
 
 .wsmap__cell--label { z-index: 1; }
@@ -122,6 +220,13 @@
 .wsmap-labelprops__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 5.5rem;
+  gap: var(--space-2);
+}
+
+/* Hàng xoay nhãn: 2 nút xoay 90° (trái / phải) */
+.wsmap-labelprops__rot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -168,9 +273,8 @@
 
 /* ----- chế độ thu ngân (view) ----- */
 
-.wsmap--view .wsmap__cell--pc {
-  align-items: flex-end; /* máy nằm sát đáy ô: phần trên ô chừa cho huy hiệu treo phía trên hình máy */
-}
+/* Máy nằm GIỮA ô như trình chỉnh sửa (Cài đặt) để khoảng cách tới nhãn / quầy giống nhau; ô cao hơn hình máy nên vẫn chừa chỗ cho
+   huy hiệu treo phía trên (≈1,3rem ở zoom 1×) và chip phía dưới. */
 
 /* Hình máy = 5,75rem ở zoom 1× (bằng lưới phẳng); thanh trượt zoom nhân hệ số --wsmap-zoom cho hình máy, chữ và huy hiệu. */
 /* Phải đặt trên CHÍNH huy hiệu (không phải phần tử cha): .ws-tile__corner tự khai báo --ws-corner-size nên giá trị kế thừa bị đè. */
@@ -185,6 +289,10 @@
 .wsmap__machine {
   width: calc(5.75rem * var(--wsmap-zoom, 1));
 }
+
+/* Máy đã đăng ký nhưng chưa từng kết nối (không có dữ liệu runtime): chỉ để nhìn, không bấm / chọn. */
+.wsmap__machine--static { pointer-events: none; }
+.wsmap__machine--static input[type='checkbox'] { visibility: hidden; }
 
 .wsmap-dim { opacity: 0.22; transition: opacity 120ms ease; }
 

@@ -6,7 +6,7 @@ import type { WorkstationRuntime } from '../../../api/workstations'
 import { useDragSelect } from '../useDragSelect'
 import { WorkstationTile } from '../WorkstationIcon'
 import { IconViewBar } from '../WorkstationIconGrid'
-import { getWorkstationIconView, type WorkstationIconContext } from '../workstationModel'
+import { WORKSTATION_STATUS, getWorkstationIconView, type WorkstationIconContext } from '../workstationModel'
 import { MapCanvas } from './MapCanvas'
 import { MapZoomSlider } from './MapZoomSlider'
 import { VIEW_ZOOM_DEFAULT_INDEX, VIEW_ZOOM_LEVELS, VIEW_ZOOM_STORAGE_KEY } from './mapZoom.ts'
@@ -34,12 +34,41 @@ type WorkstationMapViewProps = {
   onSelectAll: () => void
   onOpen: (machine: WorkstationRuntime) => void
   getIconContext: (machine: WorkstationRuntime) => WorkstationIconContext
+  /**
+   * Máy đã đăng ký trong DB (cùng nguồn với trình chỉnh sửa sơ đồ). Runtime chỉ có máy ĐÃ TỪNG kết nối từ lúc Server khởi động,
+   * nên máy đăng ký mà chưa bật lần nào được vẽ như máy tắt thay vì khung nét đứt — để sơ đồ giống hệt lúc cài đặt.
+   */
+  registered?: readonly { hostName: string; machineGroupId: number }[]
+}
+
+const noop = () => {}
+
+/** Máy tắt dựng tạm cho máy đã đăng ký nhưng chưa có trong runtime. */
+function offlinePlaceholder(hostName: string, machineGroupId: number): WorkstationRuntime {
+  return {
+    hostName,
+    ip: '',
+    status: WORKSTATION_STATUS.DISCONNECT,
+    flagMask: 0,
+    version: '',
+    verNew: false,
+    machineGroupId,
+    machineGroupName: null,
+    userId: 0,
+    userName: null,
+    userGroupType: 0,
+    note: null,
+    lockLogin: false,
+    session: null,
+    winLicense: null,
+    updatedAtMs: 0,
+  }
 }
 
 // Ô lớn hơn hình máy (5,75rem): chừa chỗ cho huy hiệu nhô ra hai bên / treo phía trên để huy hiệu máy kề nhau không chạm nhau.
 // Kích thước ở mức zoom 1× (mức giữa của thanh trượt); các mức khác nhân hệ số này.
 const CELL_WIDTH_REM = 7.5
-const CELL_HEIGHT_REM = 7.75
+const CELL_HEIGHT_REM = 6.5
 const ZOOM_LABELS = VIEW_ZOOM_LEVELS.map((level) => `${Math.round(level * 100)}%`)
 
 export function WorkstationMapView({
@@ -54,6 +83,7 @@ export function WorkstationMapView({
   onSelectAll,
   onOpen,
   getIconContext,
+  registered,
 }: WorkstationMapViewProps) {
   const [zoomIndex, setZoomIndex] = useMapZoom(VIEW_ZOOM_STORAGE_KEY, VIEW_ZOOM_LEVELS.length, VIEW_ZOOM_DEFAULT_INDEX)
   const zoom = VIEW_ZOOM_LEVELS[zoomIndex]
@@ -70,6 +100,17 @@ export function WorkstationMapView({
       ),
     [machines, getIconContext],
   )
+  // Máy đăng ký nhưng runtime chưa có: chỉ dùng để vẽ trên sơ đồ (không bấm / chọn được, không tính vào "chưa xếp vị trí").
+  const offlineEntries = useMemo(() => {
+    const result = new Map<string, { machine: WorkstationRuntime; view: ReturnType<typeof getWorkstationIconView> }>()
+    for (const item of registered ?? []) {
+      const key = hostKey(item.hostName)
+      if (entries.has(key) || result.has(key)) continue
+      const machine = offlinePlaceholder(item.hostName, item.machineGroupId)
+      result.set(key, { machine, view: getWorkstationIconView(machine) })
+    }
+    return result
+  }, [registered, entries])
   const onMap = useMemo(() => placedHosts(layout), [layout])
   const unplaced = useMemo(
     () => machines.filter((machine) => !onMap.has(hostKey(machine.hostName))),
@@ -142,7 +183,17 @@ export function WorkstationMapView({
           cellHeight={`${CELL_HEIGHT_REM * zoom}rem`}
           renderPc={(item) => {
             const entry = entries.get(hostKey(item.host))
-            // Máy có trên sơ đồ nhưng không còn trong danh sách (đã gỡ / đổi tên): khung nét đứt, không bấm được.
+            if (!entry) {
+              const offline = offlineEntries.get(hostKey(item.host))
+              if (offline) {
+                return (
+                  <div className="wsmap__machine wsmap__machine--static">
+                    <WorkstationTile machine={offline.machine} view={offline.view} selected={false} onOpen={noop} onToggle={noop} />
+                  </div>
+                )
+              }
+            }
+            // Máy có trên sơ đồ nhưng không còn trong danh sách đăng ký (đã gỡ / đổi tên): khung nét đứt, không bấm được.
             if (!entry) {
               return (
                 <div className="wsmap__ghost" title="Máy này không còn trong danh sách máy trạm">

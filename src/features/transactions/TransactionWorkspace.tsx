@@ -258,14 +258,17 @@ export function TransactionWorkspace() {
   }
 
   return (
-    <section className="transaction-workspace">
+    <div className="page-fill">
       <PageHeader
         eyebrow="Vận hành"
         title="Nhật ký giao dịch"
       />
 
-      <section className="transaction-filters" aria-label="Bộ lọc giao dịch">
-        <div className="transaction-filters__fields">
+      {/* Một khung duy nhất (cùng khung trang Nhật ký hệ thống): bộ lọc ở trên, danh sách liền bên dưới;
+          khung vừa đúng khung nhìn và chỉ vùng danh sách tự cuộn. */}
+      <section className="page-card transaction-page" aria-label="Nhật ký giao dịch">
+        <div className="log-toolbar" role="search" aria-label="Bộ lọc giao dịch">
+        <div className="log-filter-controls transaction-filters__fields">
           {debtView ? null : (
             <DateRangePicker
               fromDate={fromDate}
@@ -330,8 +333,9 @@ export function TransactionWorkspace() {
             ) : null}
           </div>
         </div>
-      </section>
+        </div>
 
+        <div className="transaction-notices">
       {debtView ? (
         <InlineAlert tone="info">
           Đang xem toàn bộ công nợ (phiếu chưa thanh toán), không giới hạn theo ngày.
@@ -400,8 +404,9 @@ export function TransactionWorkspace() {
           Tài khoản hiện tại chỉ được xem giao dịch do chính mình thực hiện.
         </InlineAlert>
       ) : null}
+        </div>
 
-      <section className="transaction-panel" aria-label="Danh sách giao dịch">
+        <div className="log-table-card transaction-list">
         <ListToolbar
           count={<>Tổng <strong>{new Intl.NumberFormat('vi-VN').format(total)}</strong></>}
           actions={
@@ -418,7 +423,7 @@ export function TransactionWorkspace() {
           }
         />
 
-        <div className="transaction-table-wrap">
+        <div className="log-table-card__scroll">
           <table className="transaction-table">
             <thead>
               <tr>
@@ -519,6 +524,7 @@ export function TransactionWorkspace() {
               )}
             </tbody>
           </table>
+        </div>
         </div>
       </section>
 
@@ -870,6 +876,6 @@ export function TransactionWorkspace() {
           </div>
         ) : null}
       </ConfirmAction>
-    </section>
+    </div>
   )
 }

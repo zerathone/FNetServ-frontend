@@ -1,20 +1,20 @@
+/* Khung trang chuẩn .page-fill (App.css): một .page-card gom tìm kiếm + danh sách, chỉ vùng danh sách cuộn. */
 .anonym-workspace {
   min-width: 0;
-  display: grid;
-  gap: var(--page-gap);
 }
 
-.anonym-toolbar {
-  display: grid;
-  grid-template-columns: minmax(16rem, 30rem) auto;
-  align-items: end;
+.anonym-page {
+  min-width: 0;
+}
+
+.anonym-page > .anonym-toolbar {
+  flex: none;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
+}
+
+.anonym-search {
+  flex: 1 1 16rem;
+  max-width: 30rem;
 }
 
 .anonym-toolbar > div {
@@ -33,7 +33,10 @@
 }
 
 .anonym-panel {
-  min-height: 22rem;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .anonym-list {
@@ -114,8 +117,8 @@
 }
 
 @media (max-width: 700px) {
-  .anonym-toolbar {
-    grid-template-columns: 1fr;
+  .anonym-search {
+    max-width: none;
   }
 
   .anonym-toolbar > div {

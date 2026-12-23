@@ -52,29 +52,31 @@ export function StaffTab() {
   }
 
   return (
-    <section className="staff-roles__panel" aria-label="Nhân viên và vai trò">
-      <label className="field compact-field">
-        <span>Tìm theo tên đăng nhập</span>
-        <input
-          type="search"
-          value={term}
-          placeholder="Nhập tên đăng nhập…"
-          onChange={(e) => {
-            setTerm(e.target.value)
-            setPage(0)
-          }}
-        />
-      </label>
+    <div className="staff-tab" aria-label="Nhân viên và vai trò">
+      <div className="log-toolbar" role="search">
+        <label className="field compact-field">
+          <span>Tìm theo tên đăng nhập</span>
+          <input
+            type="search"
+            value={term}
+            placeholder="Nhập tên đăng nhập…"
+            onChange={(e) => {
+              setTerm(e.target.value)
+              setPage(0)
+            }}
+          />
+        </label>
 
-      {filtered.length > STAFF_PAGE_SIZE ? (
-        <ListPagination
-          page={page}
-          totalPages={Math.ceil(filtered.length / STAFF_PAGE_SIZE)}
-          canNext={hasNextPage(filtered.length, page)}
-          onPrevious={() => setPage((p) => Math.max(0, p - 1))}
-          onNext={() => setPage((p) => p + 1)}
-        />
-      ) : null}
+        {filtered.length > STAFF_PAGE_SIZE ? (
+          <ListPagination
+            page={page}
+            totalPages={Math.ceil(filtered.length / STAFF_PAGE_SIZE)}
+            canNext={hasNextPage(filtered.length, page)}
+            onPrevious={() => setPage((p) => Math.max(0, p - 1))}
+            onNext={() => setPage((p) => p + 1)}
+          />
+        ) : null}
+      </div>
 
       {rolesQuery.isError ? (
         <InlineAlert tone="warning">
@@ -82,13 +84,14 @@ export function StaffTab() {
         </InlineAlert>
       ) : null}
 
+      <div className="log-table-card staff-tab__list">
+        <div className="log-table-card__scroll">
       {filtered.length === 0 ? (
         <StateView
           title={term.trim() ? 'Không có nhân viên khớp' : 'Chưa có nhân viên'}
           description={term.trim() ? 'Thử gõ tên đăng nhập khác.' : undefined}
         />
       ) : (
-        <div className="staff-table-wrap">
           <table className="staff-table">
             <thead>
               <tr>
@@ -188,8 +191,9 @@ export function StaffTab() {
               })}
             </tbody>
           </table>
-        </div>
       )}
+        </div>
+      </div>
 
       <p className="staff-roles__muted">
         Quyền mới áp dụng cho máy chủ ngay; menu Web và giao diện cơ bản của nhân viên cập nhật sau khi họ đăng nhập lại.
@@ -208,6 +212,6 @@ export function StaffTab() {
       ) : null}
       {action?.kind === 'reapply' ? <ReapplyDialog staff={action.staff} onClose={() => setAction(null)} /> : null}
       {action?.kind === 'detach' ? <DetachDialog staff={action.staff} onClose={() => setAction(null)} /> : null}
-    </section>
+    </div>
   )
 }

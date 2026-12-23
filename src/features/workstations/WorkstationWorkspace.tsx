@@ -22,6 +22,7 @@ import {
   Cpu,
   CurrencyCircleDollar,
   Desktop,
+  DesktopTower,
   Eye,
   ForkKnife,
   Gift,
@@ -33,6 +34,7 @@ import {
   MagnifyingGlass,
   Money,
   MonitorArrowUp,
+  Note,
   PencilSimple,
   Power,
   Receipt,
@@ -152,6 +154,7 @@ import {
 import { WorkstationIconGrid } from './WorkstationIconGrid'
 import { useRecentlyOff, useRecentlyOffStore } from './recentlyOffStore'
 import { useWorkstationReservations } from './useWorkstationReservations'
+import { useBookingOccupiedAlerts } from './useBookingOccupiedAlerts'
 import { WORKSTATION_MAP_QUERY_KEY, getWorkstationMap } from '../../api/workstationMap'
 import { WorkstationMapView } from './map/WorkstationMapView'
 import { hostKey, isCashierMapEnabled, parseLayout } from './map/mapModel.ts'
@@ -429,6 +432,25 @@ function commandDisabledReason(
   return ''
 }
 
+/**
+ * Nâng cấp hàng loạt (thanh chọn máy): ngoài điều kiện của lệnh "update" (quản trị viên + máy có bản mới),
+ * chỉ máy đang rảnh mới được đẩy gói: Sẵn sàng, hoặc đang đăng nhập ADMIN (ONLINE + userId 0) — không cắt phiên của khách.
+ */
+function bulkUpdateDisabledReason(
+  machines: WorkstationRuntime[],
+  hasRight: (right: number) => boolean,
+  isAdmin: boolean,
+) {
+  const base = commandDisabledReason(COMMANDS.update, machines, hasRight, isAdmin)
+  if (base) return base
+  const busy = machines.some(
+    (machine) =>
+      machine.status !== WORKSTATION_STATUS.AVAILABLE &&
+      !(machine.status === WORKSTATION_STATUS.ONLINE && machine.userId === 0),
+  )
+  return busy ? 'Chỉ nâng cấp máy Sẵn sàng hoặc đang đăng nhập ADMIN' : ''
+}
+
 function getExactUser(items: UserAccount[] | undefined, machine: WorkstationRuntime | null) {
   if (!items || !machine) return null
   return (
@@ -558,6 +580,8 @@ export function WorkstationWorkspace() {
   const isJustOff = useRecentlyOff(allMachines)
   const acknowledgeOff = useRecentlyOffStore((state) => state.acknowledge)
   const reservations = useWorkstationReservations(now)
+  // Đơn đặt máy đã duyệt sắp tới giờ vào mà máy còn người khác dùng ⇒ nút "Máy đặt trước đang dùng" (WorkstationAlertFilters).
+  const occupiedAlerts = useBookingOccupiedAlerts(allMachines, snapshot?.serverTimeMs ?? null, now)
   const getIconContext = useCallback(
     (machine: WorkstationRuntime): WorkstationIconContext => ({
       justOff: isJustOff(machine.hostName),
@@ -1697,7 +1721,17 @@ export function WorkstationWorkspace() {
         actions={
           <div className="ws-page-actions">
             {/* Máy còn nợ / cảnh báo = cần xử lý ngay: nút lọc nhanh nằm BÊN TRÁI nút Chờ tính tiền, chỉ hiện khi có máy. */}
-            <WorkstationAlertFilters debtCount={debtCount} serviceDebtCount={serviceDebtCount} warningCount={warningCount} filter={filter} onFilterChange={setFilter} />
+            <WorkstationAlertFilters
+              debtCount={debtCount}
+              serviceDebtCount={serviceDebtCount}
+              warningCount={warningCount}
+              occupiedAlerts={occupiedAlerts}
+              filter={filter}
+              onFilterChange={setFilter}
+              onOpenOccupiedBooking={(alert) =>
+                navigate(`/online-booking?code=${encodeURIComponent(alert.bookCode)}&id=${alert.bookId}`)
+              }
+            />
             <Button
               type="button"
               variant={(paymentWaitQuery.data?.length ?? 0) > 0 ? 'primary' : 'secondary'}
@@ -2071,86 +2105,6 @@ export function WorkstationWorkspace() {
         </div>
       </div>
 
-      {selectedMachines.length > 0 ? (
-        <div className="ws-selection-bar">
-          <strong>{selectedMachines.length} máy đã chọn</strong>
-          <div>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={Boolean(commandDisabledReason(COMMANDS.logout, selectedMachines, hasRight, isAdmin))}
-              title={commandDisabledReason(COMMANDS.logout, selectedMachines, hasRight, isAdmin) || undefined}
-              onClick={() => openCommand('logout')}
-            >
-              Đăng xuất
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!hasRight(RIGHTS.CHANGE_GROUP)}
-              title={!hasRight(RIGHTS.CHANGE_GROUP) ? `Thiếu quyền ${RIGHTS.CHANGE_GROUP}` : undefined}
-              onClick={() => {
-                setTargetGroupId(groupsQuery.data?.[0]?.id ?? 0)
-                setGroupDialogOpen(true)
-              }}
-            >
-              Đổi nhóm
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => openNoteDialog(selectedMachines.map((machine) => machine.hostName))}
-            >
-              Ghi chú / giữ máy
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => openMessageDialog(selectedMachines.map((machine) => machine.hostName))}
-            >
-              Nhắn tin
-            </Button>
-            <span className="ws-selection-bar__divider" />
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={Boolean(commandDisabledReason(COMMANDS.wakeup, selectedMachines, hasRight, isAdmin))}
-              title={commandDisabledReason(COMMANDS.wakeup, selectedMachines, hasRight, isAdmin) || undefined}
-              onClick={() => openCommand('wakeup')}
-            >
-              Mở máy trạm
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={Boolean(commandDisabledReason(COMMANDS.restart, selectedMachines, hasRight, isAdmin))}
-              onClick={() => openCommand('restart')}
-            >
-              Khởi động lại
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={Boolean(commandDisabledReason(COMMANDS.closeApp, selectedMachines, hasRight, isAdmin))}
-              onClick={() => openCommand('closeApp')}
-            >
-              Đóng ứng dụng
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={Boolean(commandDisabledReason(COMMANDS.shutdown, selectedMachines, hasRight, isAdmin))}
-              onClick={() => openCommand('shutdown')}
-            >
-              Tắt máy
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setSelected(new Set())}>
-              Bỏ chọn
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
       <div className="ws-body">
       <div className="ws-content ws-content--table">
         {snapshotQuery.isLoading ? (
@@ -2174,6 +2128,7 @@ export function WorkstationWorkspace() {
             onSelectAll={toggleAllVisible}
             onOpen={openInspector}
             getIconContext={getIconContext}
+            registered={registeredMachines}
           />
         ) : viewMode === 'icons' ? (
           <WorkstationIconGrid
@@ -2218,6 +2173,109 @@ export function WorkstationWorkspace() {
       </div>
       <PendingServicePanel pending={pending} />
       </div>
+
+      {/* Thanh thao tác máy đã chọn nằm ở chân danh sách: tick chọn không làm danh sách bị đẩy xuống. */}
+      {selectedMachines.length > 0 ? (
+        <div className="ws-selection-bar" role="region" aria-label="Thao tác máy đã chọn">
+          <span className="ws-selection-bar__info">
+            <span className="selection-count">
+              <span className="selection-count__num">{selectedMachines.length}</span>
+              Đã chọn
+            </span>
+            <button type="button" className="selection-clear" onClick={() => setSelected(new Set())}>
+              Bỏ chọn
+            </button>
+          </span>
+          <div>
+            <Button
+              type="button"
+              variant="secondary"
+              icon={COMMAND_ICONS.logout}
+              disabled={Boolean(commandDisabledReason(COMMANDS.logout, selectedMachines, hasRight, isAdmin))}
+              title={commandDisabledReason(COMMANDS.logout, selectedMachines, hasRight, isAdmin) || undefined}
+              onClick={() => openCommand('logout')}
+            >
+              Đăng xuất
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              icon={<DesktopTower {...ICON} />}
+              disabled={!hasRight(RIGHTS.CHANGE_GROUP)}
+              title={!hasRight(RIGHTS.CHANGE_GROUP) ? `Thiếu quyền ${RIGHTS.CHANGE_GROUP}` : undefined}
+              onClick={() => {
+                setTargetGroupId(groupsQuery.data?.[0]?.id ?? 0)
+                setGroupDialogOpen(true)
+              }}
+            >
+              Đổi nhóm
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              icon={<Note {...ICON} />}
+              onClick={() => openNoteDialog(selectedMachines.map((machine) => machine.hostName))}
+            >
+              Ghi chú / giữ máy
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              icon={<ChatCircleText {...ICON} />}
+              onClick={() => openMessageDialog(selectedMachines.map((machine) => machine.hostName))}
+            >
+              Nhắn tin
+            </Button>
+            <span className="ws-selection-bar__divider" />
+            <Button
+              type="button"
+              variant="ghost"
+              icon={COMMAND_ICONS.wakeup}
+              disabled={Boolean(commandDisabledReason(COMMANDS.wakeup, selectedMachines, hasRight, isAdmin))}
+              title={commandDisabledReason(COMMANDS.wakeup, selectedMachines, hasRight, isAdmin) || undefined}
+              onClick={() => openCommand('wakeup')}
+            >
+              Mở máy trạm
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              icon={COMMAND_ICONS.restart}
+              disabled={Boolean(commandDisabledReason(COMMANDS.restart, selectedMachines, hasRight, isAdmin))}
+              onClick={() => openCommand('restart')}
+            >
+              Khởi động lại
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              icon={COMMAND_ICONS.update}
+              disabled={Boolean(bulkUpdateDisabledReason(selectedMachines, hasRight, isAdmin))}
+              title={bulkUpdateDisabledReason(selectedMachines, hasRight, isAdmin) || undefined}
+              onClick={() => openCommand('update')}
+            >
+              {COMMANDS.update.label}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={Boolean(commandDisabledReason(COMMANDS.closeApp, selectedMachines, hasRight, isAdmin))}
+              onClick={() => openCommand('closeApp')}
+            >
+              Đóng ứng dụng
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              icon={COMMAND_ICONS.shutdown}
+              disabled={Boolean(commandDisabledReason(COMMANDS.shutdown, selectedMachines, hasRight, isAdmin))}
+              onClick={() => openCommand('shutdown')}
+            >
+              Tắt máy
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {pending.overlays}
 
       <Drawer

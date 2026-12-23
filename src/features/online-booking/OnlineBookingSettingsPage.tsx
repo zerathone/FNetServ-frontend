@@ -172,7 +172,7 @@ const MONEY = new Intl.NumberFormat('vi-VN')
 
 /** task OB-R8: miền rời rạc của "giữ máy khi khách đến trễ" — khớp `Validate` phía server (0 hoặc 15…30). */
 const LATE_HOLD_OPTIONS = [
-  { value: 0, label: 'Không giới hạn — giữ tới hết khung' },
+  { value: 0, label: 'Giữ cho đến hết giờ đặt' },
   { value: 15, label: '15 phút' },
   { value: 20, label: '20 phút' },
   { value: 25, label: '25 phút' },
@@ -330,6 +330,62 @@ function NumField({ label, hint, unit, value, min, max, step, error, onChange, o
         />
         <span aria-hidden="true">{unit}</span>
       </span>
+    </SettingRow>
+  )
+}
+
+type DurationUnit = 'minute' | 'hour'
+
+type DurationFieldProps = {
+  label: string
+  hint?: string
+  /** Giá trị luôn tính bằng PHÚT (đúng như lưu trong DB / API). */
+  minutes: number
+  /** Giới hạn theo phút. */
+  minMinutes: number
+  maxMinutes: number
+  error?: string
+  onChange: (minutes: number) => void
+  onCommit: () => void
+}
+
+/**
+ * Ô thời lượng cho phép người dùng tự chọn nhập theo phút hoặc giờ. Dữ liệu luôn là PHÚT: đổi đơn vị chỉ đổi cách
+ * hiển thị / nhập, không đổi giá trị nên không tự lưu. Đơn vị ban đầu theo giá trị đang lưu: chia hết cho 60 → giờ,
+ * ngược lại → phút (90 phút hiện "90 phút", không bị làm tròn).
+ */
+function DurationField({ label, hint, minutes, minMinutes, maxMinutes, error, onChange, onCommit }: DurationFieldProps) {
+  const id = useId()
+  const [unit, setUnit] = useState<DurationUnit>(() => (minutes % 60 === 0 ? 'hour' : 'minute'))
+  const perUnit = unit === 'hour' ? 60 : 1
+  return (
+    <SettingRow label={label} htmlFor={id} hint={hint} error={error}>
+      <span className={`ds-money-input ob-row__numbox${error ? ' ds-money-input--error' : ''}`}>
+        <input
+          id={id}
+          className="ds-money-input__control"
+          type="number"
+          min={minMinutes / perUnit}
+          max={maxMinutes / perUnit}
+          step={unit === 'hour' ? 0.5 : 1}
+          value={minutes / perUnit}
+          aria-invalid={Boolean(error)}
+          onChange={(event) => onChange(Math.round(Number(event.target.value) * perUnit))}
+          onBlur={onCommit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          }}
+        />
+      </span>
+      <select
+        className="ds-select ob-row__unitselect"
+        value={unit}
+        aria-label={`Đơn vị của "${label}"`}
+        onChange={(event) => setUnit(event.target.value as DurationUnit)}
+      >
+        <option value="minute">phút</option>
+        <option value="hour">giờ</option>
+      </select>
     </SettingRow>
   )
 }
@@ -611,16 +667,14 @@ export function OnlineBookingSettingsPage() {
                 onCommit={() => commitTime(timeDraft)}
               />
               {/* task OB-R8: ngưỡng thay cho luật cứng "máy phải tắt" cũ. */}
-              <NumField
+              <DurationField
                 label="Chỉ đặt máy đang tắt khi đặt trong vòng"
-                unit="giờ"
-                min={0}
-                max={168}
-                step={0.5}
-                value={timeDraft.require_off_within / 60}
+                minutes={timeDraft.require_off_within}
+                minMinutes={0}
+                maxMinutes={168 * 60}
                 error={errorFor('time', 'require_off_within')}
                 hint="Đặt sát giờ hơn mức này thì chỉ chọn được máy đang tắt; xa hơn thì chọn được cả máy đang bật. 0 = không bao giờ bắt máy tắt."
-                onChange={(v) => setTimeDraft({ ...timeDraft, require_off_within: Math.round(v * 60) })}
+                onChange={(v) => setTimeDraft({ ...timeDraft, require_off_within: v })}
                 onCommit={() => commitTime(timeDraft)}
               />
             </SettingGroup>

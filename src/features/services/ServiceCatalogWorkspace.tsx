@@ -309,7 +309,7 @@ export function ServiceCatalogWorkspace() {
   }
 
   return (
-    <section className="service-workspace">
+    <div className="page-fill service-workspace">
       <PageHeader
         eyebrow="Danh mục"
         title="Dịch vụ & hàng hóa"
@@ -331,6 +331,7 @@ export function ServiceCatalogWorkspace() {
       />
       {tabs}
 
+      <section className="page-card service-page">
       <section className="service-panel__summary" aria-label="Tóm tắt danh mục dịch vụ">
         <button
           type="button"
@@ -499,7 +500,7 @@ export function ServiceCatalogWorkspace() {
         </Button>
       </section>
 
-      <section className="service-panel" aria-label="Danh sách dịch vụ">
+      <section className="service-panel log-table-card" aria-label="Danh sách dịch vụ">
         <ListToolbar
           count={
             selectedIds.length > 0 ? (
@@ -552,35 +553,41 @@ export function ServiceCatalogWorkspace() {
         />
 
         {servicesQuery.isLoading || groupsQuery.isLoading ? (
-          <StateView title="Đang tải danh mục…" />
+          <div className="log-table-card__scroll">
+            <StateView title="Đang tải danh mục…" />
+          </div>
         ) : servicesQuery.isError ? (
-          <StateView
-            title="Không tải được danh mục"
-            description={
-              servicesQuery.error instanceof Error
-                ? servicesQuery.error.message
-                : 'Không thể kết nối máy chủ.'
-            }
-            action={
-              <Button type="button" onClick={() => void servicesQuery.refetch()}>
-                Thử lại
-              </Button>
-            }
-          />
-        ) : services.length === 0 ? (
-          <StateView
-            title={hasActiveFilter ? 'Không có dịch vụ phù hợp' : 'Chưa có dịch vụ nào'}
-            description={hasActiveFilter ? 'Thử từ khóa hoặc bộ lọc khác.' : undefined}
-            action={
-              hasActiveFilter ? (
-                <Button type="button" onClick={clearFilters}>
-                  Xóa bộ lọc
+          <div className="log-table-card__scroll">
+            <StateView
+              title="Không tải được danh mục"
+              description={
+                servicesQuery.error instanceof Error
+                  ? servicesQuery.error.message
+                  : 'Không thể kết nối máy chủ.'
+              }
+              action={
+                <Button type="button" onClick={() => void servicesQuery.refetch()}>
+                  Thử lại
                 </Button>
-              ) : undefined
-            }
-          />
+              }
+            />
+          </div>
+        ) : services.length === 0 ? (
+          <div className="log-table-card__scroll">
+            <StateView
+              title={hasActiveFilter ? 'Không có dịch vụ phù hợp' : 'Chưa có dịch vụ nào'}
+              description={hasActiveFilter ? 'Thử từ khóa hoặc bộ lọc khác.' : undefined}
+              action={
+                hasActiveFilter ? (
+                  <Button type="button" onClick={clearFilters}>
+                    Xóa bộ lọc
+                  </Button>
+                ) : undefined
+              }
+            />
+          </div>
         ) : (
-          <div className="service-list-region">
+          <div className="log-table-card__scroll service-list-region">
             <table className="service-table">
               <thead>
                 <tr>
@@ -762,6 +769,7 @@ export function ServiceCatalogWorkspace() {
           </div>
         )}
       </section>
+      </section>
 
       <ServiceEditorDialog
         open={editor !== undefined}
@@ -792,6 +800,6 @@ export function ServiceCatalogWorkspace() {
         onCancel={() => setToggling(null)}
         onConfirm={() => toggling && activeMutation.mutate({ serviceId: toggling.id, active: false })}
       />
-    </section>
+    </div>
   )
 }

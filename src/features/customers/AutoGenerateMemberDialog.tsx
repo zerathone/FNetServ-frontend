@@ -15,6 +15,7 @@ import {
 import { pushToast } from '../../store/toast'
 import { CredentialOutputDialog } from '../printers/CredentialOutputDialog'
 import type { MemberCredential } from '../printers/credentialPrintModel'
+import { normalizeAccountName } from './customerProfileModel'
 import './customers.css'
 
 type Props = {
@@ -41,10 +42,11 @@ export function AutoGenerateMemberDialog({ open, onClose }: Props) {
     enabled: open,
   })
   const groups = useMemo(
-    () => (groupsQuery.data ?? []).filter((group) => group.typeCode === 2 && group.active),
+    // Không lọc Active: cột này không có nghĩa "ngừng hoạt động" (nhóm hệ thống "Hội viên" id 2 vẫn Active=0), xem CreateUserDialog.
+    () => (groupsQuery.data ?? []).filter((group) => group.typeCode === 2),
     [groupsQuery.data],
   )
-  const selectedGroupId = userGroupId || groups[0]?.id || 0
+  const selectedGroupId = userGroupId || groups.find((group) => group.id === 2)?.id || groups[0]?.id || 0
   const count = endNum - startNum + 1
   const prefixInvalid = !prefix.trim() || prefix.trim().length > 20 || /['"\\]/.test(prefix)
   const invalid = prefixInvalid || startNum < 0 || endNum > 999 || startNum > endNum ||
@@ -127,7 +129,7 @@ export function AutoGenerateMemberDialog({ open, onClose }: Props) {
           <div className="member-generate-form">
             <label className="ds-field">
               <span className="ds-field__label">Tiền tố tài khoản</span>
-              <input className="ds-input" maxLength={20} value={prefix} onChange={(event) => setPrefix(event.target.value)} />
+              <input className="ds-input" maxLength={20} value={prefix} onChange={(event) => setPrefix(normalizeAccountName(event.target.value))} />
               {prefixInvalid ? <span className="ds-field__error">Bắt buộc, tối đa 20 ký tự và không chứa dấu nháy hoặc dấu gạch chéo.</span> : null}
             </label>
             <label className="ds-field">

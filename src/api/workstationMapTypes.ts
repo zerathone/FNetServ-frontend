@@ -27,6 +27,7 @@ export const MAP_DECOR_TYPES = [
   'console',
   'sofa',
   'fire_extinguisher',
+  'potted_plant',
 ] as const
 
 export type MapDecorType = (typeof MAP_DECOR_TYPES)[number]
@@ -39,7 +40,7 @@ export const MAP_LABEL_FONTS = ['default', 'arial', 'tahoma', 'segoe', 'times', 
 export type MapLabelFont = (typeof MAP_LABEL_FONTS)[number]
 
 /** Giới hạn của nhãn — khớp server (core/ws_map_layout.h: kMaxLabelChars / kLabelSizeMin / kLabelSizeMax). */
-export const MAP_LABEL_LIMITS = { maxChars: 60, sizeMin: 8, sizeMax: 48 } as const
+export const MAP_LABEL_LIMITS = { maxChars: 60, sizeMin: 8, sizeMax: 48, rotMax: 359 } as const
 
 export type MapPcItem = { t: 'pc'; host: string; c: number; r: number }
 export type MapDecorItem = { t: MapDecorType; c: number; r: number }
@@ -48,6 +49,7 @@ export type MapDecorItem = { t: MapDecorType; c: number; r: number }
  *   - `color`: '#rrggbb'; KHÔNG có = màu chữ theo giao diện sáng/tối.
  *   - `font`: thiếu = 'default' (phông của ứng dụng).
  *   - `size`: cỡ chữ (px) ở mức zoom 100% của trình chỉnh sửa; co giãn theo ô khi zoom / ở màn thu ngân.
+ *   - `rot`: góc xoay (độ, 0–359, theo chiều kim đồng hồ, quanh tâm ô); thiếu = 0 (nằm ngang).
  */
 export type MapLabelItem = {
   t: 'label'
@@ -57,8 +59,22 @@ export type MapLabelItem = {
   color?: string
   font?: MapLabelFont
   size?: number
+  rot?: number
 }
 export type MapItem = MapPcItem | MapDecorItem | MapLabelItem
+
+/** Kiểu nét của khung hình — đồng bộ với `ShapeLines()` ở core/ws_map_layout.h. */
+export const MAP_SHAPE_LINES = ['solid', 'dashed'] as const
+export type MapShapeLine = (typeof MAP_SHAPE_LINES)[number]
+
+/** Số khung tối đa trên một sơ đồ — khớp server (core/ws_map_layout.h: kMaxShapes). */
+export const MAP_SHAPE_LIMITS = { max: 200 } as const
+
+/**
+ * Khung chữ nhật / vuông (task ws-map-rect). Nằm ở LỚP RIÊNG chồng lên lưới: KHÔNG chiếm ô, nên có thể bao quanh cả một khu máy.
+ * (c1,r1) là ô góc trên-trái, (c2,r2) là ô góc dưới-phải, tính cả hai ô đầu cuối (c1 ≤ c2, r1 ≤ r2). Vuông = chiều rộng bằng chiều cao.
+ */
+export type MapRectShape = { k: 'rect'; c1: number; r1: number; c2: number; r2: number; line: MapShapeLine }
 
 /**
  * Thiết lập của sơ đồ, gom theo NHÓM (mỗi nhóm là một object) để thêm thuộc tính mới không phải đổi cấu trúc cũ:
@@ -83,6 +99,8 @@ export type MapLayout = {
   items: MapItem[]
   /** Server cũ / bố cục cũ không có trường này ⇒ dùng mặc định (xem `resolveMapSettings`). */
   settings?: MapSettings
+  /** Khung chữ nhật / vuông (lớp chồng lên lưới). Thiếu = không có khung. Server cũ chưa biết trường này sẽ BỎ khi lưu. */
+  shapes?: MapRectShape[]
 }
 
 export type WorkstationMapResponse = {

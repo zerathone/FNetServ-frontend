@@ -214,7 +214,7 @@ export function CardWorkspace() {
   }
 
   return (
-    <section className="card-workspace">
+    <div className="page-fill card-workspace">
       <PageHeader
         eyebrow="Quản trị"
         title="Thẻ nạp"
@@ -237,7 +237,8 @@ export function CardWorkspace() {
         }
       />
 
-      <section className="card-date-filter" aria-label="Lọc theo ngày">
+      <section className="page-card card-page">
+      <div className="log-toolbar card-date-filter" role="search" aria-label="Lọc theo ngày">
         <div className="ds-input-group">
           <span className="ds-input-group-separator">Ngày</span>
           <Select
@@ -269,42 +270,13 @@ export function CardWorkspace() {
             }}
           />
         </div>
-      </section>
+      </div>
 
       {dateRangeActive && !dateRangeValid ? (
         <InlineAlert tone="danger">Ngày bắt đầu không được sau ngày kết thúc.</InlineAlert>
       ) : null}
 
-      {selectedIds.size > 0 ? (
-        <section className="card-selection" aria-label="Thao tác thẻ đã chọn">
-          <div>
-            <strong>{selectedIds.size} thẻ đã chọn</strong>
-            <span>
-              {lockableIds.length} có thể khóa · {deletableCount} có thể xóa theo
-              guard máy chủ
-            </span>
-          </div>
-          <div>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={lockableIds.length === 0}
-              onClick={() => setConfirmation('lock')}
-            >
-              Khóa thẻ chưa dùng
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              onClick={() => setConfirmation('delete')}
-            >
-              Xóa có điều kiện
-            </Button>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="card-panel" aria-label="Danh sách thẻ nạp">
+      <div className="log-table-card card-list" aria-label="Danh sách thẻ nạp">
         <div className="card-panel__header">
           <div className="card-panel__summary">
             <button
@@ -350,6 +322,7 @@ export function CardWorkspace() {
           </div>
         </div>
 
+        <div className="log-table-card__scroll">
         {cardsQuery.isLoading ? (
           <StateView title="Đang tải danh sách thẻ…" />
         ) : cardsQuery.isError ? (
@@ -468,6 +441,49 @@ export function CardWorkspace() {
             </table>
           </div>
         )}
+        </div>
+
+        {selectedIds.size > 0 ? (
+          <div className="card-selection" role="region" aria-label="Thao tác thẻ đã chọn">
+            <span className="card-selection__info">
+              <span className="selection-count">
+                <span className="selection-count__num">{selectedIds.size}</span>
+                Đã chọn
+              </span>
+              <button
+                type="button"
+                className="selection-clear"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                Bỏ chọn
+              </button>
+              <span
+                className="card-selection__hint"
+                title={`${lockableIds.length} thẻ có thể khóa · ${deletableCount} thẻ có thể xóa theo kiểm tra của máy chủ`}
+              >
+                {lockableIds.length} có thể khóa · {deletableCount} có thể xóa
+              </span>
+            </span>
+            <span className="card-selection__actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={lockableIds.length === 0}
+                onClick={() => setConfirmation('lock')}
+              >
+                Khóa thẻ chưa dùng
+              </Button>
+              <Button
+                type="button"
+                variant="danger-outline"
+                onClick={() => setConfirmation('delete')}
+              >
+                Xóa có điều kiện
+              </Button>
+            </span>
+          </div>
+        ) : null}
+      </div>
       </section>
 
       <BatchCreateVoucherDialog open={generateOpen} onClose={() => setGenerateOpen(false)} />
@@ -504,6 +520,6 @@ export function CardWorkspace() {
           kiện. Máy chủ sẽ kiểm tra lại và giữ nguyên mọi thẻ chưa dùng còn hạn.
         </InlineAlert>
       </ConfirmAction>
-    </section>
+    </div>
   )
 }

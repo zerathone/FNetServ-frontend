@@ -1,7 +1,25 @@
+/* Khung trang canh bằng khung view (cùng chuẩn .page-fill của Nhật ký hệ thống): trang không cuộn,
+   chỉ vùng danh sách (.customer-table-scroll) cuộn, tiêu đề cột dính trên cùng. Dùng chung cho
+   /users (CustomerWorkspace) và /users/legacy (UsersPage). */
 .customer-workspace {
   min-width: 0;
-  display: grid;
+  height: calc(100vh - 5.5rem);
+  display: flex;
+  flex-direction: column;
   gap: var(--page-gap);
+}
+
+:root[data-theme="classic"] .customer-workspace {
+  height: calc(100vh - 7.9rem);
+}
+
+.customer-workspace > * {
+  flex: none;
+}
+
+.customer-workspace > .customer-list-card {
+  flex: 1 1 0;
+  min-height: 12rem;
 }
 
 .customer-inspector-drawer {
@@ -58,6 +76,9 @@
 
 .customer-list-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
@@ -131,7 +152,10 @@
 }
 
 .customer-table-scroll {
-  overflow-x: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .customer-table {
@@ -146,6 +170,9 @@
 }
 
 .customer-table__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   min-height: var(--table-header-height);
   border-bottom: 1px solid var(--color-border-default);
   color: var(--color-text-muted);
@@ -1849,6 +1876,12 @@
   color: var(--color-text-muted);
 }
 
+/* Cột Ghi chú nằm cuối bên phải (đặt máy trước, dùng combo, đổi máy...). */
+.customer-history-dialog__table .customer-history-dialog__note {
+  min-width: 10rem;
+  color: var(--color-text-secondary);
+}
+
 .customer-history-dialog__table .is-number {
   text-align: right;
   white-space: nowrap;
@@ -1992,10 +2025,6 @@
 
   .customer-search {
     max-width: none;
-  }
-
-  .customer-list-card {
-    overflow-x: auto;
   }
 
   .customer-quick-amounts {

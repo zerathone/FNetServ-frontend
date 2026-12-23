@@ -12,8 +12,9 @@
 //   slow    như 1 nhưng mỗi request trễ 1,5 giây
 //
 // Danh sách máy đang chạy (/workstations/runtime) có biến RIÊNG vì trang Máy trạm dùng chung đường dẫn đó:
-//     VITE_WORKSTATIONS_MOCK=1   (cũng nhận empty | error | slow | icons)
+//     VITE_WORKSTATIONS_MOCK=1   (cũng nhận empty | error | slow | icons | occupied)
 //     icons = mỗi kiểu icon trạng thái máy một máy mẫu (xem khối "Kịch bản icons" bên dưới)
+//     occupied = nút "Máy đặt trước đang dùng": máy đang có người + đơn đã duyệt sắp tới giờ (xem khối "Kịch bản occupied")
 // Không bật biến này thì trang Đơn dịch vụ vẫn chạy nhưng không biết trạng thái máy (nút không bị khóa theo
 // máy, mất kịch bản PC-11). Bật thì trang Máy trạm cũng thấy 6 máy mẫu dưới đây.
 //
@@ -41,7 +42,8 @@ import type {
   PrintTargetsResponse,
   StaffOrderResponse,
 } from './orders'
-import type { BoardMachine, BoardResponse, BookedSlot } from './onlineBooking'
+import type { BoardMachine, BoardResponse, BookedSlot, Booking } from './onlineBooking'
+import { isoOffset } from './onlineBookingMock'
 import type { MapDecorType, MapItem, MapLayout } from './workstationMapTypes.ts'
 import type { PayRequestDryRunResponse, PayRequestResponse } from './payment'
 import type { ServiceItem } from './services'
@@ -820,6 +822,164 @@ function iconDemoBoard(): BoardResponse {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Kịch bản `VITE_WORKSTATIONS_MOCK=occupied` (nút "Máy đặt trước đang dùng" trên trang Máy trạm, user chốt 2026-12-23).
+// Cùng một bộ máy + đơn dùng cho CẢ trang Máy trạm lẫn trang Đặt máy trước (đừng bật kèm VITE_OB_MOCK — mock đó có
+// dữ liệu riêng, tên máy khác). Mốc báo = giờ bắt đầu − vào sớm (60') − 15' = 75 phút trước giờ bắt đầu.
+//
+//   BÁO (3 đơn ⇒ nút hiện số 3, bấm ra danh sách chọn):
+//     DMOCC01  PC-02 bắt đầu sau 30'  — vãng lai đang chơi, không biết giờ hết
+//     DMOCC02  PC-05 bắt đầu sau 45'  — admin đang dùng
+//     DMOCC06  PC-07 bắt đầu sau 35'  — hội viên minhthu còn 3 giờ
+//   KHÔNG BÁO (để thấy từng luật loại trừ):
+//     DMOCC03  ST-03 sau 50' — hội viên quocdat còn 20' ⇒ hết trước giờ bắt đầu, kịp trống
+//     DMOCC04  PC-03 sau 40' — chính chủ đơn (quocdat) đang ngồi
+//     DMOCC05  PC-09 sau 240' — chưa tới mốc báo (chỉ báo khi còn ≤ 75' tới giờ bắt đầu, tức sau ~165')
+//     DMOCC07  PC-11 sau 20' — máy đang tắt/trống
+//     DMOCC08  PC-02 sau 25' — đơn CHỜ DUYỆT (chưa duyệt thì chưa báo)
+// Bấm một đơn ⇒ sang /online-booking đã lọc đúng mã đơn. Dữ liệu tính theo giờ lúc gọi nên F5 để làm mới mốc.
+// ---------------------------------------------------------------------------------------------
+const OCC_EARLY_LOGIN_MIN = 60
+
+type OccSeed = {
+  id: number
+  code: string
+  member: { userId: number; username: string }
+  pc: string
+  startMin: number
+  hours: number
+  status: Booking['status']
+}
+
+const OCC_SEEDS: OccSeed[] = [
+  { id: 1, code: 'DMOCC01', member: { userId: 501, username: 'hoivien01' }, pc: 'PC-02', startMin: 30, hours: 2, status: 'confirmed' },
+  { id: 2, code: 'DMOCC02', member: { userId: 503, username: 'linhgamer' }, pc: 'PC-05', startMin: 45, hours: 1, status: 'confirmed' },
+  { id: 3, code: 'DMOCC03', member: { userId: 505, username: 'baotran' }, pc: 'ST-03', startMin: 50, hours: 1, status: 'confirmed' },
+  { id: 4, code: 'DMOCC04', member: { userId: 508, username: 'quocdat' }, pc: 'PC-03', startMin: 40, hours: 1, status: 'confirmed' },
+  { id: 5, code: 'DMOCC05', member: { userId: 506, username: 'minhkhoi' }, pc: 'PC-09', startMin: 240, hours: 2, status: 'confirmed' },
+  { id: 6, code: 'DMOCC06', member: { userId: 502, username: 'tuanpro' }, pc: 'PC-07', startMin: 35, hours: 1, status: 'confirmed' },
+  { id: 7, code: 'DMOCC07', member: { userId: 504, username: 'hoangnam' }, pc: 'PC-11', startMin: 20, hours: 1, status: 'confirmed' },
+  { id: 8, code: 'DMOCC08', member: { userId: 507, username: 'thuhang' }, pc: 'PC-02', startMin: 25, hours: 1, status: 'wait_approval' },
+]
+
+function occupiedBookings(): Booking[] {
+  const nowMs = Date.now()
+  return OCC_SEEDS.map((seed) => {
+    const fromMs = nowMs + seed.startMin * MIN
+    const pricePerHour = 7_000
+    return {
+      bookId: seed.id,
+      bookCode: seed.code,
+      zOid: `FZ-OCC-${String(seed.id).padStart(4, '0')}`,
+      channel: 'fzone',
+      member: seed.member,
+      pc: seed.pc,
+      machineGroup: 'Thường',
+      pcState: seed.pc === 'PC-11' ? 'off' : 'in_use',
+      from: isoOffset(fromMs),
+      to: isoOffset(fromMs + seed.hours * 60 * MIN),
+      minutes: seed.hours * 60,
+      pricePerHour,
+      fee: 2_000,
+      total: pricePerHour * seed.hours + 2_000,
+      status: seed.status,
+      failCode: null,
+      createdAt: isoOffset(nowMs - 30 * MIN),
+      approvalDeadline: seed.status === 'wait_approval' ? isoOffset(nowMs + 10 * MIN) : null,
+      loginAt: null,
+      createdBy: null,
+      approvedBy: seed.status === 'confirmed' ? { staffId: 3, name: 'Thu ngân Lan' } : null,
+      cancelledBy: null,
+      cancelReason: null,
+      payMethod: 'wallet',
+      confirmedAt: seed.status === 'confirmed' ? isoOffset(nowMs - 25 * MIN) : null,
+      cancelledAt: null,
+      updatedAt: isoOffset(nowMs - 25 * MIN),
+    }
+  })
+}
+
+function workstationsOccupiedDemo(): WorkstationsRuntimeSnapshot {
+  const remaining = (machine: WorkstationRuntime, seconds: number): WorkstationRuntime => ({
+    ...machine,
+    session: machine.session ? { ...machine.session, remainingSeconds: seconds } : null,
+  })
+  return {
+    serverTimeMs: Date.now(),
+    items: [
+      station('PC-02', 3, { userId: 9001, userName: null, userGroupType: 1 }, 2), // vãng lai trả sau
+      station('PC-03', 3, { userId: 508, userName: 'quocdat', userGroupType: 2 }, 3), // chính chủ DMOCC04
+      station('PC-05', 3, { userId: 0, userName: 'Quản lý', userGroupType: 0 }, 5), // admin
+      remaining(station('PC-07', 3, { userId: 611, userName: 'minhthu', userGroupType: 2 }, 7), 3 * 3600),
+      station('PC-09', 3, { userId: 702, userName: 'hoanglong', userGroupType: 2 }, 9),
+      station('PC-11', 1, { userId: 0, userName: null, userGroupType: 0 }, 11),
+      remaining(station('ST-03', 3, { userId: 508, userName: 'quocdat', userGroupType: 2 }, 13, 3), 20 * 60),
+    ],
+  }
+}
+
+function occupiedBoard(): BoardResponse {
+  const nowMs = Date.now()
+  const bookings = occupiedBookings()
+  const machine = (pc: string): BoardMachine => ({
+    pc,
+    machineGroupId: 1,
+    machineGroup: 'Thường',
+    pcState: pc === 'PC-11' ? 'off' : 'in_use',
+    bookedSlots: bookings
+      .filter((b) => b.pc === pc && (b.status === 'confirmed' || b.status === 'wait_approval'))
+      .map(
+        (b): BookedSlot => ({
+          from: b.from,
+          to: b.to,
+          source: 'online',
+          state: b.status === 'confirmed' ? 'confirmed' : 'wait_approval',
+        }),
+      ),
+    bookableNow: null,
+    available: false,
+    prices: [],
+  })
+  return {
+    serverTime: new Date(nowMs).toISOString(),
+    enabled: true,
+    fee: 2_000,
+    maxHours: 5,
+    minHours: 1,
+    minLeadMin: 15,
+    maxAheadMin: 4320,
+    requireOffWithinMin: 0,
+    lateHoldMin: 15,
+    lockWindowMin: 180,
+    earlyLoginMin: OCC_EARLY_LOGIN_MIN,
+    slotBufferMin: 0,
+    horizon: { from: new Date(nowMs).toISOString(), to: new Date(nowMs + 360 * MIN).toISOString() },
+    machines: ['PC-02', 'PC-03', 'PC-05', 'PC-07', 'PC-09', 'PC-11', 'ST-03'].map(machine),
+  }
+}
+
+/** Lọc/phân trang giống server cho GET /onlinebook/list — đủ cho trang Đặt máy trước nhảy tới đúng đơn. */
+function occupiedBookingList(query: URLSearchParams): { total: number; items: Booking[] } {
+  let items = occupiedBookings()
+  const date = query.get('date')
+  const fromDate = query.get('fromDate')
+  const toDate = query.get('toDate')
+  const status = query.get('status')
+  const pc = query.get('pc')
+  const channel = query.get('channel')
+  const q = query.get('q')?.trim().toLowerCase()
+  if (date) items = items.filter((b) => b.from.slice(0, 10) === date)
+  if (fromDate) items = items.filter((b) => b.from.slice(0, 10) >= fromDate)
+  if (toDate) items = items.filter((b) => b.from.slice(0, 10) <= toDate)
+  if (status) items = items.filter((b) => b.status === status)
+  if (pc) items = items.filter((b) => b.pc === pc)
+  if (channel) items = items.filter((b) => b.channel === channel)
+  if (q) items = items.filter((b) => b.bookCode.toLowerCase().includes(q) || b.member.username.toLowerCase().includes(q))
+  const offset = Number(query.get('offset')) || 0
+  const limit = Number(query.get('limit')) || 20
+  return { total: items.length, items: items.slice(offset, offset + limit) }
+}
+
 // Danh sách máy: bật riêng bằng VITE_WORKSTATIONS_MOCK để không lẫn dữ liệu giả vào trang Máy trạm
 // (trang đó dùng chung đường dẫn này).
 const workstationHandlers: Record<string, Handler> = {
@@ -831,7 +991,15 @@ const workstationHandlers: Record<string, Handler> = {
       ? { serverTimeMs: Date.now(), items: [] }
       : mode === 'icons'
         ? workstationsIconDemo()
-        : workstations(),
+        : mode === 'occupied'
+          ? workstationsOccupiedDemo()
+          : workstations(),
+}
+
+// Endpoint chỉ mock ở kịch bản `occupied` — mode khác để đi ra server thật.
+const occupiedModeHandlers: Record<string, Handler> = {
+  'GET /onlinebook/board': () => occupiedBoard(),
+  'GET /onlinebook/list': (_b, query) => occupiedBookingList(query),
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -895,7 +1063,12 @@ export async function mockOrdersRequest(
   const key = `${method} ${url.pathname}`
   const ordersHandler = modes.orders ? handlers[key] : undefined
   const stationHandler = modes.workstations
-    ? (workstationHandlers[key] ?? (modes.workstations === 'icons' ? iconModeHandlers[key] : undefined))
+    ? (workstationHandlers[key] ??
+      (modes.workstations === 'icons'
+        ? iconModeHandlers[key]
+        : modes.workstations === 'occupied'
+          ? occupiedModeHandlers[key]
+          : undefined))
     : undefined
   const handler = ordersHandler ?? stationHandler
   const mode = ordersHandler ? modes.orders : modes.workstations

@@ -1,7 +1,25 @@
+/* Khung trang chuẩn .page-fill (App.css): một .page-card gom tab + tìm kiếm + danh sách, chỉ vùng danh sách cuộn. */
 .app-policy-workspace {
   min-width: 0;
-  display: grid;
-  gap: var(--page-gap);
+}
+
+.app-policy-page {
+  min-width: 0;
+}
+
+.app-policy-page > .app-policy-tabs,
+.app-policy-page > .log-toolbar {
+  flex: none;
+}
+
+.app-policy-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.app-policy-search {
+  flex: 1 1 18rem;
+  max-width: 30rem;
 }
 
 .app-policy-workspace code {
@@ -11,6 +29,7 @@
 .app-policy-tabs {
   display: flex;
   gap: var(--space-1);
+  margin-bottom: var(--page-gap);
   border-bottom: 1px solid var(--color-border-default);
 }
 
@@ -33,54 +52,9 @@
   color: var(--color-action-primary);
 }
 
-.app-policy-toolbar {
-  display: grid;
-  grid-template-columns: minmax(18rem, 30rem) 1fr;
-  align-items: end;
-  gap: var(--space-4);
-}
-
-.app-policy-toolbar > div {
-  display: grid;
-  justify-items: end;
-  gap: var(--space-1);
-}
-
-.app-policy-toolbar > div > span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.app-policy-toolbar > div > div {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.app-policy-panel {
-  min-height: 24rem;
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
-}
-
-.app-policy-panel > .ds-list-toolbar {
-  padding-left: 0;
-  padding-right: 0;
-}
-
+/* Vùng cuộn là .log-table-card__scroll; wrap này không tự cuộn để tiêu đề cột dính được. */
 .app-policy-table-wrap {
   min-width: 0;
-  overflow-x: auto;
-}
-
-/* Header bảng liền ngay dưới đường kẻ của toolbar (bù gap của panel). */
-.app-policy-panel > .ds-list-toolbar + .app-policy-table-wrap {
-  margin-top: calc(var(--space-3) * -1);
 }
 
 .app-policy-table {
@@ -91,6 +65,10 @@
 
 /* Đồng bộ với .data-table th (App.css) — dùng token header bảng dùng chung (--table-header-*). */
 .app-policy-table th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-surface-default);
   padding: var(--table-header-padding-y) var(--table-cell-padding-x);
   border-bottom: 1px solid var(--color-surface-hover);
   color: var(--color-text-muted);
@@ -212,13 +190,12 @@
 }
 
 @media (max-width: 700px) {
-  .app-policy-toolbar,
   .app-policy-form fieldset {
     grid-template-columns: 1fr;
   }
 
-  .app-policy-toolbar > div {
-    justify-items: start;
+  .app-policy-search {
+    max-width: none;
   }
 }
 

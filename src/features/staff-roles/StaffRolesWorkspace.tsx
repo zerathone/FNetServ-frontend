@@ -28,7 +28,7 @@ export function StaffRolesWorkspace() {
   const disabled = isRolesDisabled(rolesQuery.error)
 
   return (
-    <section className="staff-roles">
+    <div className="page-fill staff-roles">
       <PageHeader
         eyebrow="Quản trị"
         title="Vai trò nhân viên"
@@ -40,7 +40,7 @@ export function StaffRolesWorkspace() {
           description="Máy chủ chưa bật tính năng vai trò nhân viên. Vẫn phân quyền từng nhân viên được ở trang Phân quyền nhân viên."
         />
       ) : (
-        <>
+        <section className="page-card staff-roles__page">
           <Segmented<Tab>
             ariaLabel="Chức năng vai trò nhân viên"
             value={tab}
@@ -48,8 +48,8 @@ export function StaffRolesWorkspace() {
             onChange={(next) => setParams(next === 'roles' ? {} : { tab: 'staff' }, { replace: true })}
           />
           {tab === 'roles' ? <RolesTab /> : <StaffTab />}
-        </>
+        </section>
       )}
-    </section>
+    </div>
   )
 }

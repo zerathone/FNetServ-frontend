@@ -25,6 +25,7 @@ import {
   toUpdateBody,
   validateNewPassword,
   validateUsername,
+  normalizeAccountName,
 } from './customerProfileModel'
 import { isRbacDenied } from './userAdminModel'
 
@@ -226,7 +227,7 @@ function AccountDialogBody({
                     readOnly={!usernameUnlocked}
                     disabled={!usernameUnlocked || mutation.isPending}
                     value={username}
-                    onChange={(event) => setUsername(event.target.value)}
+                    onChange={(event) => setUsername(normalizeAccountName(event.target.value))}
                   />
                   {!usernameUnlocked ? (
                     <button

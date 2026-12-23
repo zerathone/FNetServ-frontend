@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAP_DECOR_TYPES, MAP_LABEL_LIMITS } from '../src/api/workstationMapTypes.ts'
+import { MAP_DECOR_TYPES, MAP_LABEL_LIMITS, MAP_SHAPE_LIMITS } from '../src/api/workstationMapTypes.ts'
 import {
   DECOR_DEFS,
   DEFAULT_LABEL_TEXT,
@@ -11,6 +11,7 @@ import {
   updateLabelAt,
   MAP_LIMITS,
   autoPlace,
+  addRect,
   emptyLayout,
   groupUnplaced,
   isCashierMapEnabled,
@@ -24,11 +25,17 @@ import {
   placeHosts,
   placeItem,
   placedHosts,
+  rectFromCorners,
+  rectSize,
   removeAt,
+  removeRectAt,
   resizeLayout,
+  resizeRectAt,
   resolveMapSettings,
   serializeLayout,
+  setRectLine,
   settingsOf,
+  shapesOf,
   unplacedHosts,
   updateSettings,
   wallPieceArms,
@@ -332,6 +339,24 @@ test('label: newLabel mac dinh, dat / doi cho giu nguyen thuoc tinh', () => {
   assert.deepEqual(itemAt(layout, 3, 1), { t: 'label', c: 3, r: 1, text: 'Khu VIP', color: '#dc2626', font: 'arial', size: 20 })
 })
 
+test('label: rot xoay, quan vong, 0 thi khong luu, round-trip qua serialize/parse', () => {
+  const base = placeItem(emptyLayout(4, 4), newLabel(0, 0))
+  const turned = updateLabelAt(base, 0, 0, { rot: 90 })
+  assert.equal((itemAt(turned, 0, 0) as { rot?: number }).rot, 90)
+  assert.equal((itemAt(updateLabelAt(turned, 0, 0, { rot: 450 }), 0, 0) as { rot?: number }).rot, 90)
+  assert.equal((itemAt(updateLabelAt(turned, 0, 0, { rot: -90 }), 0, 0) as { rot?: number }).rot, 270)
+  assert.equal(updateLabelAt(turned, 0, 0, { rot: 90 }), turned)
+  const flat = updateLabelAt(turned, 0, 0, { rot: 360 })
+  assert.equal('rot' in (itemAt(flat, 0, 0) ?? {}), false)
+  assert.equal(layoutsEqual(base, flat), true)
+  assert.equal(layoutsEqual(base, turned), false)
+  assert.equal(MAP_LABEL_LIMITS.rotMax, 359)
+  const back = parseLayout(JSON.parse(serializeLayout(turned)))
+  assert.ok(back)
+  assert.equal((itemAt(back, 0, 0) as { rot?: number }).rot, 90)
+  assert.equal(serializeLayout(flat).includes('rot'), false)
+})
+
 test('label: updateLabelAt lam sach / kep gia tri, khong doi gi thi tra ban cu', () => {
   const base = placeItem(placeItem(emptyLayout(3, 1), newLabel(0, 0)), { t: 'sofa', c: 1, r: 0 })
   const next = updateLabelAt(base, 0, 0, { text: 'a\nb\tc' + 'x'.repeat(100), size: 99, font: 'comic' as never })
@@ -392,4 +417,111 @@ test('label: parseLayout / file doc phong thu, round-trip qua serializeLayout', 
   const exported = parseLayoutFile(serializeLayout(typing))
   assert.ok(exported.ok)
   assert.equal((itemAt(exported.layout, 0, 0) as { text: string }).text, DEFAULT_LABEL_TEXT)
+})
+
+// ---- khung chu nhat / vuong (task ws-map-rect) ----
+
+test('rectFromCorners chuan hoa hai o doi goc (keo nguoc van dung) va rectSize', () => {
+  const rect = rectFromCorners({ c: 5, r: 4 }, { c: 2, r: 1 }, 'dashed')
+  assert.deepEqual(rect, { k: 'rect', c1: 2, r1: 1, c2: 5, r2: 4, line: 'dashed' })
+  assert.deepEqual(rectSize(rect), { w: 4, h: 4 }) // vuong
+  assert.deepEqual(rectSize(rectFromCorners({ c: 0, r: 0 }, { c: 0, r: 0 })), { w: 1, h: 1 })
+  assert.equal(rectFromCorners({ c: 0, r: 0 }, { c: 1, r: 1 }).line, 'solid')
+})
+
+test('addRect: dat khung, khung khong chiem o, ngoai luoi / qua gioi han bi tu choi', () => {
+  const base = placeItem(emptyLayout(10, 6), { t: 'pc', host: 'PC-1', c: 2, r: 2 })
+  const next = addRect(base, rectFromCorners({ c: 1, r: 1 }, { c: 4, r: 3 }))
+  assert.equal(shapesOf(next).length, 1)
+  assert.ok(itemAt(next, 2, 2)) // may ben trong van con, o van dung duoc
+  assert.ok(placeItem(next, { t: 'sofa', c: 3, r: 2 }) !== next) // dat tiep vao o duoi khung van duoc
+  assert.equal(addRect(base, rectFromCorners({ c: 8, r: 1 }, { c: 10, r: 3 })), base) // c2 = 10 ngoai luoi 10 cot
+  let full = emptyLayout(10, 6)
+  for (let i = 0; i < MAP_SHAPE_LIMITS.max; i += 1) full = addRect(full, rectFromCorners({ c: 0, r: 0 }, { c: 1, r: 1 }))
+  assert.equal(shapesOf(full).length, MAP_SHAPE_LIMITS.max)
+  assert.equal(addRect(full, rectFromCorners({ c: 0, r: 0 }, { c: 1, r: 1 })), full)
+  assert.deepEqual(shapesOf(emptyLayout()), []) // bo cuc cu khong co khung
+})
+
+test('resizeRectAt keo goc doi cuc, giu kieu net; setRectLine; removeRectAt bo han truong khi het khung', () => {
+  const one = addRect(emptyLayout(10, 6), rectFromCorners({ c: 2, r: 1 }, { c: 4, r: 3 }, 'dashed'))
+  // keo goc tren-trai ra (1,0) voi goc duoi-phai (4,3) dung yen
+  const grown = resizeRectAt(one, 0, { c: 4, r: 3 }, { c: 1, r: 0 })
+  assert.deepEqual(shapesOf(grown)[0], { k: 'rect', c1: 1, r1: 0, c2: 4, r2: 3, line: 'dashed' })
+  // keo qua goc doi dien => lat khung nhung van hop le
+  const flipped = resizeRectAt(one, 0, { c: 2, r: 1 }, { c: 0, r: 0 })
+  assert.deepEqual(shapesOf(flipped)[0], { k: 'rect', c1: 0, r1: 0, c2: 2, r2: 1, line: 'dashed' })
+  assert.equal(resizeRectAt(one, 0, { c: 2, r: 1 }, { c: 4, r: 3 }), one) // khong doi gi => nguyen ban cu
+  assert.equal(resizeRectAt(one, 0, { c: 2, r: 1 }, { c: 12, r: 3 }), one) // ngoai luoi
+  assert.equal(resizeRectAt(one, 5, { c: 2, r: 1 }, { c: 3, r: 3 }), one) // chi so khong co
+  const solid = setRectLine(one, 0, 'solid')
+  assert.equal(shapesOf(solid)[0].line, 'solid')
+  assert.equal(setRectLine(solid, 0, 'solid'), solid)
+  assert.equal(setRectLine(solid, 3, 'dashed'), solid)
+  const two = addRect(one, rectFromCorners({ c: 0, r: 0 }, { c: 0, r: 0 }))
+  assert.equal(shapesOf(removeRectAt(two, 0)).length, 1)
+  const none = removeRectAt(one, 0)
+  assert.equal('shapes' in none, false)
+  assert.equal(removeRectAt(one, 9), one)
+})
+
+test('khung giu minimumSize / resizeLayout: khong thu nho luoi lam mat khung', () => {
+  const layout = addRect(emptyLayout(10, 6), rectFromCorners({ c: 1, r: 1 }, { c: 7, r: 4 }))
+  assert.deepEqual(minimumSize(layout), { cols: 8, rows: 5 })
+  const shrunk = resizeLayout(layout, 3, 2)
+  assert.equal(shrunk.cols, 8)
+  assert.equal(shrunk.rows, 5)
+})
+
+test('layoutsEqual nhan ra khac nhau o khung; thieu shapes == shapes rong', () => {
+  const plain = emptyLayout(10, 6)
+  const withRect = addRect(plain, rectFromCorners({ c: 1, r: 1 }, { c: 3, r: 3 }))
+  assert.equal(layoutsEqual(plain, withRect), false)
+  assert.equal(layoutsEqual(withRect, addRect(plain, rectFromCorners({ c: 3, r: 3 }, { c: 1, r: 1 }))), true)
+  assert.equal(layoutsEqual(withRect, setRectLine(withRect, 0, 'dashed')), false)
+  assert.equal(layoutsEqual(plain, { ...plain, shapes: [] }), true)
+})
+
+test('parseLayout doc khung phong thu: bo khung sai, dao goc nguoc, kieu net la => solid', () => {
+  const parsed = parseLayout({
+    v: 1,
+    cols: 6,
+    rows: 4,
+    items: [],
+    shapes: [
+      { k: 'rect', c1: 1, r1: 1, c2: 3, r2: 2, line: 'dashed' },
+      { k: 'rect', c1: 4, r1: 3, c2: 2, r2: 0 }, // goc nguoc => dao lai, thieu line => solid
+      { k: 'rect', c1: 0, r1: 0, c2: 6, r2: 1 }, // ngoai luoi
+      { k: 'rect', c1: 0.5, r1: 0, c2: 1, r2: 1 }, // khong nguyen
+      { k: 'circle', c1: 0, r1: 0, c2: 1, r2: 1 }, // kieu la
+      { k: 'rect', c1: 0, r1: 0, c2: 1, r2: 1, line: 'dotted' }, // net la => solid
+      'rac',
+      null,
+    ],
+  })
+  assert.ok(parsed)
+  assert.deepEqual(shapesOf(parsed), [
+    { k: 'rect', c1: 1, r1: 1, c2: 3, r2: 2, line: 'dashed' },
+    { k: 'rect', c1: 2, r1: 0, c2: 4, r2: 3, line: 'solid' },
+    { k: 'rect', c1: 0, r1: 0, c2: 1, r2: 1, line: 'solid' },
+  ])
+  assert.deepEqual(shapesOf(parseLayout({ v: 1, cols: 2, rows: 2, items: [], shapes: 'x' })!), [])
+})
+
+test('serializeLayout / parseLayoutFile khu hoi khung; khong khung thi khong co truong shapes', () => {
+  const layout = addRect(
+    placeItem(emptyLayout(8, 5), { t: 'pc', host: 'A', c: 0, r: 0 }),
+    rectFromCorners({ c: 1, r: 1 }, { c: 4, r: 3 }, 'dashed'),
+  )
+  const text = serializeLayout(layout)
+  assert.ok(text.includes('"shapes"'))
+  const file = parseLayoutFile(text)
+  assert.ok(file.ok)
+  assert.equal(file.skipped, 0)
+  assert.equal(layoutsEqual(file.layout, layout), true)
+  assert.equal(serializeLayout(emptyLayout(8, 5)).includes('shapes'), false)
+  // khung sai trong file duoc dem vao skipped
+  const bad = parseLayoutFile(JSON.stringify({ v: 1, cols: 3, rows: 3, items: [], shapes: [{ k: 'rect', c1: 0, r1: 0, c2: 9, r2: 9 }] }))
+  assert.ok(bad.ok)
+  assert.equal(bad.skipped, 1)
 })

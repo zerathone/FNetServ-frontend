@@ -1,7 +1,24 @@
+/* Khung chuẩn như Nhật ký hệ thống: .page-fill canh bằng khung view, một .page-card gom tổng quan + bộ lọc +
+   danh sách; chỉ vùng danh sách đơn cuộn. (.order-panel / .order-list-region còn được ComboPendingPanel dùng
+   nên mọi chỉnh sửa theo khung nằm dưới .order-list-card / .order-page.) */
 .order-workspace {
   min-width: 0;
-  display: grid;
+}
+
+.order-page {
   gap: var(--page-gap);
+  min-width: 0;
+  /* Màn hình quá thấp: cả khung cuộn thay vì đè lên danh sách. */
+  overflow: auto;
+}
+
+.order-page > * {
+  flex: none;
+}
+
+.order-page > .order-list-card {
+  flex: 1 1 0;
+  min-height: 14rem;
 }
 
 /* Parity .ws-summary (WorkstationWorkspace): 1 card "tổng + breakdown theo dot màu".
@@ -719,34 +736,86 @@
   padding-right: var(--space-1);
 }
 
-.order-selection,
 .order-select-all {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-
-.order-selection {
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid color-mix(in srgb, var(--color-action-primary) 28%, transparent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-action-primary) 7%, var(--color-surface-default));
-}
-
-.order-selection > div {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.order-select-all {
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+}
+
+/* "k / N đơn đã chọn": số đậm như thanh chọn của Kho. */
+.order-select-all__count {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+}
+
+.order-select-all__count strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nút Hủy + Bỏ chọn nằm cùng hàng với ô chọn tất cả. */
+.order-selection__info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  white-space: nowrap;
 }
 
 .order-list {
   display: grid;
   gap: var(--space-1);
+}
+
+/* Khung danh sách đơn: tiêu đề + thanh phân trang/chọn tất cả cố định trên, vùng đơn cuộn, thanh thao tác ở chân. */
+.order-list-card {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.order-list-card > .order-panel__heading {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.order-list-card__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.order-list-card__bar .ds-list-pagination {
+  padding: 0;
+}
+
+.order-list-card .order-list-region {
+  max-height: none;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Hàng chọn tất cả: ô tick thẳng cột với ô tick của từng thẻ (lề vùng cuộn + viền + đệm thẻ), phân trang đẩy sang phải. */
+.order-list-card__bar--select {
+  flex-wrap: nowrap;
+  padding-left: calc(var(--space-3) * 2 + 1px);
+}
+
+.order-list-card__bar--select .ds-list-pagination {
+  margin-left: auto;
+}
+
+/* Thẻ đang được tick: nền nhạt như dòng đã chọn của bảng Kho. */
+.order-card.is-selected {
+  border-color: color-mix(in srgb, var(--color-action-primary) 35%, var(--color-border-default));
+  background: color-mix(in srgb, var(--color-action-primary) 7%, var(--color-surface-default));
 }
 
 .order-card {

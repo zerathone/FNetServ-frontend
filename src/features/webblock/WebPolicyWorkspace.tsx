@@ -17,7 +17,9 @@ import {
   Dialog,
   InlineAlert,
   ListPagination,
+  ListToolbar,
   PageHeader,
+  RefreshButton,
   Select,
   StateView,
   StatusBadge,
@@ -178,7 +180,7 @@ export function WebPolicyWorkspace() {
   }
 
   return (
-    <section className="web-policy-workspace">
+    <div className="page-fill web-policy-workspace">
       <PageHeader
         eyebrow="Quản trị máy trạm"
         title="Khống chế website"
@@ -211,13 +213,18 @@ export function WebPolicyWorkspace() {
         }
       />
 
+      {/* Một khung duy nhất (cùng chuẩn Nhật ký hệ thống): bộ lọc + danh sách; chỉ vùng danh sách cuộn. */}
+      <section className="page-card web-policy-page">
       {pendingApply ? (
-        <InlineAlert tone="warning">
-          Thay đổi đã lưu và file chia sẻ đang được tạo lại, nhưng máy trạm chưa
-          nhận cấu hình mới. ADMIN cần bấm <strong>Áp dụng thay đổi</strong>.
-        </InlineAlert>
+        <div className="web-policy-notices">
+          <InlineAlert tone="warning">
+            Thay đổi đã lưu và file chia sẻ đang được tạo lại, nhưng máy trạm chưa
+            nhận cấu hình mới. ADMIN cần bấm <strong>Áp dụng thay đổi</strong>.
+          </InlineAlert>
+        </div>
       ) : null}
 
+      <div className="log-toolbar" role="search">
       <form className="web-policy-filters" onSubmit={applyFilters}>
         <label className="ds-field">
           <span className="ds-visually-hidden">Tìm kiếm website</span>
@@ -253,31 +260,29 @@ export function WebPolicyWorkspace() {
           </div>
         </label>
       </form>
+      </div>
 
-      <section className="web-policy-panel">
-        <header>
-          <div>
-            <strong>{new Intl.NumberFormat('vi-VN').format(total)} website</strong>
-          </div>
-          <div>
-            <Button
-              type="button"
-              variant="ghost"
-              loading={listQuery.isFetching}
-              onClick={() => void listQuery.refetch()}
-            >
-              Làm mới
-            </Button>
-            <ListPagination
-              page={page}
-              totalPages={totalPages}
-              canNext={page < totalPages - 1}
-              onPrevious={() => setPage((current) => Math.max(0, current - 1))}
-              onNext={() => setPage((current) => current + 1)}
-            />
-          </div>
-        </header>
+      <div className="log-table-card web-policy-list">
+        <ListToolbar
+          count={<>Tổng <strong>{new Intl.NumberFormat('vi-VN').format(total)}</strong> website</>}
+          actions={
+            <>
+              <RefreshButton
+                loading={listQuery.isFetching}
+                onClick={() => void listQuery.refetch()}
+              />
+              <ListPagination
+                page={page}
+                totalPages={totalPages}
+                canNext={page < totalPages - 1}
+                onPrevious={() => setPage((current) => Math.max(0, current - 1))}
+                onNext={() => setPage((current) => current + 1)}
+              />
+            </>
+          }
+        />
 
+        <div className="log-table-card__scroll">
         {listQuery.isLoading ? (
           <StateView title="Đang tải danh sách website…" />
         ) : listQuery.isError ? (
@@ -372,7 +377,8 @@ export function WebPolicyWorkspace() {
             </table>
           </div>
         )}
-
+        </div>
+      </div>
       </section>
 
       <Dialog
@@ -493,6 +499,6 @@ export function WebPolicyWorkspace() {
           cơ chế đồng bộ khi kết nối lại.
         </InlineAlert>
       </ConfirmAction>
-    </section>
+    </div>
   )
 }

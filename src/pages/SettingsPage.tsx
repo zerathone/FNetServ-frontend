@@ -46,6 +46,7 @@ import {
 import { parseSettingsSection, SETTINGS_SECTIONS, type SettingsSection } from '../features/settings/settingsCatalog'
 import { forbiddenText, isForbiddenError } from '../api/client'
 import { NoRightNotice } from '../components/NoRight'
+import { normalizeAccountName } from '../features/customers/customerProfileModel'
 import { GatedBlock, LockBadge, LockedFeature } from '../shell/manage/LockedFeature'
 import { gateOf, LOCKED_HINT } from '../shell/manage/manageShellPolicy'
 import { ChatSettingsSection } from '../features/chat/ChatSettingsSection'
@@ -803,7 +804,7 @@ export function SettingsPage() {
                       </label>
                       <label className="ds-field">
                         <span className="ds-field__label">Tên đăng nhập mới</span>
-                        <input className="ds-input" value={newAdminUsername} maxLength={32} required onChange={(event) => setNewAdminUsername(event.target.value.toUpperCase())} />
+                        <input className="ds-input" value={newAdminUsername} maxLength={32} required onChange={(event) => setNewAdminUsername(normalizeAccountName(event.target.value))} />
                       </label>
                       <div className="settings-grid settings-grid--2">
                         <label className="ds-field">
@@ -832,7 +833,7 @@ export function SettingsPage() {
                     <div className="settings-grid">
                       <label className="ds-field">
                         <span className="ds-field__label">Tên ADMIN máy trạm mới</span>
-                        <input className="ds-input" value={wsAdminUsername} maxLength={32} required onChange={(event) => setWsAdminUsername(event.target.value.toUpperCase())} />
+                        <input className="ds-input" value={wsAdminUsername} maxLength={32} required onChange={(event) => setWsAdminUsername(normalizeAccountName(event.target.value))} />
                       </label>
                       <div className="settings-grid settings-grid--2">
                         <label className="ds-field">

@@ -360,13 +360,13 @@ const PROFILES: Profile[] = [
 ]
 
 // ----- 20 máy thêm (PC-101…PC-120) đang ở foreground / toàn màn hình, để thanh thống kê có khối "Top app" -----
-// Ngưỡng hiển thị: app phải có > 5 máy (ở foreground, máy ONLINE, dữ liệu còn hạn). Đếm kèm 2 máy valorant của 16 máy mẫu
+// Ngưỡng hiển thị: app phải có > 3 máy (ở foreground, máy ONLINE, dữ liệu còn hạn). Đếm kèm 2 máy valorant của 16 máy mẫu
 // (PC-03, PC-14; PC-05 đã tắt, PC-08 dữ liệu cũ nên KHÔNG tính) và chrome của PC-02/PC-13:
 //   valorant-win64-shipping.exe  6 máy thêm + 2 = 8   → #1 (tiêu đề chung "VALORANT", toàn màn hình)
 //   leagueoflegends.exe          7                     → #2
-//   cs2.exe                      6 (2 máy chạy cửa sổ)  → #3 (đúng ngưỡng > 5)
-//   chrome.exe                   1 + 2 = 3             → bị loại khỏi thống kê (và chưa đủ ngưỡng)
-// Muốn thử app dưới ngưỡng / tiêu đề rỗng (hiện tên exe thô): thêm 1 dòng vào `plan`, vd fg('dota2.exe', ''), count: 4.
+//   cs2.exe                      6 (2 máy chạy cửa sổ)  → #3
+//   chrome.exe                   1 + 2 = 3             → bị loại khỏi thống kê (và chưa đủ ngưỡng > 3)
+// Muốn thử app dưới ngưỡng / tiêu đề rỗng (hiện tên exe thô): thêm 1 dòng vào `plan`, vd fg('dota2.exe', ''), count: 3 (dưới ngưỡng > 3 nên sẽ không hiện).
 function topAppsProfiles(): Profile[] {
   const fg = (exe: string, title: string, fullscreen = true): FgScenario => ({ exe, title, fullscreen })
   const plan: { app: FgScenario; count: number }[] = [

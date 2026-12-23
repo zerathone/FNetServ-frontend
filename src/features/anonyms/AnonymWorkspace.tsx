@@ -185,7 +185,7 @@ export function AnonymWorkspace() {
   }
 
   return (
-    <section className="anonym-workspace">
+    <div className="page-fill anonym-workspace">
       <PageHeader
         eyebrow="Quản trị"
         title="Khách vãng lai"
@@ -196,8 +196,10 @@ export function AnonymWorkspace() {
         }
       />
 
-      <section className="anonym-toolbar" aria-label="Tìm khách vãng lai">
-        <label className="ds-field">
+      {/* Một khung duy nhất (cùng chuẩn Nhật ký hệ thống): tìm kiếm + danh sách; chỉ vùng danh sách cuộn. */}
+      <section className="page-card anonym-page">
+      <div className="log-toolbar anonym-toolbar" role="search" aria-label="Tìm khách vãng lai">
+        <label className="ds-field anonym-search">
           <span className="ds-visually-hidden">{SEARCH_FIELD_LABELS[searchField]}</span>
           <div className="ds-input-group ds-input-group--search">
             <Select
@@ -235,9 +237,9 @@ export function AnonymWorkspace() {
           <strong>{customers.length} hồ sơ hiển thị</strong>
           <span>{customersQuery.data?.length ?? 0} hồ sơ trên máy chủ</span>
         </div>
-      </section>
+      </div>
 
-      <section className="anonym-panel" aria-label="Danh sách khách vãng lai">
+      <div className="anonym-panel" aria-label="Danh sách khách vãng lai">
         {customersQuery.isLoading ? (
           <StateView title="Đang tải hồ sơ…" />
         ) : customersQuery.isError ? (
@@ -306,6 +308,7 @@ export function AnonymWorkspace() {
             ))}
           </div>
         )}
+      </div>
       </section>
 
       <Dialog
@@ -475,6 +478,6 @@ export function AnonymWorkspace() {
           dụng phiên máy trước khi tiếp tục.
         </InlineAlert>
       </ConfirmAction>
-    </section>
+    </div>
   )
 }

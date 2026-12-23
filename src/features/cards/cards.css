@@ -1,7 +1,25 @@
+/* Khung chuẩn như Nhật ký hệ thống: .page-fill canh bằng khung view, một .page-card
+   chứa bộ lọc + danh sách, chỉ .log-table-card__scroll cuộn, tiêu đề cột dính. */
 .card-workspace {
   min-width: 0;
-  display: grid;
+}
+
+.card-page {
   gap: var(--page-gap);
+  min-width: 0;
+}
+
+.card-page > * {
+  flex: none;
+}
+
+.card-page > .card-list {
+  flex: 1 1 0;
+  min-height: 12rem;
+}
+
+.card-page > .log-toolbar {
+  margin-bottom: 0;
 }
 
 .card-date-filter {
@@ -33,59 +51,73 @@
   }
 }
 
+/* Thanh thao tác thẻ đã chọn: chân của khung danh sách, một dòng gọn.
+   Nằm dưới vùng cuộn nên hàng bảng không bị giật xuống khi tick chọn. */
 .card-selection {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid color-mix(in srgb, var(--color-action-primary) 28%, transparent);
-  border-radius: var(--radius-lg);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid color-mix(in srgb, var(--color-action-primary) 30%, var(--color-border-default));
   background: color-mix(in srgb, var(--color-action-primary) 7%, var(--color-surface-default));
+  animation: card-selection-in 150ms ease-out;
 }
 
-.card-selection > div:first-child {
-  display: grid;
-  gap: var(--space-1);
+@keyframes card-selection-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-.card-selection strong {
-  color: var(--color-text-primary);
+@media (prefers-reduced-motion: reduce) {
+  .card-selection {
+    animation: none;
+  }
 }
 
-.card-selection span {
+.card-selection__info {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.card-selection__hint {
+  overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
 }
 
-.card-selection > div:last-child,
+.card-selection__actions,
 .card-panel__toolbar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
+.card-selection__actions {
+  flex: none;
+}
+
 .card-panel__toolbar .ds-list-pagination {
   padding: 0;
 }
 
-.card-panel {
-  min-height: 24rem;
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
-}
-
 .card-panel__header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-default);
 }
 
 .card-panel__summary {
@@ -158,12 +190,6 @@
 
 .card-table-wrap {
   min-width: 0;
-  overflow-x: auto;
-}
-
-/* Header bảng liền ngay dưới đường kẻ của toolbar (bù gap của panel). */
-.card-panel > .ds-list-toolbar + .card-table-wrap {
-  margin-top: calc(var(--space-3) * -1);
 }
 
 .card-table {
@@ -173,6 +199,10 @@
 }
 
 .card-table th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-surface-subtle);
   padding: var(--table-header-padding-y) var(--space-3);
   border-bottom: 1px solid var(--color-border-strong);
   color: var(--color-text-muted);
@@ -349,13 +379,15 @@
 }
 
 @media (max-width: 900px) {
-  .card-selection,
   .card-panel__header {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .card-selection > div:last-child,
+  .card-selection__hint {
+    display: none;
+  }
+
   .card-panel__toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -367,8 +399,11 @@
 }
 
 @media (max-width: 700px) {
-  .card-selection > div:last-child,
   .card-panel__toolbar {
     grid-template-columns: 1fr;
+  }
+
+  .card-selection {
+    flex-wrap: wrap;
   }
 }

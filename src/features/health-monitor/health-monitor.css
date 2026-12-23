@@ -446,10 +446,24 @@
    mep phai bang rong, man hep bi khuat. Nay: cuon ngang -> header + du lieu di cung nhau; cuon doc ->
    header dung yen (sticky). */
 .hm-table {
-  height: min(48rem, calc(100vh - 16rem));
-  min-height: 26rem;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/* Khung bảng lấp phần còn lại của trang (.ws-workspace--fill ở workstations.css: cao đúng khung nhìn, các khối trên
+   header/cảnh báo/toolbar giữ cỡ tự nhiên). Trước đây .hm-table cao cố định min(48rem, 100vh - 16rem) nên cuối trang hụt
+   một khoảng trống. Giờ bảng giãn theo khung, hàng ít thì khung vẫn đầy, hàng nhiều thì chỉ cuộn trong bảng. */
+.ws-workspace--fill > .hm-content {
+  flex: 1 1 0;
+  min-height: 14rem;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.hm-content > .hm-table {
+  height: auto;
+  min-height: 0;
 }
 
 /* Header va than la 2 luoi RIENG -> phai cung do rong de thang cot: ca hai rong 100% khung cuon nhung

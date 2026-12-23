@@ -118,6 +118,42 @@
   /* Cột 5 = tiến trình đơn (Steps, orders.css). Cột giờ đặt + nhật ký (thứ 2) có trần để không giãn hết chỗ. */
   grid-template-columns: minmax(10rem, 1fr) minmax(16rem, 24rem) minmax(8rem, 0.7fr) minmax(12rem, 1fr) minmax(10rem, 13rem);
   align-items: start;
+  /* Thẻ gọn: đệm dọc và khoảng cách giữa các cột nhỏ hơn mặc định của .order-card. */
+  padding-block: calc(var(--space-1) * 1.5);
+  row-gap: var(--space-1);
+}
+
+/* Giờ đặt + "60 phút · 8.000 đ/giờ" cùng một hàng; hẹp quá thì phần số phút/đơn giá tự xuống dòng. */
+.order-card.ob-bcard .order-card__line {
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+.order-card.ob-bcard .order-card__line-qty--inline {
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.order-card.ob-bcard .order-card__line-qty-value {
+  font-size: var(--font-size-md) !important;
+}
+
+/* Nhãn "Tổng" bỏ khỏi bố cục (số tiền đã đủ rõ) nhưng vẫn cho trình đọc màn hình. */
+.order-card.ob-bcard .ob-bcard__total-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.order-card.ob-bcard .order-card__total {
+  position: relative;
+}
+
+.order-card.ob-bcard .order-card__total strong {
+  font-size: var(--font-size-lg);
 }
 
 /* Tên máy + nhóm máy + trạng thái máy (Tắt / Bật...) cùng một hàng ở đầu thẻ. */
@@ -169,9 +205,10 @@
 /* Dòng nhật ký nhỏ dưới giờ đặt: tạo bởi ai, ai duyệt, vào máy, huỷ... */
 .ob-bcard__log {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  /* Các mục nhật ký nằm cùng hàng, hết chỗ mới xuống dòng (trước đây mỗi mục một dòng). */
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
@@ -569,6 +606,11 @@
 /* task OB-R8: ô chọn trong hàng cài đặt (vd thời gian giữ máy) — rộng hơn ô số vì nhãn dài hơn. */
 .ob-row__select {
   width: 16rem;
+}
+
+/* Ô chọn đơn vị phút/giờ đứng cạnh ô số (DurationField). */
+.ob-row__unitselect {
+  width: 5.5rem;
 }
 
 .ob-row__numbox input[type="number"] {
@@ -1428,11 +1470,16 @@ input[type="checkbox"].ob-switch:focus-visible {
 
 .ob-tl__now-label {
   position: absolute;
-  top: 0;
+  top: 3px; /* chừa chỗ cho vòng viền ngoài bên dưới, khỏi bị cắt ở mép trên */
   z-index: 6;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--color-action-primary);
+  /* Viền kép gây chú ý: vòng sáng cùng màu nền trang (tách khỏi vạch giờ phía sau) + vòng màu chủ đạo + quầng mờ. */
+  box-shadow:
+    0 0 0 2px var(--color-surface-default),
+    0 0 0 4px var(--color-action-primary),
+    0 2px 8px 2px color-mix(in srgb, var(--color-action-primary) 45%, transparent);
   color: var(--color-action-primary-text, #fff);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -1489,14 +1536,15 @@ input[type="checkbox"].ob-switch:focus-visible {
     );
 }
 
-/* Đường giờ hiện tại: nét đứt nhạt chạy hết chiều cao (tiêu đề và cột nhóm máy che phần đầu). */
+/* Đường giờ hiện tại: nét đứt đậm chạy hết chiều cao (tiêu đề và cột nhóm máy che phần đầu). */
 .ob-tl__now {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: 2;
   width: 0;
-  border-left: 1px dashed color-mix(in srgb, var(--color-action-primary) 55%, transparent);
+  margin-left: -1px; /* nét dày 2px: căn giữa vạch vào đúng mốc giờ */
+  border-left: 2px dashed var(--color-action-primary);
   pointer-events: none;
 }
 

@@ -1,10 +1,28 @@
+/* Khung trang chuẩn .page-fill (App.css): một .page-card gom bộ lọc + danh sách, chỉ vùng danh sách cuộn. */
 .web-policy-workspace {
   min-width: 0;
-  display: grid;
-  gap: var(--page-gap);
+}
+
+.web-policy-page {
+  min-width: 0;
+}
+
+.web-policy-page > .log-toolbar,
+.web-policy-page > .web-policy-notices {
+  flex: none;
+}
+
+.web-policy-notices {
+  margin-bottom: var(--page-gap);
+}
+
+.web-policy-list {
+  flex: 1;
+  min-height: 0;
 }
 
 .web-policy-filters {
+  flex: 1 1 18rem;
   max-width: 28rem;
 }
 
@@ -12,59 +30,9 @@
   width: 100%;
 }
 
-.web-policy-panel {
-  min-height: 26rem;
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
-}
-
-.web-policy-panel > header,
-.web-policy-panel > footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.web-policy-panel > header > div:first-child {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.web-policy-panel > header > div:last-child,
-.web-policy-panel > footer {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.web-policy-panel > header strong {
-  color: var(--color-text-primary);
-}
-
-.web-policy-panel > header span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.web-policy-panel > footer {
-  justify-content: flex-end;
-}
-
+/* Vùng cuộn là .log-table-card__scroll; wrap này không tự cuộn để tiêu đề cột dính được. */
 .web-policy-table-wrap {
   min-width: 0;
-  overflow-x: auto;
-}
-
-/* Header bảng liền ngay dưới đường kẻ của toolbar (bù gap của panel). */
-.web-policy-panel > .ds-list-toolbar + .web-policy-table-wrap {
-  margin-top: calc(var(--space-3) * -1);
 }
 
 .web-policy-table {
@@ -75,6 +43,10 @@
 
 /* Đồng bộ với .data-table th (App.css) — dùng token header bảng dùng chung (--table-header-*). */
 .web-policy-table th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-surface-default);
   padding: var(--table-header-padding-y) var(--table-cell-padding-x);
   border-bottom: 1px solid var(--color-surface-hover);
   color: var(--color-text-muted);
@@ -165,11 +137,6 @@
 @media (max-width: 650px) {
   .web-policy-filters {
     max-width: none;
-  }
-
-  .web-policy-panel > header {
-    align-items: stretch;
-    flex-direction: column;
   }
 }
 

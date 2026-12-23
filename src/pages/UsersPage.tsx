@@ -902,7 +902,6 @@ export function UsersPage() {
                 {memberGroups.map((group) => (
                   <option key={group.id} value={group.id}>
                     {group.name}
-                    {group.active ? '' : ' (ngừng dùng)'}
                   </option>
                 ))}
               </Select>

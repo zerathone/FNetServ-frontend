@@ -129,7 +129,7 @@ const DATA_COLS: DataCol[] = [
   { id: 'gpu.power', group: 'gpu', label: 'Công suất', icon: Lightning, track: flex(5.5), optional: true },
   { id: 'ram.load', group: 'ram', label: 'Tải', icon: Speedometer, track: flex(5.5), optional: true },
   { id: 'ram.usage', group: 'ram', label: 'Dùng / Tổng', track: fixed(8.5) },
-  { id: 'disk.temp', group: 'disk', label: 'Nhiệt độ', icon: Thermometer, track: flex(5.5) },
+  { id: 'disk.temp', group: 'disk', label: 'Nhiệt độ', icon: Thermometer, track: flex(5.5), optional: true },
   { id: 'disk.load', group: 'disk', label: 'Tải', icon: Speedometer, track: flex(5.5), optional: true },
   { id: 'net.up', group: 'net', label: 'Tải lên', icon: ArrowUp, track: flex(6) },
   { id: 'net.down', group: 'net', label: 'Tải xuống', icon: ArrowDown, track: flex(6) },
@@ -151,6 +151,20 @@ const COLUMN_KNOWN_STORAGE_KEY = 'fnet.health-monitor.known-columns.v2'
 const COLUMN_STORAGE_KEY_V1 = 'fnet.health-monitor.visible-columns.v1'
 const LEGACY_KNOWN_V1 = ['cpu.load', 'cpu.power', 'gpu.load', 'gpu.fan', 'gpu.power', 'ram.load', 'disk.load']
 const LEGACY_KNOWN_V2_FIRST = [...LEGACY_KNOWN_V1, 'use.active']
+// Cột ẨN MẶC ĐỊNH: nhóm Ổ cứng (nhiệt độ + tải) -- ổ cứng máy trạm chạy bootrom/diskless là ổ ảo hóa nên số đo vô nghĩa.
+// Vẫn bật lại được ở menu "Tùy chọn". Cấu hình đã lưu từ trước đợt đổi này: ẩn luôn cả nhóm MỘT lần, nhận biết bằng cờ riêng
+// (chưa có cờ = chưa áp). Cờ chỉ ghi ở effect lưu cấu hình, sau khi state đã tính xong; sau đó người dùng bật lại là giữ.
+// KHÔNG dùng known-columns làm mốc: effect lưu ghi known = mọi cột hiện có, chạy lại cả khi HMR/sửa code giữ state cũ.
+const DEFAULT_HIDDEN_COL_IDS = ['disk.temp', 'disk.load']
+const DEFAULT_HIDDEN_APPLIED_KEY = 'fnet.health-monitor.disk-hidden-default.v1'
+
+function defaultHiddenApplied(): boolean {
+  try {
+    return window.localStorage.getItem(DEFAULT_HIDDEN_APPLIED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 /** Doc 1 danh sach id cot tuy chon tu localStorage; loi/hong/khong phai mang -> null. Id la bi bo. */
 function readStoredColumns(key: string): Set<string> | null {
@@ -165,12 +179,12 @@ function readStoredColumns(key: string): Set<string> | null {
   }
 }
 
-/** Mac dinh: hien HET cot tuy chon (giu nguyen giao dien truoc khi co menu). Luu = danh sach id cot tuy
+/** Mac dinh: hien cot tuy chon TRU DEFAULT_HIDDEN_COL_IDS. Luu = danh sach id cot tuy
     chon dang HIEN; id la/khong con tuy chon bi bo; cot tuy chon chua tung biet -> hien (xem chu thich tren). */
 function getInitialVisibleOptional(): Set<string> {
   const current = readStoredColumns(COLUMN_STORAGE_KEY)
   const visible = current ?? readStoredColumns(COLUMN_STORAGE_KEY_V1)
-  if (!visible) return new Set(OPTIONAL_COL_IDS)
+  if (!visible) return new Set([...OPTIONAL_COL_IDS].filter((id) => !DEFAULT_HIDDEN_COL_IDS.includes(id)))
   // known chi tin khi v2 doc duoc (2 key luon ghi cung luc); v2 hong ma con v1 -> coi nhu di cu tu v1.
   const known = new Set(
     current ? (readStoredColumns(COLUMN_KNOWN_STORAGE_KEY) ?? LEGACY_KNOWN_V2_FIRST) : LEGACY_KNOWN_V1,
@@ -178,6 +192,7 @@ function getInitialVisibleOptional(): Set<string> {
   for (const id of OPTIONAL_COL_IDS) {
     if (!known.has(id)) visible.add(id)
   }
+  if (!defaultHiddenApplied()) DEFAULT_HIDDEN_COL_IDS.forEach((id) => visible.delete(id))
   return visible
 }
 
@@ -1054,9 +1069,9 @@ function ActiveAppCell({
 
 // ---------- Thong ke app/game dang o foreground tren thanh tren cung ----------
 // Moi may dem 1 lan theo `foreground.exe` (gop theo exe, khong theo tieu de vi tieu de doi theo cua so). Chi tinh may
-// co du lieu CON HAN (cung luat resolveActiveApps) va co cua so that. Muc toi thieu: app phai co > 5 may moi hien
-// (loc nhieu: vai may choi le khong phai "xu huong").
-const TOP_APP_MIN_MACHINES = 6
+// co du lieu CON HAN (cung luat resolveActiveApps) va co cua so that. Muc toi thieu: app phai co > 3 may moi hien
+// (loc nhieu: vai may choi le khong phai "xu huong"). User doi tu > 5 sang > 3 (2026-12-23).
+const TOP_APP_MIN_MACHINES = 4
 const TOP_APP_BAR_COUNT = 3
 // Danh sach exe KHONG dua vao thong ke (trinh duyet...). Mac dinh: Chrome, Coc Coc, Edge (user chot 2026-12-18); nguoi dung
 // them/bot bang nut loc o thanh thong ke -> luu localStorage (rieng tung may xem web). Chu thuong, luon co duoi ".exe".
@@ -1556,6 +1571,7 @@ export function HealthMonitorPage() {
       window.localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify([...visibleOptional]))
       // Ghi kem danh sach cot da biet (= moi cot tuy chon hien co) -> lan sau cot nao moi them thi nhan ra.
       window.localStorage.setItem(COLUMN_KNOWN_STORAGE_KEY, JSON.stringify([...OPTIONAL_COL_IDS]))
+      window.localStorage.setItem(DEFAULT_HIDDEN_APPLIED_KEY, '1')
     } catch {
       // localStorage bi chan -> bo qua, chi mat ghi nho
     }
@@ -1747,7 +1763,7 @@ export function HealthMonitorPage() {
   const withDataCount = rows.filter((row) => row.hw !== null).length
 
   return (
-    <section className="ws-workspace">
+    <section className="ws-workspace ws-workspace--fill">
       <PageHeader
         eyebrow="Vận hành"
         title="Theo dõi hoạt động"
@@ -1901,7 +1917,7 @@ export function HealthMonitorPage() {
         </div>
       </div>
 
-      <div className="ws-content">
+      <div className="ws-content hm-content">
         <div
           ref={tableRef}
           className="hm-table"

@@ -4,6 +4,50 @@
   gap: var(--page-gap);
 }
 
+/* Tab Dịch vụ (và tab Nguyên liệu của trang Kho dùng chung): .page-fill canh bằng khung view, một .page-card gom
+   hàng tổng + bộ lọc + danh sách; chỉ vùng bảng cuộn, tiêu đề cột dính. */
+.service-workspace.page-fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.service-workspace.page-fill > * {
+  flex: none;
+}
+
+.service-workspace.page-fill > .page-card {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.service-page {
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.service-page > * {
+  flex: none;
+}
+
+.service-page > .service-panel {
+  flex: 1 1 0;
+  min-height: 12rem;
+}
+
+/* Hàng tổng nằm trong khung chung: bỏ viền / bóng riêng. */
+.service-page > .service-panel__summary {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.service-page > .service-panel > .ds-list-toolbar {
+  flex: none;
+}
+
 .service-panel__summary {
   display: flex;
   flex-wrap: wrap;
@@ -110,7 +154,6 @@
 }
 
 .service-list-region {
-  max-height: min(56vh, 44rem);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;

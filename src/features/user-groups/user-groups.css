@@ -1,13 +1,19 @@
+/* Khung trang chuẩn .page-fill (App.css): một .page-card gom bộ lọc + bảng giá, chỉ vùng bảng cuộn (dọc + ngang). */
 .user-group-workspace {
   min-width: 0;
-  display: grid;
-  gap: var(--page-gap);
 }
 
-.user-group-filters {
-  display: grid;
-  grid-template-columns: minmax(16rem, 30rem) minmax(12rem, 18rem);
-  gap: var(--space-3);
+.user-group-page {
+  min-width: 0;
+}
+
+.user-group-page > .user-group-filters {
+  flex: none;
+}
+
+.user-group-search {
+  flex: 1 1 16rem;
+  max-width: 30rem;
 }
 
 .user-group-type-filter {
@@ -15,25 +21,13 @@
 }
 
 .user-group-panel {
-  min-height: 26rem;
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
+  flex: 1;
+  min-height: 0;
 }
 
+/* Vùng cuộn là .log-table-card__scroll; wrap này không tự cuộn để tiêu đề cột và cột nhóm dính được. */
 .user-group-table-wrap {
   min-width: 0;
-  overflow-x: auto;
-}
-
-/* Header bảng liền ngay dưới đường kẻ của toolbar (bù gap của panel). */
-.user-group-panel > .ds-list-toolbar + .user-group-table-wrap {
-  margin-top: calc(var(--space-3) * -1);
 }
 
 .user-group-table {
@@ -41,6 +35,14 @@
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
+}
+
+/* Hàng tiêu đề dính trên cùng khi cuộn dọc (hai cột đầu dính cả trái lẫn trên, z-index cao hơn). */
+.user-group-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--color-surface-subtle);
 }
 
 .user-group-table th {
@@ -85,6 +87,7 @@
 
 .user-group-table thead .user-group-table__identity-column,
 .user-group-table thead .user-group-table__action-column {
+  top: 0;
   z-index: 4;
   background: var(--color-surface-subtle);
 }
@@ -252,10 +255,13 @@
 }
 
 @media (max-width: 700px) {
-  .user-group-filters,
   .user-group-form__identity,
   .user-group-price-editor > div {
     grid-template-columns: 1fr;
+  }
+
+  .user-group-search {
+    max-width: none;
   }
 
   .user-group-table__identity-column {

@@ -1,9 +1,24 @@
 /* task staff-roles (SR-3) — trang Vai trò nhân viên + cây quyền dùng chung. Chỉ dùng token của design-system. */
 
+/* Khung chuẩn như Nhật ký hệ thống: .page-fill canh bằng khung view, một .page-card chứa tab + nội dung;
+   chỉ vùng danh sách / cây quyền cuộn, tiêu đề cột dính. */
 .staff-roles {
   min-width: 0;
-  display: grid;
+}
+
+.staff-roles__page {
   gap: var(--page-gap);
+  min-width: 0;
+}
+
+.staff-roles__page > * {
+  flex: none;
+}
+
+.staff-roles__page > .roles-layout,
+.staff-roles__page > .staff-tab {
+  flex: 1 1 0;
+  min-height: 14rem;
 }
 
 /* ----- cây quyền ----- */
@@ -67,13 +82,51 @@
 .roles-layout {
   display: grid;
   grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
+  min-width: 0;
+}
+
+/* Hai khung: trái = danh sách vai trò cuộn, phải = ô nhập cố định + cây quyền cuộn + nút lưu dính đáy. */
+.roles-layout > .staff-roles__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.roles-layout > .staff-roles__panel > * {
+  flex: none;
+}
+
+.roles-layout > .staff-roles__panel > .role-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+}
+
+.roles-layout > .staff-roles__panel > .role-editor__tree {
+  flex: 1 1 0;
+  min-height: 8rem;
+  max-height: none;
 }
 
 @media (max-width: 900px) {
   .roles-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    overflow: auto;
+  }
+
+  .roles-layout > .staff-roles__panel {
+    overflow: visible;
+  }
+
+  .roles-layout > .staff-roles__panel > .role-editor__tree {
+    flex: none;
+    max-height: 24rem;
   }
 }
 
@@ -152,7 +205,6 @@
 }
 
 .role-editor__tree {
-  max-height: min(60vh, 46rem);
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--color-border-default);
@@ -170,9 +222,32 @@
 }
 
 /* ----- tab Nhân viên ----- */
-.staff-table-wrap {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+.staff-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.staff-tab > * {
+  flex: none;
+}
+
+.staff-tab > .staff-tab__list {
+  flex: 1 1 0;
+  min-height: 8rem;
+}
+
+.staff-tab > .log-toolbar {
+  margin-bottom: 0;
+}
+
+.staff-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-surface-subtle);
 }
 
 .staff-table {

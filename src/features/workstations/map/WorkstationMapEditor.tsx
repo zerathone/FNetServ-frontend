@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ArrowClockwise,
+  ArrowCounterClockwise,
   CaretDown,
   CaretRight,
   DotsSixVertical,
   DownloadSimple,
   Eraser,
   FloppyDisk,
+  Rectangle,
+  RectangleDashed,
   TextT,
   Trash,
   UploadSimple,
@@ -17,7 +21,14 @@ import {
   getWorkstationMap,
   saveWorkstationMap,
 } from '../../../api/workstationMap'
-import type { MapDecorType, MapLabelFont, MapLayout } from '../../../api/workstationMapTypes.ts'
+import {
+  MAP_SHAPE_LIMITS,
+  type MapDecorType,
+  type MapLabelFont,
+  type MapLayout,
+  type MapShapeLine,
+} from '../../../api/workstationMapTypes.ts'
+import type { ShapeCorner } from './MapShapes'
 import { getMachineGroups } from '../../../api/machine-groups'
 import { getRegisteredWorkstations } from '../../../api/workstations'
 import { Button, Dialog, InlineAlert, StateView, Switch } from '../../../design-system/components'
@@ -37,6 +48,8 @@ import {
   LABEL_FONT_OPTIONS,
   LABEL_SIZE_PRESETS,
   MAP_LIMITS,
+  SHAPE_LINE_LABEL,
+  addRect,
   describeMapError,
   emptyLayout,
   finalizeLabels,
@@ -47,6 +60,7 @@ import {
   isWallPiece,
   newLabel,
   normalizeLabelFont,
+  normalizeLabelRotation,
   normalizeLabelSize,
   updateLabelAt,
   type LabelPatch,
@@ -59,12 +73,19 @@ import {
   parseLayoutFile,
   placeHosts,
   placeItem,
+  rectFromCorners,
+  rectSize,
   removeAt,
+  removeRectAt,
   resizeLayout,
+  resizeRectAt,
   serializeLayout,
+  setRectLine,
   settingsOf,
+  shapesOf,
   unplacedHosts,
   updateSettings,
+  type CellPos,
   type DecorGroup,
 } from './mapModel.ts'
 import './map.css'
@@ -80,6 +101,13 @@ type Tool =
   | { kind: 'group'; groupId: number }
   | { kind: 'decor'; type: MapDecorType }
   | { kind: 'label' }
+  | { kind: 'rect'; line: MapShapeLine }
+
+/**
+ * Cử chỉ kéo khung đang diễn ra: `anchor` đứng yên, `end` chạy theo chuột. `index` null = đang VẼ khung mới,
+ * số = đang kéo góc để ĐỔI CỠ khung thứ `index` (anchor là góc đối diện).
+ */
+type ShapeGesture = { anchor: CellPos; end: CellPos; index: number | null; line: MapShapeLine }
 
 const SELECT_TOOL: Tool = { kind: 'select' }
 const ZOOM_LABELS = EDITOR_ZOOM_PX.map((px) => `${Math.round((px / EDITOR_ZOOM_PX[EDITOR_ZOOM_DEFAULT_INDEX]) * 100)}%`)
@@ -118,6 +146,14 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
   const [tool, setToolState] = useState<Tool>(SELECT_TOOL)
   const toolRef = useRef<Tool>(SELECT_TOOL)
   const [selected, setSelected] = useState<{ c: number; r: number } | null>(null)
+  // Khung chữ nhật đang chọn (chỉ số trong layout.shapes) — loại trừ với `selected` (phần tử trong ô).
+  const [selectedShape, setSelectedShape] = useState<number | null>(null)
+  const gestureRef = useRef<ShapeGesture | null>(null)
+  const [gesture, setGestureState] = useState<ShapeGesture | null>(null)
+  const setGesture = useCallback((next: ShapeGesture | null) => {
+    gestureRef.current = next
+    setGestureState(next)
+  }, [])
   const [zoomIndex, setZoomIndex] = useMapZoom(EDITOR_ZOOM_STORAGE_KEY, EDITOR_ZOOM_PX.length, EDITOR_ZOOM_DEFAULT_INDEX)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
@@ -204,11 +240,13 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
       setDraft(layout)
       setBaseRev(response.exists ? response.rev : 0)
       setSelected(null)
+      setSelectedShape(null)
+      setGesture(null)
       setTool(SELECT_TOOL)
       setConflict(false)
       setError('')
     },
-    [setTool],
+    [setTool, setGesture],
   )
 
   useEffect(() => {
@@ -226,12 +264,19 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  // Thả chuột ở ĐÂU CŨNG kết thúc cử chỉ (kể cả thả ngoài lưới) — hàm kết thúc đọc bản mới nhất qua ref.
+  const finishGestureRef = useRef<() => void>(() => {})
   useEffect(() => {
     const stop = () => {
       painting.current = false
+      finishGestureRef.current()
     }
     window.addEventListener('pointerup', stop)
-    return () => window.removeEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+    return () => {
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
   }, [])
 
   const saveMutation = useMutation({
@@ -324,9 +369,11 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     if (fromPaint) return
     if (existing) {
       setSelected({ c, r })
+      setSelectedShape(null)
       return
     }
     if (selected && commit((l) => moveItem(l, selected, { c, r }))) setSelected({ c, r })
+    else if (!selected) setSelectedShape(null) // bấm ô trống khi chưa chọn phần tử nào ⇒ bỏ chọn khung
   }
 
   /**
@@ -359,6 +406,70 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     if (placed === 0) pushToast('Không có ô trống nào trên đoạn này để đặt tường', 'info')
     setWallAnchor(null)
     return true
+  }
+
+  // ---- khung chữ nhật / vuông: kéo từ ô đầu tới ô cuối (vẽ mới) hoặc kéo góc của khung đang chọn (đổi cỡ) ----
+
+  /** Công cụ Khung: nhấn giữ ở ô góc thứ nhất; rê chuột để xem trước; thả ở ô góc đối diện. */
+  const startRectDraw = (c: number, r: number, line: MapShapeLine) => {
+    setSelected(null)
+    setSelectedShape(null)
+    setGesture({ anchor: { c, r }, end: { c, r }, index: null, line })
+  }
+
+  /** Kéo một góc của khung đang chọn: góc ĐỐI DIỆN đứng yên, góc kia chạy theo chuột. */
+  const startRectResize = (index: number, corner: ShapeCorner) => {
+    const shape = shapesOf(draftRef.current ?? emptyLayout())[index]
+    if (!shape) return
+    const west = corner === 'nw' || corner === 'sw'
+    const north = corner === 'nw' || corner === 'ne'
+    setGesture({
+      anchor: { c: west ? shape.c2 : shape.c1, r: north ? shape.r2 : shape.r1 },
+      end: { c: west ? shape.c1 : shape.c2, r: north ? shape.r1 : shape.r2 },
+      index,
+      line: shape.line,
+    })
+  }
+
+  const moveGesture = (c: number, r: number) => {
+    const current = gestureRef.current
+    if (!current || (current.end.c === c && current.end.r === r)) return
+    setGesture({ ...current, end: { c, r } })
+  }
+
+  const finishGesture = () => {
+    const current = gestureRef.current
+    if (!current) return
+    setGesture(null)
+    if (current.index !== null) {
+      commit((l) => resizeRectAt(l, current.index as number, current.anchor, current.end))
+      return
+    }
+    const layout = draftRef.current
+    if (!layout) return
+    const newIndex = shapesOf(layout).length
+    if (commit((l) => addRect(l, rectFromCorners(current.anchor, current.end, current.line)))) {
+      // Vẽ xong: về chế độ Chọn và chọn luôn khung mới để kéo góc chỉnh / đổi nét ngay.
+      setSelectedShape(newIndex)
+      setTool(SELECT_TOOL)
+    } else if (newIndex >= MAP_SHAPE_LIMITS.max) {
+      pushToast(`Đã đủ ${MAP_SHAPE_LIMITS.max} khung — hãy xóa bớt trước khi vẽ thêm`, 'info')
+    }
+  }
+  finishGestureRef.current = finishGesture
+
+  /** Bấm vào cạnh của một khung: công cụ Xóa ⇒ xóa khung; công cụ Chọn ⇒ chọn khung (hiện 4 góc + bảng thuộc tính). */
+  const handleShapePointerDown = (index: number, _event: ReactPointerEvent) => {
+    void _event
+    const current = toolRef.current
+    if (current.kind === 'erase') {
+      if (commit((l) => removeRectAt(l, index))) setSelectedShape(null)
+      return
+    }
+    if (current.kind === 'select') {
+      setSelected(null)
+      setSelectedShape(index)
+    }
   }
 
   const handleCellDrop = (c: number, r: number, payload: MapDragPayload) => {
@@ -398,11 +509,16 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     )
       return
     if (event.key === 'Escape') {
+      setGesture(null) // hủy cả cử chỉ kéo khung đang dở (chưa thả chuột)
       setTool(SELECT_TOOL)
       setSelected(null)
+      setSelectedShape(null)
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && selected) {
       event.preventDefault()
       handleRemove(selected.c, selected.r)
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedShape !== null) {
+      event.preventDefault()
+      if (commit((l) => removeRectAt(l, selectedShape))) setSelectedShape(null)
     }
   }
 
@@ -427,10 +543,10 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
       return
     }
     const next = { shape, layout: result.layout, groups: result.groups, pcs: result.pcs }
-    if (layout.items.length > 0) {
+    if (layout.items.length > 0 || shapesOf(layout).length > 0) {
       // Sơ đồ đang có nội dung ⇒ hỏi trong hộp thoại (xem <Dialog> cuối component) rồi mới áp dụng.
       const pcCount = layout.items.filter(isPc).length
-      setArrangeConfirm({ ...next, pcCount, otherCount: layout.items.length - pcCount })
+      setArrangeConfirm({ ...next, pcCount, otherCount: layout.items.length - pcCount + shapesOf(layout).length })
       return
     }
     applyArrange(next)
@@ -439,14 +555,20 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
   /** "Xóa tất cả": bỏ mọi phần tử, GIỮ số cột / hàng và thiết lập. Chỉ đổi bản đang sửa — "Hoàn tác thay đổi" quay về bản đã lưu. */
   const askClearAll = () => {
     const layout = draftRef.current
-    if (!layout || layout.items.length === 0) return
+    if (!layout || (layout.items.length === 0 && shapesOf(layout).length === 0)) return
     const pcCount = layout.items.filter(isPc).length
-    setClearAllConfirm({ pcCount, otherCount: layout.items.length - pcCount })
+    setClearAllConfirm({ pcCount, otherCount: layout.items.length - pcCount + shapesOf(layout).length })
   }
 
   const applyClearAll = () => {
-    commit((l) => (l.items.length === 0 ? l : { ...l, items: [] }))
+    commit((l) => {
+      if (l.items.length === 0 && shapesOf(l).length === 0) return l
+      const cleared = { ...l, items: [] }
+      delete cleared.shapes
+      return cleared
+    })
     setSelected(null)
+    setSelectedShape(null)
     setTool(SELECT_TOOL)
     setClearAllConfirm(null)
     pushToast('Đã xóa mọi phần tử trên sơ đồ. Bấm "Lưu sơ đồ" để áp dụng, hoặc "Hoàn tác thay đổi" để lấy lại.', 'info')
@@ -456,6 +578,7 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     draftRef.current = next.layout
     setDraft(next.layout)
     setSelected(null)
+    setSelectedShape(null)
     setTool(SELECT_TOOL)
     setError('')
     setConflict(false)
@@ -498,6 +621,7 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     }
     commit(() => result.layout)
     setSelected(null)
+    setSelectedShape(null)
     setTool(SELECT_TOOL)
     setError('')
     setConflict(false)
@@ -551,12 +675,23 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
         ? `group:${tool.groupId}`
         : tool.kind === 'decor'
           ? `decor:${tool.type}`
-          : tool.kind
+          : tool.kind === 'rect'
+            ? `rect:${tool.line}`
+            : tool.kind
 
   const pickTool = (next: Tool, key: string) => {
     setTool(activeKey === key ? SELECT_TOOL : next)
     setSelected(null)
+    setSelectedShape(null)
   }
+
+  // Đang kéo góc đổi cỡ ⇒ vẽ khung theo cỡ MỚI ngay khi rê chuột (chỉ commit lúc thả); đang vẽ khung mới ⇒ khung xem trước.
+  const canvasLayout = gesture && gesture.index !== null ? resizeRectAt(draft, gesture.index, gesture.anchor, gesture.end) : draft
+  const previewShape =
+    gesture && gesture.index === null ? rectFromCorners(gesture.anchor, gesture.end, gesture.line) : null
+  const shapes = shapesOf(canvasLayout)
+  const selectedRect = selectedShape !== null ? (shapes[selectedShape] ?? null) : null
+  const shapesInteractive = editable && (tool.kind === 'select' || tool.kind === 'erase')
 
   const selectedItem = selected ? itemAt(draft, selected.c, selected.r) : undefined
   const selectedLabel = selectedItem && isLabel(selectedItem) ? selectedItem : null
@@ -564,6 +699,7 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
     if (selected) commit((l) => updateLabelAt(l, selected.c, selected.r, patch))
   }
   const labelSize = selectedLabel ? normalizeLabelSize(selectedLabel.size) : 0
+  const labelRot = selectedLabel ? normalizeLabelRotation(selectedLabel.rot) : 0
   const labelSizeOptions = (LABEL_SIZE_PRESETS as readonly number[]).includes(labelSize)
     ? LABEL_SIZE_PRESETS
     : [...LABEL_SIZE_PRESETS, labelSize].sort((a, b) => a - b)
@@ -609,9 +745,21 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
       }
       case 'label':
         return 'Đang đặt nhãn: bấm một ô trống để đặt, sau đó gõ nội dung ở bảng thuộc tính bên phải. Esc để hủy.'
+      case 'rect': {
+        if (gesture && gesture.index === null) {
+          const { w, h } = rectSize(rectFromCorners(gesture.anchor, gesture.end))
+          return `Khung ${w} × ${h} ô${w === h ? ' (vuông)' : ''}: thả chuột ở ô góc đối diện để tạo khung. Esc để hủy.`
+        }
+        return `Đang vẽ khung ${SHAPE_LINE_LABEL[tool.line].toLowerCase()}: nhấn giữ ở ô góc thứ nhất, kéo tới ô góc đối diện rồi thả chuột (kéo cho số ô rộng bằng số ô cao thì được khung vuông). Esc để dừng.`
+      }
       case 'erase':
         return 'Đang xóa: bấm vào phần tử trên sơ đồ để xóa, hoặc giữ chuột và rê qua nhiều phần tử để xóa liên tiếp. Esc để dừng xóa.'
       default:
+        if (selectedRect) {
+          return gesture
+            ? `Khung ${rectSize(selectedRect).w} × ${rectSize(selectedRect).h} ô: thả chuột để áp dụng cỡ mới. Esc để hủy.`
+            : 'Đang chọn khung: kéo một trong 4 góc để đổi cỡ, đổi kiểu nét ở bảng bên phải, Delete để xóa, Esc để bỏ chọn.'
+        }
         return selectedItem
           ? `Đang chọn ${selectedName}: bấm ô trống để dời tới đó, Delete để xóa, Esc để bỏ chọn.`
           : 'Chọn máy, nhóm hoặc đồ vật ở bảng bên phải rồi bấm ô để đặt vào; hoặc bấm một phần tử trên sơ đồ để dời / xóa.'
@@ -764,14 +912,25 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
       <div className="wsmap-editor">
         <div className="wsmap-editor__canvas" tabIndex={0} aria-label="Lưới sơ đồ máy trạm">
           <MapCanvas
-            layout={draft}
+            layout={canvasLayout}
             mode="edit"
             cell={`${cellPx}px`}
             selected={selected}
+            previewShape={previewShape}
+            selectedShape={selectedShape}
+            shapesInteractive={shapesInteractive}
+            shapesBusy={gesture !== null}
+            onShapePointerDown={editable ? handleShapePointerDown : undefined}
+            onShapeCornerPointerDown={editable ? (index, corner) => startRectResize(index, corner) : undefined}
             renderPc={(item) => <MapPcTile host={item.host} orphan={!knownHosts.has(hostKey(item.host))} />}
             onCellPointerDown={
               editable
                 ? (c, r, shiftKey) => {
+                    const activeTool = toolRef.current
+                    if (activeTool.kind === 'rect') {
+                      startRectDraw(c, r, activeTool.line)
+                      return
+                    }
                     if (shiftKey && applyWallRange(c, r)) return
                     setWallAnchor(null)
                     painting.current = true
@@ -782,6 +941,10 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
             onCellPointerEnter={
               editable
                 ? (c, r) => {
+                    if (gestureRef.current) {
+                      moveGesture(c, r)
+                      return
+                    }
                     if (painting.current) applyTool(c, r, true)
                   }
                 : undefined
@@ -793,6 +956,43 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
 
         {editable ? (
           <aside className="wsmap-editor__side" aria-label="Phần tử sơ đồ">
+            {selectedRect && selectedShape !== null ? (
+              <div className="wsmap-palette wsmap-shapeprops" aria-label="Thuộc tính khung">
+                <h3>
+                  Khung đang chọn <small className="wsmap-labelprops__hint">Esc để thoát</small>
+                </h3>
+                <p className="wsmap-shapeprops__size">
+                  {rectSize(selectedRect).w} × {rectSize(selectedRect).h} ô
+                  {rectSize(selectedRect).w === rectSize(selectedRect).h ? ' — khung vuông' : ''}
+                </p>
+                <div className="wsmap-shapeprops__lines" role="group" aria-label="Kiểu nét">
+                  {(['solid', 'dashed'] as const).map((line) => (
+                    <button
+                      key={line}
+                      type="button"
+                      className={`wsmap-palette__item${selectedRect.line === line ? ' is-active' : ''}`}
+                      aria-pressed={selectedRect.line === line}
+                      onClick={() => commit((l) => setRectLine(l, selectedShape, line))}
+                    >
+                      <span className={`wsmap-rect-swatch wsmap-rect-swatch--${line}`} aria-hidden="true" />
+                      {SHAPE_LINE_LABEL[line]}
+                    </button>
+                  ))}
+                </div>
+                <p className="wsmap-palette__hint">Kéo một trong 4 góc của khung để đổi cỡ.</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  icon={<Trash size={16} weight="bold" aria-hidden="true" />}
+                  onClick={() => {
+                    if (commit((l) => removeRectAt(l, selectedShape))) setSelectedShape(null)
+                  }}
+                >
+                  Xóa khung
+                </Button>
+              </div>
+            ) : null}
+
             {selectedLabel ? (
               <div className="wsmap-palette wsmap-labelprops" aria-label="Thuộc tính nhãn">
                 <h3>
@@ -838,6 +1038,28 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
                       ))}
                     </select>
                   </label>
+                </div>
+                <div className="wsmap-labelprops__rot">
+                  <button
+                    type="button"
+                    className="wsmap-palette__item"
+                    title="Xoay ngược chiều kim đồng hồ 90°"
+                    aria-label="Xoay trái 90 độ"
+                    onClick={() => patchSelectedLabel({ rot: labelRot - 90 })}
+                  >
+                    <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" />
+                    90°
+                  </button>
+                  <button
+                    type="button"
+                    className="wsmap-palette__item"
+                    title="Xoay theo chiều kim đồng hồ 90°"
+                    aria-label="Xoay phải 90 độ"
+                    onClick={() => patchSelectedLabel({ rot: labelRot + 90 })}
+                  >
+                    <ArrowClockwise size={16} weight="bold" aria-hidden="true" />
+                    90°
+                  </button>
                 </div>
                 <div className="wsmap-labelprops__colors" role="group" aria-label="Màu chữ">
                   <button
@@ -1000,6 +1222,24 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
                       Nhãn
                     </button>
                   ) : null}
+                  {group === 'structure'
+                    ? (['solid', 'dashed'] as const).map((line) => (
+                        <button
+                          key={line}
+                          type="button"
+                          className={`wsmap-palette__item${activeKey === `rect:${line}` ? ' is-active' : ''}`}
+                          title={`Khung chữ nhật / vuông ${SHAPE_LINE_LABEL[line].toLowerCase()}: bấm rồi nhấn giữ ở ô góc thứ nhất, kéo tới ô góc đối diện và thả chuột. Sau đó kéo 4 góc để đổi cỡ.`}
+                          onClick={() => pickTool({ kind: 'rect', line }, `rect:${line}`)}
+                        >
+                          {line === 'solid' ? (
+                            <Rectangle size={16} weight="bold" aria-hidden="true" />
+                          ) : (
+                            <RectangleDashed size={16} weight="bold" aria-hidden="true" />
+                          )}
+                          Khung {SHAPE_LINE_LABEL[line].toLowerCase()}
+                        </button>
+                      ))
+                    : null}
                 </div>
               </div>
             ))}
@@ -1018,8 +1258,8 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
                 <button
                   type="button"
                   className="wsmap-palette__item wsmap-palette__item--danger"
-                  disabled={draft.items.length === 0}
-                  title="Xóa mọi máy, tường, đồ vật và nhãn trên sơ đồ (giữ số cột / hàng). Chưa lưu cho tới khi bấm Lưu sơ đồ."
+                  disabled={draft.items.length === 0 && shapes.length === 0}
+                  title="Xóa mọi máy, tường, đồ vật, nhãn và khung trên sơ đồ (giữ số cột / hàng). Chưa lưu cho tới khi bấm Lưu sơ đồ."
                   onClick={askClearAll}
                 >
                   <Trash size={16} weight="bold" aria-hidden="true" />
@@ -1060,7 +1300,7 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
                 <strong>{arrangeConfirm.pcCount}</strong> máy trên sơ đồ
               </li>
               <li>
-                <strong>{arrangeConfirm.otherCount}</strong> tường / đồ vật / nhãn
+                <strong>{arrangeConfirm.otherCount}</strong> tường / đồ vật / nhãn / khung
               </li>
             </ul>
             <p>Sau đó xếp lại:</p>
@@ -1103,7 +1343,7 @@ export function WorkstationMapEditor({ isAdmin }: { isAdmin: boolean }) {
                 <strong>{clearAllConfirm.pcCount}</strong> máy trên sơ đồ
               </li>
               <li>
-                <strong>{clearAllConfirm.otherCount}</strong> tường / đồ vật / nhãn
+                <strong>{clearAllConfirm.otherCount}</strong> tường / đồ vật / nhãn / khung
               </li>
             </ul>
             <InlineAlert tone="warning">

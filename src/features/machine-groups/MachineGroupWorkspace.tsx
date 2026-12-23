@@ -292,7 +292,7 @@ export function MachineGroupWorkspace() {
   }
 
   return (
-    <section className="machine-group-workspace">
+    <div className="page-fill machine-group-workspace">
       <PageHeader
         eyebrow="Cấu hình phòng máy"
         title="Nhóm máy"
@@ -365,6 +365,10 @@ export function MachineGroupWorkspace() {
         }
       />
 
+      {/* Một khung duy nhất (cùng chuẩn Nhật ký hệ thống): cảnh báo + tìm kiếm + bảng; chỉ vùng bảng cuộn. */}
+      <section className="page-card machine-group-page" aria-label="Danh sách nhóm máy">
+      {createResult?.failed.length || unassignedCount > 0 ? (
+        <div className="machine-group-notices">
       {createResult?.failed.length ? (
         <InlineAlert tone="warning">
           Nhóm máy #{createResult.id} đã được tạo và lưu thành công{' '}
@@ -387,9 +391,10 @@ export function MachineGroupWorkspace() {
           ) : null}
         </InlineAlert>
       ) : null}
+        </div>
+      ) : null}
 
-      <section className="machine-group-panel" aria-label="Danh sách nhóm máy">
-        <div className="machine-group-toolbar">
+        <div className="log-toolbar machine-group-toolbar" role="search">
           <div className="ds-input-group ds-input-group--search machine-group-search">
             <div className="ds-search-input">
               <MagnifyingGlass className="ds-search-input__icon" size={18} weight="bold" aria-hidden="true" />
@@ -411,6 +416,8 @@ export function MachineGroupWorkspace() {
           </p>
         </div>
 
+        <div className="log-table-card machine-group-list">
+        <div className="log-table-card__scroll">
         {groupsQuery.isLoading ? (
           <StateView title="Đang tải nhóm máy…" />
         ) : groupsQuery.isError ? (
@@ -513,6 +520,8 @@ export function MachineGroupWorkspace() {
             </table>
           </div>
         )}
+        </div>
+        </div>
       </section>
 
       <Dialog
@@ -738,6 +747,6 @@ export function MachineGroupWorkspace() {
         canManage={canUpdateList}
         onClose={() => setUpdateListOpen(false)}
       />
-    </section>
+    </div>
   )
 }

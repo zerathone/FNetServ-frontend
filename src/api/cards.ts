@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost } from './client'
+import { blankGarbledFields } from '../lib/garbledText'
 
 export interface Card {
   cardId: number
@@ -81,7 +82,11 @@ export const cardsApi = {
       params.set('from', from)
       params.set('to', to)
     }
-    return apiGet<CardsResponse>(`/cards?${params.toString()}`)
+    // Mã thẻ/ghi chú giải mã sai (ký tự "�") -> để trống thay vì hiện rác.
+    return apiGet<CardsResponse>(`/cards?${params.toString()}`).then((res) => ({
+      ...res,
+      items: res.items.map(blankGarbledFields),
+    }))
   },
 
   lockCards: (cardIds: number[]) =>

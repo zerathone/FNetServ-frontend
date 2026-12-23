@@ -189,7 +189,7 @@ export function UserGroupWorkspace() {
   }
 
   return (
-    <section className="user-group-workspace">
+    <div className="page-fill user-group-workspace">
       <PageHeader
         eyebrow="Thiết lập giá"
         title="Nhóm khách hàng & bảng giá"
@@ -225,8 +225,10 @@ export function UserGroupWorkspace() {
         }
       />
 
-      <section className="user-group-filters">
-        <div className="ds-input-group ds-input-group--search">
+      {/* Một khung duy nhất (cùng chuẩn Nhật ký hệ thống): bộ lọc + bảng giá; chỉ vùng bảng cuộn. */}
+      <section className="page-card user-group-page">
+      <div className="log-toolbar user-group-filters" role="search">
+        <div className="ds-input-group ds-input-group--search user-group-search">
           <div className="ds-search-input">
             <MagnifyingGlass className="ds-search-input__icon" size={18} weight="bold" aria-hidden="true" />
             <input
@@ -250,9 +252,9 @@ export function UserGroupWorkspace() {
             <option value="member">Hội viên</option>
           </Select>
         </div>
-      </section>
+      </div>
 
-      <section className="user-group-panel">
+      <div className="log-table-card user-group-panel">
         <ListToolbar
           count={
             visibleGroups.length === source.length ? (
@@ -272,6 +274,7 @@ export function UserGroupWorkspace() {
           }
         />
 
+        <div className="log-table-card__scroll">
         {groupsQuery.isLoading || machineGroupsQuery.isLoading ? (
           <StateView title="Đang tải ma trận giá…" />
         ) : groupsQuery.isError || machineGroupsQuery.isError ? (
@@ -387,7 +390,7 @@ export function UserGroupWorkspace() {
                                     !canDelete
                                       ? 'Cần quyền Xóa bảng giá.'
                                       : !group.active
-                                        ? 'Không thể xóa nhóm không hoạt động.'
+                                        ? 'Nhóm hệ thống mặc định, không thể xóa.'
                                         : 'Máy chủ sẽ từ chối nếu nhóm còn người dùng hoạt động.'
                                   }
                                   onClick={() => setDeleting(group)}
@@ -423,6 +426,8 @@ export function UserGroupWorkspace() {
             </table>
           </div>
         )}
+        </div>
+      </div>
       </section>
 
       <Dialog
@@ -551,6 +556,6 @@ export function UserGroupWorkspace() {
           hoạt động thuộc nhóm này.
         </InlineAlert>
       </ConfirmAction>
-    </section>
+    </div>
   )
 }

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import {
   ArrowLineDown,
   ArrowLineUp,
@@ -199,22 +200,39 @@ export function OnlineBookingWorkspace() {
   }, [highlightBookId])
 
   // Đặt bộ lọc để đúng đơn đó chắc chắn hiện trong danh sách (mọi ngày, đúng trạng thái của đơn, tìm theo mã đơn), rồi cuộn tới thanh bộ lọc.
-  const jumpToBooking = (booking: Booking) => {
+  const jumpToCode = (bookCode: string, bookStatus: string, bookId: number | null) => {
     jumpRestoreRef.current = {
       before: jumpRestoreRef.current?.before ?? { fromDate, toDate, status, channel, searchField, searchText },
-      code: booking.bookCode,
-      status: booking.status,
+      code: bookCode,
+      status: bookStatus,
     }
-    setStatus(booking.status)
+    setStatus(bookStatus)
     setChannel('')
     setFromDate('')
     setToDate('')
     setSearchField('code')
-    setSearchText(booking.bookCode)
-    setJumpCode(booking.bookCode)
-    setHighlightBookId(booking.bookId)
+    setSearchText(bookCode)
+    setJumpCode(bookCode)
+    setHighlightBookId(bookId)
     setJumpTick((tick) => tick + 1)
   }
+  const jumpToBooking = (booking: Booking) => jumpToCode(booking.bookCode, booking.status, booking.bookId)
+
+  // Link sâu từ trang Máy trạm (nút "Máy đặt trước đang dùng"): /online-booking?code=DM7K3QX&id=12 → lọc đúng đơn đó, MỌI trạng thái
+  // (đơn có thể vừa đổi trạng thái sau khi bấm), như bấm "Chi tiết". Mã đơn chỉ gồm chữ + số — sai dạng thì bỏ qua.
+  // Xoá tham số khỏi URL ngay để tải lại / quay lại trang không áp bộ lọc lần nữa.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const deepCode = searchParams.get('code')
+  const deepId = searchParams.get('id')
+  useEffect(() => {
+    if (deepCode === null) return
+    if (/^[A-Za-z0-9]{1,24}$/.test(deepCode)) {
+      const id = Number(deepId)
+      jumpToCode(deepCode, '', Number.isInteger(id) && id > 0 ? id : null)
+    }
+    setSearchParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi tham số URL đổi
+  }, [deepCode, deepId])
 
   // Nút X ô tìm kiếm: nếu đang ở trạng thái do "Chi tiết" đặt (chưa ai chỉnh thêm) thì trả toàn bộ bộ lọc về trước khi nhảy;
   // còn lại chỉ xoá từ khoá như bình thường.
@@ -517,8 +535,9 @@ export function OnlineBookingWorkspace() {
             <span className="ob-bcard__group">{booking.machineGroup}</span>
             <StatusBadge tone={PC_STATE_TONE[booking.pcState]}>{PC_STATE_LABEL[booking.pcState]}</StatusBadge>
           </div>
-          <span className="order-card__username">{booking.member.username}</span>
+          {/* Tên tài khoản + mã đơn + trạng thái cùng một hàng (tự xuống dòng khi cột hẹp) để thẻ thấp hơn. */}
           <div className="order-card__meta-row">
+            <span className="order-card__username">{booking.member.username}</span>
             <span className="order-card__voucher-id">#{booking.bookCode}</span>
             {waiting ? (
               <ApprovalCountdownBadge deadline={booking.approvalDeadline} />
@@ -542,7 +561,7 @@ export function OnlineBookingWorkspace() {
                 )}
               </strong>
             </div>
-            <div className="order-card__line-qty">
+            <div className="order-card__line-qty order-card__line-qty--inline">
               <span className="order-card__line-qty-value">{booking.minutes} phút</span>
               <span>
                 {formatMoney(booking.pricePerHour)}/giờ{booking.fee > 0 ? ` + phí ${formatMoney(booking.fee)}` : ''}
@@ -591,7 +610,7 @@ export function OnlineBookingWorkspace() {
           </div>
         </div>
         <div className="order-card__total">
-          <span>Tổng</span>
+          <span className="ob-bcard__total-label">Tổng</span>
           <strong>{formatMoney(booking.total)}</strong>
           <StatusBadge tone={payMethod === 'qr' ? 'warning' : 'info'}>
             <span className="ob-bcard__pay">
@@ -776,9 +795,11 @@ export function OnlineBookingWorkspace() {
                     <span className={`order-summary__dot ob-sum__dot--${stat.key}`} aria-hidden="true" />
                     <span className="order-summary__label">{stat.label}</span>
                   </span>
-                  <strong className="order-summary__row-amount order-summary__row-amount--neutral">
-                    {statQueries[index]?.data?.total ?? 0} đơn
-                  </strong>
+                  {(statQueries[index]?.data?.total ?? 0) > 0 ? (
+                    <strong className="order-summary__row-amount order-summary__row-amount--neutral">
+                      {statQueries[index]?.data?.total} đơn
+                    </strong>
+                  ) : null}
                 </button>
               ) : null,
             )}
@@ -799,7 +820,7 @@ export function OnlineBookingWorkspace() {
                 {formatMoney(waitAmount + confirmedAmount)}
               </small>
             </div>
-            <strong>{waitCount + confirmedCount}</strong>
+            {waitCount + confirmedCount > 0 ? <strong>{waitCount + confirmedCount}</strong> : null}
           </button>
           <div className="order-summary__breakdown">
             <button
@@ -819,7 +840,7 @@ export function OnlineBookingWorkspace() {
                 </span>
                 <small className="order-summary__hint">{formatMoney(waitAmount)}</small>
               </span>
-              <strong>{waitCount}</strong>
+              {waitCount > 0 ? <strong>{waitCount}</strong> : null}
             </button>
             <button
               type="button"
@@ -835,7 +856,7 @@ export function OnlineBookingWorkspace() {
                   <span className="order-summary__hint--muted"> · chờ khách đến</span>
                 </small>
               </span>
-              <strong>{confirmedCount}</strong>
+              {confirmedCount > 0 ? <strong>{confirmedCount}</strong> : null}
             </button>
             {/* Đã huỷ / Từ chối nằm ở thẻ Doanh thu phía trên (đơn không thành). */}
             {STAT_STATUSES.map((stat, index) =>
@@ -852,7 +873,7 @@ export function OnlineBookingWorkspace() {
                     <span className="order-summary__label">{stat.label}</span>
                     <small className="order-summary__hint">{stat.allDates ? 'hiện tại' : 'hôm nay'}</small>
                   </span>
-                  <strong>{statQueries[index]?.data?.total ?? 0}</strong>
+                  {(statQueries[index]?.data?.total ?? 0) > 0 ? <strong>{statQueries[index]?.data?.total}</strong> : null}
                 </button>
               ),
             )}

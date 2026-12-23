@@ -31,8 +31,99 @@
   --alert-surface: var(--color-warning-surface);
 }
 
+/* Máy đặt trước đang dùng: cùng màu đỏ với icon vé "khách đặt chỗ đến trễ" trên ô máy (--ws-ic-ticket-late). Không phải bộ lọc. */
+.ws-alert-filter--occupied {
+  --alert-color: var(--ws-ic-ticket-late, var(--color-danger-text));
+}
+
 .ws-alert-filter:hover {
   border-color: var(--alert-color);
+}
+
+/*
+ * Nhịp tim ("thịch-thịch" rồi nghỉ) chạy LIÊN TỤC khi nút còn hiện — nút chỉ hiện khi có việc cần xử lý (user chốt 2026-12-23).
+ * Áp cho mọi nút cảnh báo trong nhóm (Máy đặt trước đang dùng / Còn nợ / Nợ dịch vụ / Cảnh báo), màu vòng theo --alert-color.
+ * Chỉ dùng transform + box-shadow (không đổi layout). Người dùng bật "giảm chuyển động" của hệ điều hành ⇒ tắt hẳn.
+ */
+@keyframes ws-alert-heartbeat {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--alert-color) 0%, transparent);
+  }
+  12% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--alert-color) 45%, transparent);
+  }
+  24% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--alert-color) 0%, transparent);
+  }
+  36% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--alert-color) 40%, transparent);
+  }
+  52% {
+    transform: scale(1);
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--alert-color) 0%, transparent);
+  }
+}
+
+.ws-alert-filters .ws-alert-filter {
+  animation: ws-alert-heartbeat 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-alert-filters .ws-alert-filter {
+    animation: none;
+  }
+}
+
+.ws-alert-filter-wrap {
+  position: relative;
+  flex: none;
+}
+
+/* Menu chọn đơn khi có nhiều đơn: thả xuống dưới nút, canh theo mép trái nút. */
+.ws-alert-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  display: grid;
+  min-width: 18rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-md);
+}
+
+.ws-alert-menu__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  background: transparent;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ws-alert-menu__item:hover,
+.ws-alert-menu__item:focus-visible {
+  background: var(--color-surface-hover);
+  outline: none;
+}
+
+.ws-alert-menu__who {
+  margin-left: auto;
+  color: var(--color-text-muted);
 }
 
 .ws-alert-filter:focus-visible {

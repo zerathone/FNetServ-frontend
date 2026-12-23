@@ -75,7 +75,7 @@ export function InventoryWorkspace() {
     setParams(next === DEFAULT_VIEW ? { tab: 'stock' } : { tab: 'stock', view: next }, { replace: true })
 
   return (
-    <section className="inv-workspace">
+    <section className={tab === 'materials' ? 'page-fill inv-workspace' : 'inv-workspace'}>
       <PageHeader
         eyebrow="Quản lý"
         title="Kho & nguyên liệu"

@@ -92,6 +92,8 @@ export type BoardResponse = {
   lateHoldMin: number
   /** Từ giờ bắt đầu − lockWindowMin guard login chặn người khác vào máy đã đặt. Optional: server cũ không trả (web dùng 180). */
   lockWindowMin?: number
+  /** Chủ đơn được vào máy sớm hơn giờ bắt đầu bấy nhiêu phút (giá trị server đang thực thi). Optional: server cũ không trả. */
+  earlyLoginMin?: number
   slotBufferMin: number
   horizon: { from: string; to: string }
   machines: BoardMachine[]
@@ -286,6 +288,7 @@ function buildMockBoard(): BoardResponse {
     requireOffWithinMin: mockConfig.time.require_off_within,
     lateHoldMin: mockConfig.station.late_hold,
     lockWindowMin: mockConfig.station.lock_window,
+    earlyLoginMin: mockConfig.station.early_login,
     slotBufferMin: mockConfig.time.buffer,
     horizon: { from: isoOffset(Date.now()), to: isoOffset(Date.now() + 8 * HOUR) },
     machines: mockConfig.setting.enabled === 1 ? machines : [],

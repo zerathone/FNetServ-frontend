@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiGetBlob, apiPost, apiPostForm, apiPut } from './client'
+import { blankGarbledFields } from '../lib/garbledText'
 import {
   buildAdvQuery,
   buildChangeGroupBody,
@@ -214,7 +215,11 @@ export const getUsers = (
   if (q && qby) url += `&qby=${qby}`;
   if (birthday) url += `&birthday=${birthday}`;
   if (birthday === 'month' && birthdayMonth) url += `&month=${birthdayMonth}`;
-  return apiGet<UsersResponse>(url);
+  // Trường giải mã sai (ký tự "�") -> để trống thay vì hiện rác.
+  return apiGet<UsersResponse>(url).then((res) => ({
+    ...res,
+    items: res.items.map(blankGarbledFields),
+  }));
 }
 
 /** Tổng số tài khoản từng tab (GET /users/counts: 3 câu COUNT(*) ở server, không tải danh sách). */
@@ -276,17 +281,21 @@ export interface ComboCardDetail {
 }
 
 export const getComboCardDetail = (userId: number) =>
-  apiGet<ComboCardDetail>(`/users/combo-card?userId=${userId}`)
+  apiGet<ComboCardDetail>(`/users/combo-card?userId=${userId}`).then(blankGarbledFields)
 
 /** Danh sách thẻ combo (tab "Thẻ Combo"). Tìm theo tiền tố tên đăng nhập, lọc ở server sau khi giải mã. */
 export const getComboCards = (limit = 200, offset = 0, q?: string) => {
   let url = `/users?type=combo&limit=${limit}&offset=${offset}`
   if (q) url += `&q=${encodeURIComponent(q)}`
-  return apiGet<ComboCardsResponse>(url)
+  // Trường giải mã sai (ký tự "�") -> để trống thay vì hiện rác.
+  return apiGet<ComboCardsResponse>(url).then((res) => ({
+    ...res,
+    items: res.items.map(blankGarbledFields),
+  }))
 }
 
 export const getUserDetail = (userId: number) =>
-  apiGet<UserDetail>(`/user?id=${userId}`)
+  apiGet<UserDetail>(`/user?id=${userId}`).then(blankGarbledFields)
 
 export const updateUserDetail = (body: UpdateUserDetailBody) =>
   apiPut<UpdateUserDetailResult, UpdateUserDetailBody>('/user', body)

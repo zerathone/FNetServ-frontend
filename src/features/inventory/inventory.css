@@ -6,6 +6,26 @@
   gap: var(--page-gap);
 }
 
+/* Tab Nguyên liệu: .page-fill canh bằng khung view, một .page-card (service-page, services.css) gom hàng tổng + bộ lọc +
+   danh sách; chỉ vùng bảng cuộn. Các tab khác của trang Kho giữ nguyên bố cục lưới. */
+.inv-workspace.page-fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.inv-workspace.page-fill > * {
+  flex: none;
+}
+
+.inv-workspace.page-fill > .page-card {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.service-page .inv-table-wrap {
+  max-height: none;
+}
+
 .inv-stack {
   display: grid;
   gap: var(--page-gap);

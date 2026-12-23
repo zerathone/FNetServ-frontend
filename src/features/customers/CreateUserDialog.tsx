@@ -38,6 +38,7 @@ import { pushToast } from '../../store/toast'
 import { CustomerCameraDialog } from './CustomerCameraDialog'
 import { DateInput, Field } from './CustomerFormFields'
 import { blobToDataUrl } from './CustomerInspector'
+import { normalizeAccountName } from './customerProfileModel'
 import { CustomerVerificationDialogs } from './CustomerVerificationDialogs'
 import { MemberRegisterDialog } from './MemberRegisterDialog'
 import './customers.css'
@@ -57,6 +58,7 @@ type FieldName = 'username' | 'password' | 'group'
 const KIND_LABEL = { member: 'hội viên', staff: 'nhân viên' } as const
 const GROUP_TYPE_CODE = { member: 2, staff: 4 } as const
 const STAFF_GROUP_ID = 4
+const MEMBER_GROUP_ID = 2
 
 const EMPTY_DRAFT: Draft = {
   username: '',
@@ -134,19 +136,22 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
     enabled: open,
   })
   const groups = useMemo(
-    // Nhóm nhân viên là nhóm hệ thống: MFC (DAOPriceList::listByUserTypes) không hề lọc Active nên web cũng không lọc,
-    // nếu không DB có nhóm này Active=0 thì form báo "chưa có nhóm" dù nhóm vẫn tồn tại.
-    () => (groupsQuery.data ?? []).filter((g) => g.typeCode === GROUP_TYPE_CODE[kind] && (kind === 'staff' || g.active)),
+    // Parity MFC (CUserdetailDlg::AddUserGroupToCombo → DAOPriceList::listByUserTypes): chỉ lọc theo loại nhóm, KHÔNG lọc Active.
+    // Cột Active của PriceListTb KHÔNG có nghĩa "ngừng hoạt động": MFC chỉ dùng nó để chọn biểu tượng trong UserGroupList,
+    // nhóm hệ thống mặc định (vd "Hội viên" id 2) vẫn có Active=0. Lọc Active ở web từng làm mất nhóm này khỏi danh sách.
+    () => (groupsQuery.data ?? []).filter((g) => g.typeCode === GROUP_TYPE_CODE[kind]),
     [groupsQuery.data, kind],
   )
   // Nhân viên: chỉ có DUY NHẤT nhóm hệ thống "Nhân viên" (id 4, type 4), không cho chọn nhóm khác.
   // Nếu DB cũ lỡ có nhiều nhóm type 4 thì vẫn ưu tiên id 4 rồi mới đến nhóm đầu tiên.
   const staffGroup = kind === 'staff' ? (groups.find((g) => g.id === STAFF_GROUP_ID) ?? groups[0]) : undefined
+  // Hội viên: chưa chọn thì mặc định nhóm hệ thống "Hội viên" (id 2) như MFC (PriceId == 2 → SetCurSel), không phải nhóm đầu danh sách.
+  const defaultMemberGroup = kind === 'member' ? groups.find((g) => g.id === MEMBER_GROUP_ID) : undefined
   const selectedGroupId = staffGroup
     ? staffGroup.id
     : groups.some((g) => g.id === draft.userGroupId)
       ? draft.userGroupId
-      : groups[0]?.id || 0
+      : defaultMemberGroup?.id || groups[0]?.id || 0
 
   const username = draft.username.trim()
   const errors: Partial<Record<FieldName, string>> = {}
@@ -157,7 +162,7 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
     else if (username.toUpperCase() === 'ADMIN') errors.username = 'Không được dùng tên ADMIN.'
     if (!draft.password) errors.password = 'Nhập mật khẩu hoặc bấm Tạo ngẫu nhiên.'
   }
-  if (!selectedGroupId && !groupsQuery.isLoading) errors.group = kind === 'staff' ? 'Chưa có nhóm nhân viên trong hệ thống.' : `Chưa có nhóm ${KIND_LABEL[kind]} đang hoạt động.`
+  if (!selectedGroupId && !groupsQuery.isLoading) errors.group = kind === 'staff' ? 'Chưa có nhóm nhân viên trong hệ thống.' : `Chưa có nhóm ${KIND_LABEL[kind]} trong hệ thống.`
 
   const reset = () => {
     setDraft(EMPTY_DRAFT)
@@ -414,7 +419,7 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
                   aria-invalid={Boolean(shown('username'))}
                   aria-describedby={describedBy('create-user-username', 'username')}
                   value={draft.username}
-                  onChange={(e) => patch({ username: e.target.value })}
+                  onChange={(e) => patch({ username: normalizeAccountName(e.target.value) })}
                 />
               </Field>
               <Field id="create-user-password" label="Mật khẩu" icon={<LockKey size={18} weight="bold" aria-hidden="true" />} error={shown('password')}>
@@ -478,7 +483,7 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
                   onChange={(e) => patch({ userGroupId: Number(e.target.value) })}
                   onBlur={() => touch('group')}
                 >
-                  {groups.length ? groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>) : <option value={0}>Không có nhóm đang hoạt động</option>}
+                  {groups.length ? groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>) : <option value={0}>Không có nhóm nào</option>}
                 </Select>
                 )}
               </Field>

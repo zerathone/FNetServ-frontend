@@ -202,7 +202,7 @@ export function AppPolicyWorkspace() {
   }
 
   return (
-    <section className="app-policy-workspace">
+    <div className="page-fill app-policy-workspace">
       <PageHeader
         eyebrow="Quản trị máy trạm"
         title="Chính sách ứng dụng"
@@ -220,6 +220,8 @@ export function AppPolicyWorkspace() {
         }
       />
 
+      {/* Một khung duy nhất (cùng chuẩn Nhật ký hệ thống): tab loại + tìm kiếm + danh sách; chỉ vùng danh sách cuộn. */}
+      <section className="page-card app-policy-page" aria-label={typeLabel(activeType)}>
       <nav className="app-policy-tabs" role="tablist" aria-label="Loại chính sách ứng dụng">
         <button
           type="button"
@@ -241,8 +243,8 @@ export function AppPolicyWorkspace() {
         </button>
       </nav>
 
-      <section className="app-policy-toolbar">
-        <label className="ds-field">
+      <div className="log-toolbar" role="search">
+        <label className="ds-field app-policy-search">
           <span className="ds-visually-hidden">Tìm ứng dụng</span>
           <div className="ds-input-group ds-input-group--search">
             <div className="ds-search-input">
@@ -267,9 +269,9 @@ export function AppPolicyWorkspace() {
             </div>
           </div>
         </label>
-      </section>
+      </div>
 
-      <section className="app-policy-panel" aria-label={typeLabel(activeType)}>
+      <div className="log-table-card app-policy-list">
         <ListToolbar
           count={<>Tổng <strong>{new Intl.NumberFormat('vi-VN').format(entries.length)}</strong></>}
           actions={
@@ -285,6 +287,7 @@ export function AppPolicyWorkspace() {
           }
         />
 
+        <div className="log-table-card__scroll">
         {activeQuery.isLoading ? (
           <StateView title="Đang tải chính sách ứng dụng…" />
         ) : activeQuery.isError ? (
@@ -389,6 +392,8 @@ export function AppPolicyWorkspace() {
             </table>
           </div>
         )}
+        </div>
+      </div>
       </section>
 
       <Dialog
@@ -566,6 +571,6 @@ export function AppPolicyWorkspace() {
           Thao tác này có hiệu lực với chính sách máy trạm sử dụng danh sách đó.
         </InlineAlert>
       </ConfirmAction>
-    </section>
+    </div>
   )
 }

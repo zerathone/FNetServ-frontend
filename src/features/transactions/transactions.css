@@ -1,56 +1,46 @@
-.transaction-workspace {
+/* Trang Nhật ký giao dịch dùng chung khung với Nhật ký hệ thống: .page-fill > .page-card (App.css) chứa
+   thanh lọc (.log-toolbar) + danh sách (.log-table-card) liền nhau; chỉ .log-table-card__scroll cuộn. */
+.transaction-page {
   min-width: 0;
-  display: grid;
-  gap: var(--page-gap);
 }
 
-.transaction-filters {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
+.transaction-page > .log-toolbar,
+.transaction-page > .transaction-notices {
+  flex: none;
 }
 
+/* Hàng lọc: .log-filter-controls (App.css) cho ngày cố định 21rem + ô tìm kiếm co giãn; nút công nợ / xóa nhật ký sát mép phải. */
 .transaction-filters__fields {
-  display: flex;
-  flex: 1;
-  flex-wrap: nowrap;
-  align-items: flex-end;
-  min-width: 0;
+  align-items: stretch;
   gap: var(--space-3);
 }
 
-/* .ds-date-range tự set width:100% (đúng khi nằm trong 1 cột grid cố định) -- ở đây la flex item
-   nen phai ep flex-basis co dinh, khong thi no chiem het khong gian, day Select/o tim kiem vo. */
-.transaction-filters__fields > .ds-date-range {
-  flex: 0 0 auto;
-  width: 21rem;
-}
-
-/* "Xem/Bỏ xem công nợ" + "Xóa nhật ký" nằm cùng hàng với chọn ngày + tìm kiếm, sát mép phải. */
 .transaction-filters__actions {
   display: flex;
   flex: 0 0 auto;
-  align-items: flex-end;
+  align-items: stretch;
   gap: var(--space-2);
-}
-
-.transaction-panel > .ds-list-toolbar {
-  padding-left: 0;
-  padding-right: 0;
 }
 
 .transaction-search {
   min-width: 0;
   display: flex;
-  align-items: end;
+  align-items: stretch;
   gap: var(--space-2);
+}
+
+/* Thông báo + kết quả xác minh nằm giữa thanh lọc và danh sách; rỗng thì không chiếm chỗ.
+   Giới hạn chiều cao để danh sách xác minh dài không đẩy bảng ra khỏi khung. */
+.transaction-notices {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 45%;
+  margin-bottom: var(--page-gap);
+  overflow-y: auto;
+}
+
+.transaction-notices:empty {
+  display: none;
 }
 
 .transaction-resolver {
@@ -117,26 +107,10 @@
   font-size: var(--font-size-xs);
 }
 
-.transaction-panel {
-  min-height: 24rem;
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  background: var(--color-surface-default);
-  box-shadow: var(--shadow-sm);
-}
-
-.transaction-table-wrap {
-  min-width: 0;
-  overflow-x: auto;
-}
-
-/* Header bảng liền ngay dưới đường kẻ của toolbar: bù lại khoảng gap của panel (nếu không sẽ có dải trống ~12px làm header trông cao). */
-.transaction-panel > .ds-list-toolbar + .transaction-table-wrap {
-  margin-top: calc(var(--space-3) * -1);
+/* Danh sách chiếm hết phần còn lại của khung (.log-table-card = flex column, overflow hidden). */
+.transaction-list {
+  flex: 1;
+  min-height: 0;
 }
 
 .transaction-table {
@@ -145,8 +119,13 @@
   border-collapse: collapse;
 }
 
-/* Đồng bộ với .data-table th (App.css) — dùng token header bảng dùng chung (--table-header-*). */
+/* Đồng bộ với .data-table th (App.css) — dùng token header bảng dùng chung (--table-header-*).
+   Sticky để tiêu đề cột đứng yên khi cuộn trong danh sách. */
 .transaction-table th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-surface-default);
   padding: var(--table-header-padding-y) var(--table-cell-padding-x);
   border-bottom: 1px solid var(--color-surface-hover);
   color: var(--color-text-muted);
@@ -341,7 +320,7 @@
 
 @media (max-width: 1100px) {
   .transaction-filters__fields {
-    min-width: 100%;
+    flex-wrap: wrap;
   }
 
   .transaction-resolver__list {
@@ -350,19 +329,10 @@
 }
 
 @media (max-width: 700px) {
-  .transaction-filters {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .transaction-filters__fields,
   .transaction-search {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .transaction-filters__fields > .ds-date-range {
-    width: 100%;
   }
 
   .transaction-filters__actions {

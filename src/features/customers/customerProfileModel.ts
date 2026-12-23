@@ -69,6 +69,20 @@ export function toUpdateBody(
 export const USERNAME_MAX_LENGTH = 50
 
 /**
+ * Chuẩn hoá chữ đang gõ/dán vào ô tên tài khoản (hội viên, nhân viên, mọi loại): CHỮ IN, KHÔNG DẤU.
+ * Bỏ dấu tiếng Việt (đ → D), chữ thường → chữ in, loại ký tự ngoài ASCII hiển thị được (emoji, ký tự lạ...).
+ */
+export function normalizeAccountName(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^\x20-\x7e]/g, '')
+    .toUpperCase()
+}
+
+/**
  * Kiểm tên đăng nhập MỚI theo đúng luật server (PUT /user): không rỗng, ≤ 50, không chứa dấu nháy đơn / gạch chéo ngược /
  * ký tự điều khiển, không chứa "(", không bắt đầu bằng dấu nháy kép hoặc "NULL"/"null" (tên được ghi thẳng vào SQL nên
  * server chặn các dạng trông như biểu thức), và không được là ADMIN. Trả `null` nếu hợp lệ. Trùng tên người khác thì

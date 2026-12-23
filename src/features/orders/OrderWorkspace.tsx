@@ -538,18 +538,20 @@ export function OrderWorkspace() {
   // "Chọn tất cả" của Dịch vụ chỉ gom key kiểu qr/service -- đơn đã duyệt dùng khoá/bulk action riêng
   // (selectedAcceptedUnpaidKeys, xem ghi chú ở toggleAcceptedUnpaidSelection).
   const cancellableVisibleEntries = visibleServiceEntries.filter((entry) => entry.kind !== 'accepted-unpaid')
-  const allSelected =
-    cancellableVisibleEntries.length > 0 &&
-    cancellableVisibleEntries.every((entry) => selectedKeys.has(entry.key))
   const selectedAcceptedUnpaidGroups = acceptedUnpaidGroups.filter((group) =>
     selectedAcceptedUnpaidKeys.has(acceptedUnpaidSelectKey(group)),
   )
   const visibleAcceptedUnpaidEntries = visibleServiceEntries.filter(
     (entry): entry is Extract<QueueEntry, { kind: 'accepted-unpaid' }> => entry.kind === 'accepted-unpaid',
   )
-  const allAcceptedUnpaidSelected =
-    visibleAcceptedUnpaidEntries.length > 0 &&
-    visibleAcceptedUnpaidEntries.every((entry) => selectedAcceptedUnpaidKeys.has(entry.key))
+  // Hàng chọn trên đầu danh sách (cách bố trí như Kho): "k / N đơn đã chọn" + nút thao tác cùng một hàng với ô chọn tất cả.
+  const selectedOrderCount = selectedEntries.length + selectedAcceptedUnpaidGroups.length
+  const selectableOrderCount = Math.max(filteredServiceEntries.length, selectedOrderCount)
+  const visibleSelectableCount = cancellableVisibleEntries.length + visibleAcceptedUnpaidEntries.length
+  const visibleSelectedCount =
+    cancellableVisibleEntries.filter((entry) => selectedKeys.has(entry.key)).length +
+    visibleAcceptedUnpaidEntries.filter((entry) => selectedAcceptedUnpaidKeys.has(entry.key)).length
+  const allVisibleOrdersSelected = visibleSelectableCount > 0 && visibleSelectedCount === visibleSelectableCount
   const serviceTotal = groupedOrders.reduce(
     (sum, order) => sum + orderAmount(order, qtyOverrides),
     0,
@@ -624,7 +626,10 @@ export function OrderWorkspace() {
     })
     const cardTone = worstTagTone(lineInfos.map((entry) => entry.info.tone))
     return (
-      <article key={qrSelectKey(group)} className={`order-card order-card--qr${cardStockClass(cardTone)}`}>
+      <article
+        key={qrSelectKey(group)}
+        className={`order-card order-card--qr${cardStockClass(cardTone)}${selectedKeys.has(qrSelectKey(group)) ? ' is-selected' : ''}`}
+      >
         <label className="order-card__check">
           <input
             type="checkbox"
@@ -759,7 +764,10 @@ export function OrderWorkspace() {
     })
     const cardTone = worstTagTone(lineInfos.map((entry) => entry.info.tone))
     return (
-    <article key={selectKey} className={`order-card${cardStockClass(cardTone)}`}>
+    <article
+      key={selectKey}
+      className={`order-card${cardStockClass(cardTone)}${selectedAcceptedUnpaidKeys.has(selectKey) ? ' is-selected' : ''}`}
+    >
       <label className="order-card__check">
         <input
           type="checkbox"
@@ -865,7 +873,7 @@ export function OrderWorkspace() {
     }))
     const cardTone = worstTagTone([mainInfo.tone, ...childInfos.map((entry) => entry.info.tone)])
     return (
-      <article key={key} className={`order-card${cardStockClass(cardTone)}`}>
+      <article key={key} className={`order-card${cardStockClass(cardTone)}${selectedKeys.has(key) ? ' is-selected' : ''}`}>
         <label className="order-card__check">
           <input
             type="checkbox"
@@ -1052,7 +1060,7 @@ export function OrderWorkspace() {
     : null
 
   return (
-    <section className="order-workspace">
+    <div className="page-fill order-workspace">
       <PageHeader
         eyebrow="Thu ngân"
         title="Đơn dịch vụ"
@@ -1093,6 +1101,7 @@ export function OrderWorkspace() {
         }
       />
 
+      <section className="page-card order-page">
       {deductAlerts.map((alert) => (
         <InlineAlert key={alert.paymentId} tone="danger">
           <div className="order-deduct-alert">
@@ -1247,7 +1256,9 @@ export function OrderWorkspace() {
                 {formatMoney(serviceTotal + acceptedUnpaidTotal + qrPaidTotal)}
               </small>
             </div>
-            <strong>{groupedOrders.length + qrGroups.length + acceptedUnpaidGroups.length}</strong>
+            {groupedOrders.length + qrGroups.length + acceptedUnpaidGroups.length > 0 ? (
+              <strong>{groupedOrders.length + qrGroups.length + acceptedUnpaidGroups.length}</strong>
+            ) : null}
           </button>
           <div className="order-summary__breakdown">
             <button
@@ -1260,7 +1271,7 @@ export function OrderWorkspace() {
                 <span className="order-summary__label">Dịch vụ</span>
                 <small className="order-summary__hint">{formatMoney(serviceTotal)}</small>
               </span>
-              <strong>{groupedOrders.length}</strong>
+              {groupedOrders.length > 0 ? <strong>{groupedOrders.length}</strong> : null}
             </button>
             {/* Đơn ĐÃ DUYỆT nhưng còn nợ tiền -- CÓ nằm trong tổng "Đơn chờ" và view "Tất cả" (user chốt
                 2026-10-05, chỉ Web UI; Qt không hiện). Bấm vào lọc đúng view này. */}
@@ -1278,7 +1289,7 @@ export function OrderWorkspace() {
                   <span className="order-summary__hint--muted"> · chưa thu</span>
                 </small>
               </span>
-              <strong>{acceptedUnpaidGroups.length}</strong>
+              {acceptedUnpaidGroups.length > 0 ? <strong>{acceptedUnpaidGroups.length}</strong> : null}
             </button>
             <button
               type="button"
@@ -1290,7 +1301,7 @@ export function OrderWorkspace() {
                 <span className="order-summary__label">Đã thanh toán</span>
                 <small className="order-summary__hint">{formatMoney(qrPaidTotal)}</small>
               </span>
-              <strong>{qrGroups.length}</strong>
+              {qrGroups.length > 0 ? <strong>{qrGroups.length}</strong> : null}
             </button>
           </div>
           <OrderTopServices label="Top đang yêu cầu" items={topPendingServices} tone="pending" />
@@ -1377,7 +1388,7 @@ export function OrderWorkspace() {
 
       {showServicePanel ? (
         <div
-          className={`order-panel ${
+          className={`order-panel log-table-card order-list-card ${
             !servicesQuery.isLoading &&
             !servicesQuery.isError &&
             !acceptedUnpaidQuery.isLoading &&
@@ -1387,112 +1398,124 @@ export function OrderWorkspace() {
               : ''
           }`}
         >
-          {activeView === 'all' ? <h3 className="order-panel__heading">Dịch vụ &amp; đã thanh toán</h3> : null}
-          {/* 1 thanh chọn + 1 nút Hủy cho mọi loại thẻ. Đơn dịch vụ/QR (`/service/cancel`) và đơn đã duyệt
-              (`/service/clearaccepted`) vẫn là hai endpoint -- confirmAction gọi riêng từng bên. */}
-          {selectedEntries.length + selectedAcceptedUnpaidGroups.length > 0 ? (
-            <div className="order-selection">
-              <strong>{selectedEntries.length + selectedAcceptedUnpaidGroups.length} đơn đã chọn</strong>
-              <div>
-                <Button
-                  type="button"
-                  variant="danger"
-                  noRight={!canCancel}
-                  title={cancelTitle}
-                  onClick={() =>
-                    setConfirmation({
-                      type: 'cancel-selected',
-                      items: selectedEntries.flatMap((entry) =>
-                        entry.kind === 'qr'
-                          ? qrCancelItems(entry.group)
-                          : entry.kind === 'service'
-                            ? serviceCancelItems(entry.order)
-                            : [],
-                      ),
-                      auGroups: selectedAcceptedUnpaidGroups,
-                      entryCount: selectedEntries.length + selectedAcceptedUnpaidGroups.length,
-                      hasQr: selectedEntries.some((entry) => entry.kind === 'qr'),
-                    })
-                  }
-                >
-                  Hủy các đơn đã chọn
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setSelectedKeys(new Set())
-                    setSelectedAcceptedUnpaidKeys(new Set())
-                  }}
-                >
-                  Bỏ chọn
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
+          {activeView === 'all' ? <h3 className="order-panel__heading">Đơn dịch vụ</h3> : null}
           {servicesQuery.isLoading || acceptedUnpaidQuery.isLoading ? (
-            <StateView title="Đang tải đơn chờ" />
+            <div className="log-table-card__scroll">
+              <StateView title="Đang tải đơn chờ" />
+            </div>
           ) : servicesQuery.isError ? (
-            <StateView
-              title="Không tải được đơn dịch vụ"
-              description={(servicesQuery.error as Error).message}
-              action={<Button onClick={() => servicesQuery.refetch()}>Thử lại</Button>}
-            />
+            <div className="log-table-card__scroll">
+              <StateView
+                title="Không tải được đơn dịch vụ"
+                description={(servicesQuery.error as Error).message}
+                action={<Button onClick={() => servicesQuery.refetch()}>Thử lại</Button>}
+              />
+            </div>
           ) : acceptedUnpaidQuery.isError ? (
-            <StateView
-              title="Không tải được danh sách đơn đã duyệt"
-              description={(acceptedUnpaidQuery.error as Error).message}
-              action={<Button onClick={() => acceptedUnpaidQuery.refetch()}>Thử lại</Button>}
-            />
+            <div className="log-table-card__scroll">
+              <StateView
+                title="Không tải được danh sách đơn đã duyệt"
+                description={(acceptedUnpaidQuery.error as Error).message}
+                action={<Button onClick={() => acceptedUnpaidQuery.refetch()}>Thử lại</Button>}
+              />
+            </div>
           ) : filteredServiceEntries.length === 0 ? (
             // Rỗng là trạng thái phổ biến (hết việc) -- hiện 1 dòng ngắn, KHÔNG dùng StateView (ds-state
             // cao 10rem, tốn diện tích trang khi phải nhìn liên tục).
-            <p className="order-empty-compact">
-              {activeView === 'paid'
-                ? 'Không có đơn đã thanh toán đang chờ món.'
-                : activeView === 'accepted-unpaid'
-                  ? 'Không có đơn đã duyệt nào còn nợ tiền.'
-                  : hasSearch
-                    ? 'Không có đơn khớp bộ lọc hiện tại.'
-                    : 'Không có đơn nào đang chờ xử lý.'}
-            </p>
+            <div className="log-table-card__scroll">
+              <p className="order-empty-compact">
+                {activeView === 'paid'
+                  ? 'Không có đơn đã thanh toán đang chờ món.'
+                  : activeView === 'accepted-unpaid'
+                    ? 'Không có đơn đã duyệt nào còn nợ tiền.'
+                    : hasSearch
+                      ? 'Không có đơn khớp bộ lọc hiện tại.'
+                      : 'Không có đơn nào đang chờ xử lý.'}
+              </p>
+            </div>
           ) : (
             <>
-              <ListPagination
-                page={servicePage}
-                totalPages={serviceTotalPages}
-                canNext={servicePage < serviceTotalPages - 1}
-                onPrevious={() => setServicePage((value) => Math.max(0, value - 1))}
-                onNext={() => setServicePage((value) => Math.min(serviceTotalPages - 1, value + 1))}
-              />
-              {/* 1 ô chọn tất cả cho mọi loại thẻ đang hiển thị. Hai tập chọn (dịch vụ/QR và đã duyệt) vẫn tách
-                  riêng vì Hủy đi hai endpoint khác nhau -- ô này chỉ đặt/bỏ cả hai cùng lúc. */}
-              {cancellableVisibleEntries.length + visibleAcceptedUnpaidEntries.length > 0 ? (
-                <label className="order-select-all">
-                  <input
-                    type="checkbox"
-                    checked={
-                      (cancellableVisibleEntries.length === 0 || allSelected) &&
-                      (visibleAcceptedUnpaidEntries.length === 0 || allAcceptedUnpaidSelected)
-                    }
-                    onChange={(event) => {
-                      const checked = event.target.checked
-                      const apply = (current: Set<string>, keys: string[]) => {
-                        const next = new Set(current)
-                        keys.forEach((key) => (checked ? next.add(key) : next.delete(key)))
-                        return next
+              <div className="order-list-card__bar order-list-card__bar--select">
+                {/* 1 ô chọn tất cả cho mọi loại thẻ đang hiển thị. Hai tập chọn (dịch vụ/QR và đã duyệt) vẫn tách
+                    riêng vì Hủy đi hai endpoint khác nhau -- ô này chỉ đặt/bỏ cả hai cùng lúc. Có tick thì cùng hàng
+                    đổi thành "k / N đơn đã chọn" + nút Hủy / Bỏ chọn (không đổi chiều cao hàng nên danh sách không bị giật). */}
+                {visibleSelectableCount > 0 ? (
+                  <label className="order-select-all">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleOrdersSelected}
+                      ref={(el) => {
+                        if (el) el.indeterminate = !allVisibleOrdersSelected && visibleSelectedCount > 0
+                      }}
+                      aria-label="Chọn tất cả đơn đang hiển thị"
+                      onChange={(event) => {
+                        const checked = event.target.checked
+                        const apply = (current: Set<string>, keys: string[]) => {
+                          const next = new Set(current)
+                          keys.forEach((key) => (checked ? next.add(key) : next.delete(key)))
+                          return next
+                        }
+                        setSelectedKeys((current) => apply(current, cancellableVisibleEntries.map((entry) => entry.key)))
+                        setSelectedAcceptedUnpaidKeys((current) =>
+                          apply(current, visibleAcceptedUnpaidEntries.map((entry) => entry.key)),
+                        )
+                      }}
+                    />
+                    {selectedOrderCount > 0 ? (
+                      <span className="order-select-all__count">
+                        <strong>{selectedOrderCount}</strong> / <strong>{selectableOrderCount}</strong> đơn đã chọn
+                      </span>
+                    ) : (
+                      'Chọn tất cả đơn đang hiển thị'
+                    )}
+                  </label>
+                ) : null}
+                {selectedOrderCount > 0 ? (
+                  <span className="order-selection__info" role="region" aria-label="Thao tác đơn đã chọn">
+                    <Button
+                      type="button"
+                      variant="danger"
+                      noRight={!canCancel}
+                      title={cancelTitle}
+                      onClick={() =>
+                        setConfirmation({
+                          type: 'cancel-selected',
+                          items: selectedEntries.flatMap((entry) =>
+                            entry.kind === 'qr'
+                              ? qrCancelItems(entry.group)
+                              : entry.kind === 'service'
+                                ? serviceCancelItems(entry.order)
+                                : [],
+                          ),
+                          auGroups: selectedAcceptedUnpaidGroups,
+                          entryCount: selectedOrderCount,
+                          hasQr: selectedEntries.some((entry) => entry.kind === 'qr'),
+                        })
                       }
-                      setSelectedKeys((current) => apply(current, cancellableVisibleEntries.map((entry) => entry.key)))
-                      setSelectedAcceptedUnpaidKeys((current) =>
-                        apply(current, visibleAcceptedUnpaidEntries.map((entry) => entry.key)),
-                      )
-                    }}
-                  />
-                  Chọn tất cả đơn đang hiển thị
-                </label>
-              ) : null}
-              <div className="order-list-region">
+                    >
+                      Hủy các đơn đã chọn
+                    </Button>
+                    <button
+                      type="button"
+                      className="selection-clear"
+                      onClick={() => {
+                        setSelectedKeys(new Set())
+                        setSelectedAcceptedUnpaidKeys(new Set())
+                      }}
+                    >
+                      Bỏ chọn
+                    </button>
+                  </span>
+                ) : null}
+                <ListPagination
+                  page={servicePage}
+                  totalPages={serviceTotalPages}
+                  canNext={servicePage < serviceTotalPages - 1}
+                  onPrevious={() => setServicePage((value) => Math.max(0, value - 1))}
+                  onNext={() => setServicePage((value) => Math.min(serviceTotalPages - 1, value + 1))}
+                />
+              </div>
+              <div className="log-table-card__scroll order-list-region">
                 <div className="order-list">
                   {visibleServiceEntries.map((entry) => {
                     if (entry.kind === 'qr') return renderQrCard(entry.group)
@@ -1507,43 +1530,52 @@ export function OrderWorkspace() {
       ) : null}
 
       {showCompletedPanel ? (
-        <div className="order-panel">
+        <div className="order-panel log-table-card order-list-card">
           <h3 className="order-panel__heading">
             Đơn hoàn thành hôm nay{completedMethod ? ` · ${COMPLETED_METHOD_LABEL[completedMethod]}` : ''}
           </h3>
           {completedTodayQuery.isLoading ? (
-            <StateView title="Đang tải đơn hoàn thành" />
+            <div className="log-table-card__scroll">
+              <StateView title="Đang tải đơn hoàn thành" />
+            </div>
           ) : completedTodayQuery.isError ? (
-            <StateView
-              title="Không tải được đơn hoàn thành"
-              description={(completedTodayQuery.error as Error).message}
-              action={<Button onClick={() => completedTodayQuery.refetch()}>Thử lại</Button>}
-            />
+            <div className="log-table-card__scroll">
+              <StateView
+                title="Không tải được đơn hoàn thành"
+                description={(completedTodayQuery.error as Error).message}
+                action={<Button onClick={() => completedTodayQuery.refetch()}>Thử lại</Button>}
+              />
+            </div>
           ) : completedGroups.length === 0 ? (
-            <StateView
-              title="Chưa có đơn hoàn thành hôm nay"
-              description={
-                hasSearch || completedMethod
-                  ? 'Không có đơn khớp bộ lọc hiện tại.'
-                  : 'Đơn dịch vụ sau khi thu tiền xong sẽ xuất hiện tại đây.'
-              }
-            />
+            <div className="log-table-card__scroll">
+              <StateView
+                title="Chưa có đơn hoàn thành hôm nay"
+                description={
+                  hasSearch || completedMethod
+                    ? 'Không có đơn khớp bộ lọc hiện tại.'
+                    : 'Đơn dịch vụ sau khi thu tiền xong sẽ xuất hiện tại đây.'
+                }
+              />
+            </div>
           ) : (
             <>
-              <ListPagination
-                page={completedPage}
-                totalPages={completedTotalPages}
-                canNext={completedPage < completedTotalPages - 1}
-                onPrevious={() => setCompletedPage((value) => Math.max(0, value - 1))}
-                onNext={() => setCompletedPage((value) => Math.min(completedTotalPages - 1, value + 1))}
-              />
-              <div className="order-list-region">
+              <div className="order-list-card__bar">
+                <ListPagination
+                  page={completedPage}
+                  totalPages={completedTotalPages}
+                  canNext={completedPage < completedTotalPages - 1}
+                  onPrevious={() => setCompletedPage((value) => Math.max(0, value - 1))}
+                  onNext={() => setCompletedPage((value) => Math.min(completedTotalPages - 1, value + 1))}
+                />
+              </div>
+              <div className="log-table-card__scroll order-list-region">
                 <div className="order-list">{visibleCompletedGroups.map((group) => renderCompletedCard(group))}</div>
               </div>
             </>
           )}
         </div>
       ) : null}
+      </section>
 
       <OrderConfirmDialog actions={actions} />
 
@@ -1554,6 +1586,6 @@ export function OrderWorkspace() {
         onPrint={(detailIds) => setPrintDetailIds(detailIds)}
       />
       <PrintTicketDialog detailIds={printDetailIds} onClose={() => setPrintDetailIds(null)} />
-    </section>
+    </div>
   )
 }

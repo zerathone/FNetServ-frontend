@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { ArrowsLeftRight, CalendarCheck, CaretLeft, CaretRight, CurrencyCircleDollar, GraduationCap, Money, Pause, Receipt, Warning, type Icon } from '@phosphor-icons/react'
 import { CallBellIcon } from './CallBellIcon'
 import type { MachineGroup } from '../../api/machine-groups'
@@ -304,6 +304,15 @@ export function WorkstationVirtualList({
     },
   })
 
+  // Bấm vào bất kỳ chỗ nào của dòng ⇒ mở chi tiết máy (không chỉ tên máy). Phần tử tương tác nằm trong dòng
+  // (checkbox, nút cờ "Gọi món"/"Thu tiền", tên máy…) tự xử lý lệnh của nó, không kích hoạt mở dòng.
+  // Đang bôi đen chữ trong dòng thì cũng không mở, để còn sao chép được.
+  const openFromRow = (event: MouseEvent<HTMLDivElement>, machine: WorkstationRuntime) => {
+    if ((event.target as HTMLElement).closest('button, input, a, select, textarea, label')) return
+    if (window.getSelection()?.toString()) return
+    onOpen(machine)
+  }
+
   const renderCell = (column: ColumnDefinition, machine: WorkstationRuntime) => {
     const clock = interpolateSession(machine, elapsedSeconds)
     if (column.id === 'machine') {
@@ -497,7 +506,7 @@ export function WorkstationVirtualList({
             {visibleMachines.map((machine, index) => {
               const selectedRow = selected.has(machine.hostName)
               const rowIndex = start + index
-              return <div key={machine.hostName} className={`ws-table__row ws-table__grid${selectedRow ? ' ws-table__row--selected' : ''}`} role="row" aria-rowindex={rowIndex + 2} style={{ ...gridStyle, height: `${tops[rowIndex + 1] - tops[rowIndex]}px`, transform: `translateY(${tops[rowIndex]}px)` }} onDoubleClick={() => onOpen(machine)}>
+              return <div key={machine.hostName} className={`ws-table__row ws-table__grid${selectedRow ? ' ws-table__row--selected' : ''}`} role="row" aria-rowindex={rowIndex + 2} style={{ ...gridStyle, height: `${tops[rowIndex + 1] - tops[rowIndex]}px`, transform: `translateY(${tops[rowIndex]}px)` }} onClick={(event) => openFromRow(event, machine)}>
                 <div role="cell"><input type="checkbox" data-host-check={machine.hostName} aria-label={`Chọn ${machine.hostName}`} checked={selectedRow} onChange={() => onToggle(machine.hostName)} /></div>
                 {visibleColumns.map((column) => <div key={column.id} className="ws-table__cell-wrap">{renderCell(column, machine)}</div>)}
               </div>

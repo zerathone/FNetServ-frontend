@@ -1,10 +1,11 @@
-import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { X } from '@phosphor-icons/react'
-import type { MapItem, MapLayout, MapPcItem } from '../../../api/workstationMapTypes.ts'
+import type { MapItem, MapLayout, MapPcItem, MapRectShape } from '../../../api/workstationMapTypes.ts'
 import { MapDecorGlyph } from './MapDecorGlyph'
 import { MapLabelText } from './MapLabelText'
+import { MapShapes, type ShapeCorner } from './MapShapes'
 import { readDragPayload, writeDragPayload, type MapDragPayload } from './mapDrag.ts'
-import { DECOR_LABEL, cellKey, isLabel, isPc } from './mapModel.ts'
+import { DECOR_LABEL, cellKey, isLabel, isPc, shapesOf } from './mapModel.ts'
 import './map.css'
 
 // Khung vẽ lưới sơ đồ, DÙNG CHUNG cho trình chỉnh sửa (mode 'edit': mọi ô là một đích bấm / thả) và màn hình thu ngân
@@ -25,6 +26,15 @@ type MapCanvasProps = {
   onCellPointerEnter?: (c: number, r: number) => void
   onCellDrop?: (c: number, r: number, payload: MapDragPayload) => void
   onRemove?: (c: number, r: number) => void
+  /** Khung chữ nhật / vuông đang kéo vẽ (xem trước, chưa thuộc bố cục). */
+  previewShape?: MapRectShape | null
+  selectedShape?: number | null
+  /** Cạnh / góc của khung có bắt chuột không (công cụ Chọn / Xóa). */
+  shapesInteractive?: boolean
+  /** Đang kéo vẽ / đổi cỡ khung: khung xuyên chuột để rê tới ô bên dưới. */
+  shapesBusy?: boolean
+  onShapePointerDown?: (index: number, event: ReactPointerEvent) => void
+  onShapeCornerPointerDown?: (index: number, corner: ShapeCorner, event: ReactPointerEvent) => void
 }
 
 export function MapCanvas({
@@ -39,8 +49,26 @@ export function MapCanvas({
   onCellPointerEnter,
   onCellDrop,
   onRemove,
+  previewShape,
+  selectedShape,
+  shapesInteractive,
+  shapesBusy,
+  onShapePointerDown,
+  onShapeCornerPointerDown,
 }: MapCanvasProps) {
   const items = useMemo(() => new Map(layout.items.map((item) => [cellKey(item.c, item.r), item])), [layout.items])
+  // Lớp khung đứng ĐẦU cây con: ở chế độ xem nó nằm dưới mọi ô (thứ tự vẽ), ở chế độ sửa CSS nâng nó lên trên ô.
+  const shapesLayer = (
+    <MapShapes
+      shapes={shapesOf(layout)}
+      preview={previewShape}
+      selectedIndex={selectedShape}
+      interactive={shapesInteractive}
+      busy={shapesBusy}
+      onShapePointerDown={onShapePointerDown}
+      onCornerPointerDown={onShapeCornerPointerDown}
+    />
+  )
 
   const style = {
     '--wsmap-cell': cell,
@@ -60,6 +88,7 @@ export function MapCanvas({
   if (mode === 'view') {
     return (
       <div className="wsmap wsmap--view" style={style}>
+        {shapesLayer}
         {layout.items.map((item) => (
           <div
             key={cellKey(item.c, item.r)}
@@ -127,6 +156,7 @@ export function MapCanvas({
 
   return (
     <div className="wsmap wsmap--edit" style={style}>
+      {shapesLayer}
       {cells}
     </div>
   )

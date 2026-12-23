@@ -7,6 +7,7 @@ import {
   Martini,
   NumberCircleEight,
   PingPong,
+  PottedPlant,
   SoccerBall,
   SteeringWheel,
   Toilet,
@@ -35,6 +36,7 @@ const DECOR_ICONS: Record<IconDecorType, Icon> = {
   console: GameController,
   sofa: Couch,
   fire_extinguisher: FireExtinguisher,
+  potted_plant: PottedPlant,
 }
 
 /**

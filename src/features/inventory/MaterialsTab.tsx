@@ -153,6 +153,7 @@ export function MaterialsTab() {
 
   return (
     <>
+      <section className="page-card service-page">
       <section className="service-panel__summary" aria-label="Tóm tắt danh mục nguyên liệu">
         <button
           type="button"
@@ -199,7 +200,7 @@ export function MaterialsTab() {
         </Button>
       </section>
 
-      <section className="service-panel" aria-label="Danh sách nguyên liệu">
+      <section className="service-panel log-table-card" aria-label="Danh sách nguyên liệu">
         <ListToolbar
           count={
             selectedRows.length > 0 ? (
@@ -235,42 +236,50 @@ export function MaterialsTab() {
           actions={<RefreshButton loading={query.isFetching} onClick={() => void query.refetch()} />}
         />
       {query.isLoading ? (
-        <StateView title="Đang tải nguyên liệu…" />
+        <div className="log-table-card__scroll">
+          <StateView title="Đang tải nguyên liệu…" />
+        </div>
       ) : query.isError ? (
-        <StateView
-          title="Không tải được nguyên liệu"
-          description={describeInventoryError(query.error)}
-          action={
-            <Button type="button" onClick={() => void query.refetch()}>
-              Thử lại
-            </Button>
-          }
-        />
-      ) : !supported ? (
-        <StateView
-          title="Cơ sở dữ liệu chưa có bảng nguyên liệu"
-          description="Bảng được tạo khi máy chủ khởi động lần đầu với phiên bản mới. Hãy khởi động lại máy chủ."
-        />
-      ) : rows.length === 0 ? (
-        <StateView
-          title={hasActiveFilter ? 'Không có nguyên liệu phù hợp' : 'Chưa có nguyên liệu nào'}
-          description={hasActiveFilter ? 'Thử từ khóa hoặc bộ lọc tồn kho khác.' : 'Bấm “Thêm nguyên liệu” để bắt đầu.'}
-          action={
-            hasActiveFilter ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  setFilter('all')
-                  setSearch('')
-                }}
-              >
-                Xóa bộ lọc
+        <div className="log-table-card__scroll">
+          <StateView
+            title="Không tải được nguyên liệu"
+            description={describeInventoryError(query.error)}
+            action={
+              <Button type="button" onClick={() => void query.refetch()}>
+                Thử lại
               </Button>
-            ) : undefined
-          }
-        />
+            }
+          />
+        </div>
+      ) : !supported ? (
+        <div className="log-table-card__scroll">
+          <StateView
+            title="Cơ sở dữ liệu chưa có bảng nguyên liệu"
+            description="Bảng được tạo khi máy chủ khởi động lần đầu với phiên bản mới. Hãy khởi động lại máy chủ."
+          />
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="log-table-card__scroll">
+          <StateView
+            title={hasActiveFilter ? 'Không có nguyên liệu phù hợp' : 'Chưa có nguyên liệu nào'}
+            description={hasActiveFilter ? 'Thử từ khóa hoặc bộ lọc tồn kho khác.' : 'Bấm “Thêm nguyên liệu” để bắt đầu.'}
+            action={
+              hasActiveFilter ? (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setFilter('all')
+                    setSearch('')
+                  }}
+                >
+                  Xóa bộ lọc
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : (
-        <div className="inv-table-wrap">
+        <div className="inv-table-wrap log-table-card__scroll">
           <table className="inv-table">
             <thead>
               <tr>
@@ -415,6 +424,7 @@ export function MaterialsTab() {
           </table>
         </div>
       )}
+      </section>
       </section>
 
       <MaterialEditor

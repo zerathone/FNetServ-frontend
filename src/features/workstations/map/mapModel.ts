@@ -2,13 +2,17 @@ import {
   MAP_DECOR_TYPES,
   MAP_LABEL_FONTS,
   MAP_LABEL_LIMITS,
+  MAP_SHAPE_LIMITS,
+  MAP_SHAPE_LINES,
   type MapDecorType,
   type MapItem,
   type MapLabelFont,
   type MapLabelItem,
   type MapLayout,
   type MapPcItem,
+  type MapRectShape,
   type MapSettings,
+  type MapShapeLine,
 } from '../../../api/workstationMapTypes.ts'
 
 // Mô hình thuần (không React) của sơ đồ máy trạm: đặt / dời / xóa / đổi cỡ lưới / xếp tự động.
@@ -52,6 +56,7 @@ export const DECOR_DEFS: readonly DecorDef[] = [
   { type: 'wc', label: 'Nhà vệ sinh', group: 'furniture' },
   { type: 'sofa', label: 'Sofa', group: 'furniture' },
   { type: 'fire_extinguisher', label: 'Bình chữa cháy', group: 'furniture' },
+  { type: 'potted_plant', label: 'Chậu cây', group: 'furniture' },
   { type: 'billiard', label: 'Bi-a', group: 'game' },
   { type: 'table_football', label: 'Đá banh bàn', group: 'game' },
   { type: 'ping_pong', label: 'Bóng bàn', group: 'game' },
@@ -169,6 +174,12 @@ export function normalizeLabelSize(value: unknown): number {
   return clampInt(value, MAP_LABEL_LIMITS.sizeMin, MAP_LABEL_LIMITS.sizeMax)
 }
 
+/** Góc xoay nhãn: làm tròn, đưa về 0–359 (âm / ≥360 quấn vòng); không phải số ⇒ 0. */
+export function normalizeLabelRotation(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  return ((Math.round(value) % 360) + 360) % 360
+}
+
 /** Nhãn mới với giá trị mặc định (chữ "Nhãn", phông ứng dụng, cỡ 14, màu theo giao diện). */
 export function newLabel(c: number, r: number): MapLabelItem {
   return { t: 'label', c, r, text: DEFAULT_LABEL_TEXT, font: 'default', size: LABEL_SIZE_DEFAULT }
@@ -181,10 +192,12 @@ export function readLabel(raw: Record<string, unknown>, c: number, r: number): M
   const label: MapLabelItem = { t: 'label', c, r, text, font: normalizeLabelFont(raw.font), size: normalizeLabelSize(raw.size) }
   const color = normalizeLabelColor(raw.color)
   if (color) label.color = color
+  const rot = normalizeLabelRotation(raw.rot)
+  if (rot) label.rot = rot
   return label
 }
 
-export type LabelPatch = { text?: string; color?: string | null; font?: MapLabelFont; size?: number }
+export type LabelPatch = { text?: string; color?: string | null; font?: MapLabelFont; size?: number; rot?: number }
 
 /**
  * Sửa thuộc tính nhãn tại (c,r). `color: null` = về màu theo giao diện. Chữ được phép RỖNG trong lúc gõ
@@ -201,6 +214,11 @@ export function updateLabelAt(layout: MapLayout, c: number, r: number, patch: La
     const color = patch.color === null ? undefined : normalizeLabelColor(patch.color)
     if (color) next.color = color
     else delete next.color
+  }
+  if (patch.rot !== undefined) {
+    const rot = normalizeLabelRotation(patch.rot)
+    if (rot) next.rot = rot
+    else delete next.rot // 0 = nằm ngang ⇒ không lưu
   }
   if (labelSig(next) === labelSig(target)) return layout
   return { ...layout, items: layout.items.map((item) => (item === target ? next : item)) }
@@ -220,7 +238,92 @@ export function finalizeLabels(layout: MapLayout): MapLayout {
 }
 
 function labelSig(item: MapLabelItem) {
-  return `${item.text}|${item.color ?? ''}|${normalizeLabelFont(item.font)}|${normalizeLabelSize(item.size)}`
+  return `${item.text}|${item.color ?? ''}|${normalizeLabelFont(item.font)}|${normalizeLabelSize(item.size)}|${normalizeLabelRotation(item.rot)}`
+}
+
+// ----- khung chữ nhật / vuông (task ws-map-rect) -----
+// Lớp riêng chồng lên lưới (KHÔNG chiếm ô): đặt / sửa / xóa theo CHỈ SỐ trong `layout.shapes`.
+
+export const SHAPE_LINE_LABEL: Record<MapShapeLine, string> = { solid: 'Nét liền', dashed: 'Nét đứt' }
+const SHAPE_LINE_SET = new Set<string>(MAP_SHAPE_LINES)
+
+export type CellPos = { c: number; r: number }
+
+const NO_SHAPES: readonly MapRectShape[] = []
+
+export function shapesOf(layout: MapLayout): readonly MapRectShape[] {
+  return layout.shapes ?? NO_SHAPES
+}
+
+/** Khung đi qua hai ô đối góc bất kỳ (kéo từ trái sang phải hay ngược lại đều được) — chuẩn hóa c1 ≤ c2, r1 ≤ r2. */
+export function rectFromCorners(a: CellPos, b: CellPos, line: MapShapeLine = 'solid'): MapRectShape {
+  return {
+    k: 'rect',
+    c1: Math.min(a.c, b.c),
+    r1: Math.min(a.r, b.r),
+    c2: Math.max(a.c, b.c),
+    r2: Math.max(a.r, b.r),
+    line,
+  }
+}
+
+export function rectInBounds(layout: MapLayout, rect: MapRectShape) {
+  return inBounds(layout, rect.c1, rect.r1) && inBounds(layout, rect.c2, rect.r2) && rect.c1 <= rect.c2 && rect.r1 <= rect.r2
+}
+
+/** Thêm khung. Ngoài lưới / quá giới hạn ⇒ trả nguyên bản cũ. */
+export function addRect(layout: MapLayout, rect: MapRectShape): MapLayout {
+  const shapes = shapesOf(layout)
+  if (!rectInBounds(layout, rect) || shapes.length >= MAP_SHAPE_LIMITS.max) return layout
+  return { ...layout, shapes: [...shapes, rect] }
+}
+
+/** Thay khung thứ `index` bằng khung đi qua hai ô đối góc `anchor` và `to` (kéo góc để đổi cỡ), GIỮ kiểu nét. */
+export function resizeRectAt(layout: MapLayout, index: number, anchor: CellPos, to: CellPos): MapLayout {
+  const shapes = shapesOf(layout)
+  const current = shapes[index]
+  if (!current || !inBounds(layout, to.c, to.r) || !inBounds(layout, anchor.c, anchor.r)) return layout
+  const next = rectFromCorners(anchor, to, current.line)
+  if (rectSig(next) === rectSig(current)) return layout
+  return { ...layout, shapes: shapes.map((shape, i) => (i === index ? next : shape)) }
+}
+
+export function setRectLine(layout: MapLayout, index: number, line: MapShapeLine): MapLayout {
+  const shapes = shapesOf(layout)
+  const current = shapes[index]
+  if (!current || !SHAPE_LINE_SET.has(line) || current.line === line) return layout
+  return { ...layout, shapes: shapes.map((shape, i) => (i === index ? { ...shape, line } : shape)) }
+}
+
+export function removeRectAt(layout: MapLayout, index: number): MapLayout {
+  const shapes = shapesOf(layout)
+  if (index < 0 || index >= shapes.length) return layout
+  const next = shapes.filter((_, i) => i !== index)
+  if (next.length > 0) return { ...layout, shapes: next }
+  const rest = { ...layout }
+  delete rest.shapes // hết khung ⇒ bỏ hẳn trường (bố cục giống hệt bản chưa từng có khung)
+  return rest
+}
+
+function rectSig(rect: MapRectShape) {
+  return `${rect.c1},${rect.r1},${rect.c2},${rect.r2},${rect.line}`
+}
+
+/** Số ô rộng × cao của khung (khung vuông khi hai số bằng nhau). */
+export function rectSize(rect: MapRectShape) {
+  return { w: rect.c2 - rect.c1 + 1, h: rect.r2 - rect.r1 + 1 }
+}
+
+/** Đọc khung từ dữ liệu bất kỳ, từng trường một; sai ⇒ null (bỏ khung đó). Hai góc ngược thứ tự được đảo lại cho đúng. */
+export function readRect(raw: unknown, layout: MapLayout): MapRectShape | null {
+  if (!raw || typeof raw !== 'object') return null
+  const data = raw as Record<string, unknown>
+  if (data.k !== 'rect') return null
+  const { c1, r1, c2, r2 } = data
+  if (![c1, r1, c2, r2].every((n) => typeof n === 'number' && Number.isInteger(n))) return null
+  const line = typeof data.line === 'string' && SHAPE_LINE_SET.has(data.line) ? (data.line as MapShapeLine) : 'solid'
+  const rect = rectFromCorners({ c: c1 as number, r: r1 as number }, { c: c2 as number, r: r2 as number }, line)
+  return rectInBounds(layout, rect) ? rect : null
 }
 
 export function cellKey(c: number, r: number) {
@@ -285,6 +388,10 @@ export function minimumSize(layout: MapLayout) {
   for (const item of layout.items) {
     cols = Math.max(cols, item.c + 1)
     rows = Math.max(rows, item.r + 1)
+  }
+  for (const shape of shapesOf(layout)) {
+    cols = Math.max(cols, shape.c2 + 1)
+    rows = Math.max(rows, shape.r2 + 1)
   }
   return { cols, rows }
 }
@@ -388,6 +495,8 @@ export function placeHosts(
 export function layoutsEqual(a: MapLayout, b: MapLayout) {
   if (a.cols !== b.cols || a.rows !== b.rows || a.items.length !== b.items.length) return false
   if (JSON.stringify(settingsOf(a)) !== JSON.stringify(settingsOf(b))) return false
+  const shapeSig = (layout: MapLayout) => shapesOf(layout).map(rectSig).sort().join(';')
+  if (shapeSig(a) !== shapeSig(b)) return false
   const sig = (layout: MapLayout) =>
     layout.items
       .map(
@@ -428,6 +537,12 @@ export function parseLayout(raw: unknown): MapLayout | null {
       layout = placeItem(layout, { t: item.t as MapDecorType, c, r })
     }
   }
+  if (Array.isArray(data.shapes)) {
+    for (const entry of data.shapes) {
+      const rect = readRect(entry, layout)
+      if (rect) layout = addRect(layout, rect)
+    }
+  }
   return layout
 }
 
@@ -443,6 +558,7 @@ export function serializeLayout(layout: MapLayout): string {
     items: finalizeLabels(layout).items,
     settings: settingsOf(layout),
   }
+  if (shapesOf(layout).length > 0) payload.shapes = [...shapesOf(layout)]
   return JSON.stringify(payload, null, 2)
 }
 
@@ -461,8 +577,9 @@ export function parseLayoutFile(text: string): ParsedLayoutFile {
   }
   const layout = parseLayout(raw)
   if (!layout) return { ok: false, error: 'File không đúng định dạng sơ đồ máy trạm.' }
-  const total = Array.isArray((raw as { items?: unknown }).items) ? (raw as { items: unknown[] }).items.length : 0
-  return { ok: true, layout, skipped: Math.max(0, total - layout.items.length) }
+  const count = (value: unknown) => (Array.isArray(value) ? value.length : 0)
+  const total = count((raw as { items?: unknown }).items) + count((raw as { shapes?: unknown }).shapes)
+  return { ok: true, layout, skipped: Math.max(0, total - layout.items.length - shapesOf(layout).length) }
 }
 
 /** Lỗi lưu sơ đồ → câu tiếng Việt cho nhân viên. */

@@ -59,15 +59,23 @@ const EMPTY: ReadonlyMap<string, IconReservation> = new Map()
  * Khóa tra cứu = tên máy IN HOA (server cũng so tên máy không phân biệt hoa thường).
  * `nowMs` làm tròn 10 giây để không dựng lại Map mỗi giây khi trang đang chạy đồng hồ.
  */
-export function useWorkstationReservations(nowMs: number): ReadonlyMap<string, IconReservation> {
+/**
+ * Truy vấn /onlinebook/board dùng chung (cùng queryKey ⇒ react-query gộp thành MỘT request) cho icon vé trên ô máy
+ * và nút cảnh báo "Máy đặt trước đang dùng" (useBookingOccupiedAlerts).
+ */
+export function useWsReservationBoard() {
   const connected = useWsStatusStore((state) => state.connected)
-  const query = useQuery({
+  return useQuery({
     queryKey: ['ws-reservations'],
     queryFn: () => getBoard({ horizonHours: HORIZON_HOURS }),
     // Lỗi (thiếu quyền, server cũ…) ⇒ dừng poll, không spam server mỗi chu kỳ.
     refetchInterval: (q) => (q.state.status === 'error' ? false : connected ? 30_000 : 10_000),
     retry: false,
   })
+}
+
+export function useWorkstationReservations(nowMs: number): ReadonlyMap<string, IconReservation> {
+  const query = useWsReservationBoard()
 
   const board = query.data
   const dataUpdatedAt = query.dataUpdatedAt
