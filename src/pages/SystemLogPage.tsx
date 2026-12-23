@@ -29,6 +29,35 @@ function getStatusTone(status: string): StatusTone {
   return 'neutral'
 }
 
+// task syslog-risk-note: Server gắn tiền tố vào Ghi chú của dòng "mất kết nối".
+// Hai chuỗi này PHẢI khớp đúng hằng trong ServerSide_ai/core/notify/SyslogRiskNote.cpp (kPrefixSafe / kPrefixCaution).
+//   [An toàn]  = chính máy tính tiền vừa ra lệnh tắt/khởi động lại/ngủ đông/cập nhật cho máy đó.
+//   [Cẩn thận] = máy mất kết nối mà Server không ra lệnh và có dấu hiệu bị can thiệp.
+const NOTE_PREFIX_SAFE = '[An toàn]'
+const NOTE_PREFIX_CAUTION = '[Cẩn thận]'
+const NOTE_TAGS: { prefix: string; tone: StatusTone }[] = [
+  { prefix: NOTE_PREFIX_SAFE, tone: 'success' },
+  { prefix: NOTE_PREFIX_CAUTION, tone: 'warning' },
+]
+
+// Màu chỉ là phụ trợ: tiền tố vẫn nằm trong chữ của badge nên không phụ thuộc màu để hiểu nghĩa.
+// Dòng không có tiền tố hiển thị như cũ.
+function NoteCell({ note }: { note: string | undefined | null }) {
+  const text = note ?? ''
+  for (const { prefix, tone } of NOTE_TAGS) {
+    if (text.startsWith(prefix)) {
+      const rest = text.slice(prefix.length)
+      return (
+        <>
+          <StatusBadge tone={tone} dot={false}>{prefix}</StatusBadge>
+          {rest}
+        </>
+      )
+    }
+  }
+  return <>{text}</>
+}
+
 export function SystemLogPage() {
   const [fromDate, setFromDate] = useState(() => {
     const d = new Date()
@@ -144,7 +173,7 @@ export function SystemLogPage() {
                         {log.status ? <StatusBadge tone={getStatusTone(log.status)} dot={false}>{log.status}</StatusBadge> : null}
                       </td>
                       <td>{formatMinutes(log.timeUsed)}</td>
-                      <td>{log.note}</td>
+                      <td><NoteCell note={log.note} /></td>
                     </tr>
                   ))
                 ) : (
