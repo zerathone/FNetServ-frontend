@@ -14,8 +14,23 @@ import {
   notificationIsDisplayable,
 } from '../features/notifications/notificationModel'
 import { SHIFT_CHANGED_QUERY_KEYS } from '../features/shifts/shiftScopeModel'
-import { shouldAlert, shouldPlaySound } from '../features/notifications/notificationPrefsModel'
-import { playNotificationSound } from '../features/notifications/notificationSound'
+// task sound-web S1: `shouldPlaySound`/`playNotificationSound` không còn dùng ở đây — tiếng đi qua engine cue mới (độc lập toast).
+// import { shouldAlert, shouldPlaySound } from '../features/notifications/notificationPrefsModel'
+// import { playNotificationSound } from '../features/notifications/notificationSound'
+import { shouldAlert } from '../features/notifications/notificationPrefsModel'
+import { createCountTracker, shouldSoundOnUpdate } from '../features/sound/cueResolver'
+import { noteSoundHello, playForChatMessage, playForNotification, startSoundEngine } from '../features/sound/soundEngine'
+import { refreshSoundOutput, useSoundOutput } from '../store/soundOutput'
+// task sound-web S2/S6: `login`/`shutdown` từ `workstation.update` + `reserved_in_use` từ mọi trang.
+import { OccupiedBookingSoundWatcher } from '../features/sound/OccupiedBookingSoundWatcher'
+import { createWorkstationSoundTracker } from '../features/sound/workstationSoundModel'
+import {
+  armShutdownTimer,
+  handleWorkstationUpdateSound,
+  isWorkstationSoundWanted,
+  seedWorkstationSoundBaseline,
+} from '../features/sound/workstationSoundRuntime'
+import { useSoundPrefs } from '../store/soundPrefs'
 import { useNotificationPrefs } from '../store/notificationPrefs'
 import { invalidateNotificationDomain } from '../lib/fintechQueries'
 import { pushToast } from '../store/toast'
@@ -54,6 +69,12 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const chatReactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const shiftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // task sound-web S1 (P4): `id → count` đã thấy, để `updated` mà `count` TĂNG (tin bị server gộp) vẫn kêu. Cache react-query có thể
+  // CHƯA có (hộp thông báo chưa từng nạp) nên không dựa riêng vào cache. Cắt bớt khi > 2.000 mục; `hello` xoá hết.
+  const notificationCountsRef = useRef(createCountTracker(2000))
+  // task sound-web S2: trạng thái cuối theo máy để bắt CHUYỂN trạng thái (login = AVAILABLE→ONLINE; tắt máy = →DISCONNECT, xác nhận sau 8 s).
+  const workstationSoundRef = useRef(createWorkstationSoundTracker())
+  const shutdownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (token) {
@@ -64,6 +85,35 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
       helloCountRef.current = 0
     }
   }, [token])
+
+  // task sound-web S1: nơi phát âm thanh (`GET /settings/sound`) nạp khi có token (và mỗi `hello`, xem bên dưới); engine nạp trước
+  // file âm thanh khi cấu hình đổi. Máy chưa cấu hình (âm thanh hiệu lực TẮT) không tải gì, không tạo AudioContext.
+  useEffect(() => {
+    if (!token) {
+      useSoundOutput.getState().reset()
+      return
+    }
+    void refreshSoundOutput()
+    return startSoundEngine()
+  }, [token])
+
+  // task sound-web S2: khi login/shutdown vừa được "muốn" (âm thanh hiệu lực + cue bật) ⇒ điền trạng thái nền MỘT lần (không poll).
+  useEffect(() => {
+    if (!token) return
+    let wasWanted = false
+    const check = () => {
+      const wanted = isWorkstationSoundWanted()
+      if (wanted && !wasWanted) void seedWorkstationSoundBaseline(queryClient, workstationSoundRef.current)
+      wasWanted = wanted
+    }
+    check()
+    const offPrefs = useSoundPrefs.subscribe(check)
+    const offOutput = useSoundOutput.subscribe(check)
+    return () => {
+      offPrefs()
+      offOutput()
+    }
+  }, [token, queryClient])
 
   // task 2.7b: dev-only — cho test-card gọi lệnh C->S từ DevTools console, ví dụ:
   //   wsClient.send({ type: 'workstation.apps.get', requestId: 'r1', hostName: 'PC-05' })
@@ -128,6 +178,14 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
       switch (msg.type) {
         case 'hello':
           helloCountRef.current += 1
+          // task sound-web S1: sau reconnect các id thông báo được nạp lại ⇒ quên bảng count (không kêu bù); im sau hello cho
+          // cue có luật bão; đọc lại nơi phát (admin có thể đã đổi `server`/`desktop`).
+          notificationCountsRef.current.clear()
+          noteSoundHello()
+          void refreshSoundOutput()
+          // task sound-web S2: sau reconnect trạng thái máy được nạp lại ⇒ quên bảng trạng thái + ca tắt máy đang chờ, rồi điền nền lại.
+          workstationSoundRef.current.clear()
+          if (isWorkstationSoundWanted()) void seedWorkstationSoundBaseline(queryClient, workstationSoundRef.current)
           if (helloCountRef.current >= 2) {
             // Reconnect thành công sau khi rớt -> invalidate TOÀN BỘ
             queryClient.removeQueries({ queryKey: OPERATIONS_NOTIFICATIONS_QUERY_KEY })
@@ -139,6 +197,10 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
         case 'workstation.update':
           // task 2.23: debounce ~1500ms (payload chỉ là signal, snapshot lấy qua REST)
           scheduleWorkstationsInvalidate()
+          // task sound-web S2: tiếng login/tắt máy (theo CHUYỂN trạng thái từng máy; policy lo bão + im 20 s sau hello).
+          handleWorkstationUpdateSound(msg.data, workstationSoundRef.current, () =>
+            armShutdownTimer(shutdownTimerRef, queryClient, workstationSoundRef.current),
+          )
           break
 
         case 'order.changed':
@@ -186,6 +248,19 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
         case 'operation.notification.created':
         case 'operation.notification.updated': {
           const notification = msg.data as OperationNotification
+          // task sound-web S1: ⚠️ lấy `prevCount` TRƯỚC `setQueryData` bên dưới — đọc cache SAU đó là đọc phải `count` MỚI
+          // ⇒ `updated` không bao giờ kêu. Thứ tự: bảng count trong provider → cache react-query; cả hai không có ⇒ undefined
+          // ⇒ KHÔNG kêu (vừa reconnect/tải lại — tránh bão sau `hello`).
+          const isUpdatedEvent = msg.type === 'operation.notification.updated'
+          const prevCount = isUpdatedEvent
+            ? (notificationCountsRef.current.get(notification.id) ??
+              queryClient
+                .getQueryData<OperationNotificationSnapshot>(OPERATIONS_NOTIFICATIONS_QUERY_KEY)
+                ?.items.find((item) => item.id === notification.id)?.count)
+            : undefined
+          if (typeof notification.id === 'string' && typeof notification.count === 'number') {
+            notificationCountsRef.current.set(notification.id, notification.count)
+          }
           queryClient.setQueryData<OperationNotificationSnapshot>(
             OPERATIONS_NOTIFICATIONS_QUERY_KEY,
             (current) => mergeNotificationEvent(current, notification),
@@ -201,8 +276,15 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
             const prefs = useNotificationPrefs.getState()
             if (shouldAlert(prefs, notification)) {
               pushToast(notificationDescription(notification), 'info')
-              if (shouldPlaySound(prefs, notification)) playNotificationSound(notification.severity)
+              // if (shouldPlaySound(prefs, notification)) playNotificationSound(notification.severity)
             }
+            // task sound-web S1: TIẾNG độc lập toast (cue theo `type`, không qua shouldAlert/shouldPlaySound) — chỉ phụ thuộc
+            // store `soundPrefs` + cổng `output`. Máy chưa cấu hình ở trình duyệt thường ⇒ im như cũ.
+            playForNotification(notification)
+          } else if (isUpdatedEvent && notificationIsDisplayable(notification) && shouldSoundOnUpdate(prevCount, notification)) {
+            // Tin bị server GỘP (cùng dedupeKey, `count` tăng): kêu lại như MFC nhưng KHÔNG bật lại toast (spam toast là xấu).
+            // `count` không đổi (ack/claim/resolve do thu ngân khác bấm) ⇒ không kêu.
+            playForNotification(notification)
           }
           break
         }
@@ -214,6 +296,9 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
           // gõ liên tục. `client.message` cũ vẫn chạy song song (xem case bên dưới).
           // Toast tin nhắn (ChatToastHost) cũng đọc từ cùng queryKey `chat` nên tự làm tươi theo lần invalidate này.
           scheduleChatInvalidate()
+          // task sound-web S1: khách gửi cho thu ngân (`dir === 2`, SỐ) ⇒ cue `chat`. Một tin sinh cả `chat.message` lẫn notification
+          // `client_message` — cùng cue, cooldown 1,5 s chặn kêu đôi.
+          if (msg.type === 'chat.message') playForChatMessage(msg.data)
           break
 
         case 'chat.reaction':
@@ -250,6 +335,8 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
       if (chatTimerRef.current) clearTimeout(chatTimerRef.current)
       if (chatReactTimerRef.current) clearTimeout(chatReactTimerRef.current)
       if (shiftTimerRef.current) clearTimeout(shiftTimerRef.current)
+      if (shutdownTimerRef.current) clearTimeout(shutdownTimerRef.current)
+      shutdownTimerRef.current = null
       shiftTimerRef.current = null
       chatReactTimerRef.current = null
       wsUpdateTimerRef.current = null
@@ -258,5 +345,12 @@ export function ServerEventsProvider({ children }: { children: React.ReactNode }
     }
   }, [queryClient])
 
-  return <>{children}</>
+  // task sound-web S6: bộ theo dõi `reserved_in_use` toàn cục (không render gì; không poll khi cue tắt).
+  // return <>{children}</>
+  return (
+    <>
+      {children}
+      <OccupiedBookingSoundWatcher />
+    </>
+  )
 }

@@ -135,3 +135,256 @@
     padding-left: var(--space-4);
   }
 }
+
+/* ---- task sound-web S3: thẻ "Âm thanh" (SoundSettingsCard) ---- */
+.sound-card {
+  --sound-pad-left: calc(var(--space-4) + 2.25rem);
+  --sound-pad-right: calc(var(--space-4) + 2rem + var(--space-3));
+  display: grid;
+}
+
+.sound-card__notices,
+.sound-card__section {
+  padding: var(--space-3) var(--sound-pad-right) var(--space-3) var(--sound-pad-left);
+}
+
+.sound-card__notices {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sound-card__section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sound-card > * + * {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.sound-card__title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.sound-card__note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.sound-card__voice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Âm lượng: [loa nhỏ] ───●─── [loa lớn] 70%  [Nghe thử]. Thanh trượt là input[type=range] thật (bàn phím ←/→/Home/End sẵn có). */
+.sound-card__volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+.sound-card__slider {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--color-action-primary);
+  cursor: pointer;
+}
+
+.sound-card__slider:focus-visible {
+  outline: 2px solid var(--color-action-primary);
+  outline-offset: 2px;
+}
+
+.sound-card__slider:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sound-card__percent {
+  min-width: 3rem;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.sound-card__group-title {
+  margin: 0;
+  padding: var(--space-3) var(--sound-pad-right) var(--space-2) var(--sound-pad-left);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.sound-card__list {
+  border-top: 1px solid var(--color-border-default);
+}
+
+/* Hàng cue: [nhãn + ghi chú] [nút nghe thử] [công tắc]; ô con của "Đặt máy trước" nằm dòng riêng bên dưới. */
+.sound-card__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sound-card__row-copy {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.sound-card__row-copy strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.sound-card__row-copy small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.sound-card__row.is-planned .sound-card__row-copy strong {
+  color: var(--color-text-secondary);
+}
+
+.sound-card__sub {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.sound-card__list.is-locked .sound-card__row-copy {
+  opacity: 0.65;
+}
+
+@media (max-width: 640px) {
+  .sound-card {
+    --sound-pad-left: var(--space-4);
+  }
+}
+
+/* ---- task sound-web S7d: khối ADMIN "Âm thanh dùng chung (máy chủ)" (SoundSharedSection) ---- */
+.sound-shared__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sound-shared__block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sound-shared__subtitle {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.sound-shared__inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sound-shared__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.sound-shared__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+}
+
+.sound-shared__row + .sound-shared__row {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.sound-shared__row.is-dimmed .sound-shared__copy {
+  opacity: 0.6;
+}
+
+.sound-shared__copy {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.sound-shared__copy strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.sound-shared__copy small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.sound-shared__copy small.is-custom {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.sound-shared__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.sound-shared__actions .ds-button {
+  min-height: 2.75rem;
+}
+
+.sound-shared__error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.sound-shared__file {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .sound-shared__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sound-shared__actions {
+    justify-content: flex-start;
+  }
+}

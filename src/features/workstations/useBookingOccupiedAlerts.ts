@@ -27,15 +27,18 @@ function sameAlerts(a: readonly OccupiedBookingAlert[], b: readonly OccupiedBook
  * `machines` + `serverTimeMs` = ảnh chụp /workstations/runtime mà trang đã tải sẵn (không gọi lại).
  * `nowMs` = giờ trình duyệt của đồng hồ trang, được quy về giờ máy chủ bằng độ lệch của lần tải /board gần nhất.
  */
+// task sound-web S6: tham số tuỳ chọn `pollEnabled` (mặc định true ⇒ trang Máy trạm không đổi). Provider âm thanh toàn cục truyền
+// `false` khi cue `reserved_in_use` tắt ⇒ không truy vấn gì thêm.
 export function useBookingOccupiedAlerts(
   machines: readonly WorkstationRuntime[],
   serverTimeMs: number | null,
   nowMs: number,
+  pollEnabled: boolean = true,
 ): OccupiedBookingAlert[] {
   const connected = useWsStatusStore((state) => state.connected)
-  const boardQuery = useWsReservationBoard()
+  const boardQuery = useWsReservationBoard({ enabled: pollEnabled })
   const board = boardQuery.data
-  const enabled = board?.enabled === true
+  const enabled = pollEnabled && board?.enabled === true
 
   // Đơn bắt đầu từ hôm qua (đơn qua đêm) tới ngày mai (báo trước giờ bắt đầu có thể rơi vào cuối hôm nay). Khoá theo NGÀY.
   const today = new Date(nowMs)

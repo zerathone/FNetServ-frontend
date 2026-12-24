@@ -63,10 +63,13 @@ const EMPTY: ReadonlyMap<string, IconReservation> = new Map()
  * Truy vấn /onlinebook/board dùng chung (cùng queryKey ⇒ react-query gộp thành MỘT request) cho icon vé trên ô máy
  * và nút cảnh báo "Máy đặt trước đang dùng" (useBookingOccupiedAlerts).
  */
-export function useWsReservationBoard() {
+// task sound-web S6: tham số tuỳ chọn `enabled` (mặc định true ⇒ hành vi cũ không đổi) để provider âm thanh toàn cục chỉ poll khi cue bật.
+// export function useWsReservationBoard() {
+export function useWsReservationBoard(options: { enabled?: boolean } = {}) {
   const connected = useWsStatusStore((state) => state.connected)
   return useQuery({
     queryKey: ['ws-reservations'],
+    enabled: options.enabled ?? true,
     queryFn: () => getBoard({ horizonHours: HORIZON_HOURS }),
     // Lỗi (thiếu quyền, server cũ…) ⇒ dừng poll, không spam server mỗi chu kỳ.
     refetchInterval: (q) => (q.state.status === 'error' ? false : connected ? 30_000 : 10_000),

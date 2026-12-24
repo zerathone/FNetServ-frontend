@@ -113,4 +113,6 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
 
   // Trang Thiết lập thông báo (khối quản trị viên, cờ của cả máy chủ)
   { section: null, to: '/notification-settings?focus=notify-server', pageLabel: 'Thiết lập thông báo', anchor: 'notify-server', label: 'Thông báo trên máy chủ (khách xin nạp tiền)', keywords: ['thông báo máy chủ', 'thong bao may chu', 'khách xin nạp', 'khach xin nap', 'xin nạp tiền', 'từ khóa xin nạp', 'từ khóa nạp tiền', 'tin nhắn hội viên', 'chuông máy chủ', 'bật tắt thông báo', 'notify'] },
+  // task sound-web S7: khối quản trị âm thanh dùng chung (nơi phát + tệp âm thanh riêng từng tín hiệu) nằm trong thẻ Âm thanh.
+  { section: null, to: '/notification-settings?focus=sound-shared', pageLabel: 'Thiết lập thông báo', anchor: 'sound-shared', label: 'Âm thanh dùng chung (máy chủ)', keywords: ['âm thanh', 'am thanh', 'tiếng báo', 'tieng bao', 'chuông', 'âm báo', 'nơi phát', 'noi phat', 'loa máy chủ', 'loa may chu', 'tệp âm thanh', 'tep am thanh', 'file âm thanh', 'nhạc chuông', 'tiếng riêng', 'sound', 'audio', 'wav'] },
 ]

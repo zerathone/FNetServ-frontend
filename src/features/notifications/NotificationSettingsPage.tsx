@@ -4,7 +4,7 @@ import {
   ArrowCounterClockwise,
   Bell,
   CalendarCheck,
-  CaretDown,
+  // CaretDown, // task sound-web S3: dùng trong ./SettingsCard.tsx
   ClipboardText,
   CurrencyCircleDollar,
   DesktopTower,
@@ -25,7 +25,12 @@ import {
   severityBadgeTone,
   type NotificationGroupDef,
 } from './notificationPrefsModel'
-import { playNotificationSound } from './notificationSound'
+// import { playNotificationSound } from './notificationSound'
+// task sound-web S3: tiếng đi qua engine mới (thẻ "Âm thanh"); SettingsCard tách ra file riêng để SoundSettingsCard dùng chung.
+import { isSoundEffectivelyEnabled, previewCue } from '../sound/soundEngine'
+import { useSoundPrefs } from '../../store/soundPrefs'
+import { SettingsCard } from './SettingsCard'
+import { SoundSettingsCard } from './SoundSettingsCard'
 import './notification-settings.css'
 
 const GROUP_ICON: Record<string, ReactNode> = {
@@ -36,53 +41,18 @@ const GROUP_ICON: Record<string, ReactNode> = {
   system: <ShieldCheck size={24} weight="duotone" />,
 }
 
-function SettingsCard({
-  icon,
-  title,
-  hint,
-  badge,
-  control,
-  expanded,
-  onToggleExpanded,
-  dimmed = false,
-  children,
-}: {
-  icon: ReactNode
-  title: string
-  hint: string
-  badge?: ReactNode
-  control: ReactNode
-  expanded: boolean
-  onToggleExpanded: () => void
-  dimmed?: boolean
-  children: ReactNode
-}) {
-  return (
-    <section className={`notif-settings-card${dimmed ? ' is-dimmed' : ''}`}>
-      <header className="notif-settings-card__header">
-        <span className="notif-settings-card__icon" aria-hidden="true">
-          {icon}
-        </span>
-        <span className="notif-settings-card__copy">
-          <strong>{title}</strong>
-          <small>{hint}</small>
-        </span>
-        {badge}
-        {control}
-        <button
-          type="button"
-          className={`notif-settings-card__chevron${expanded ? ' is-open' : ''}`}
-          aria-expanded={expanded}
-          aria-label={`${expanded ? 'Thu gọn' : 'Mở rộng'} ${title}`}
-          onClick={onToggleExpanded}
-        >
-          <CaretDown size={18} weight="bold" aria-hidden="true" />
-        </button>
-      </header>
-      {expanded ? <div className="notif-settings-card__body">{children}</div> : null}
-    </section>
-  )
-}
+// task sound-web S3: SettingsCard chuyển sang ./SettingsCard.tsx (nguyên văn); bản cũ giữ dạng comment.
+// function SettingsCard({
+//   icon,
+//   title,
+//   hint,
+//   badge,
+//   control,
+//   expanded,
+//   onToggleExpanded,
+//   dimmed = false,
+//   children,
+// }: { ... }) { ... }  — xem ./SettingsCard.tsx
 
 function GroupCard({ group }: { group: NotificationGroupDef }) {
   const prefs = useNotificationPrefs()
@@ -163,9 +133,18 @@ export function NotificationSettingsPage() {
     return () => cancelAnimationFrame(frame)
   }, [focusAnchor])
 
+  const soundPrefs = useSoundPrefs()
+
   const sendTest = () => {
     pushToast('Đây là thông báo thử — thông báo nổi đang hoạt động.', 'info')
-    if (prefs.sound) playNotificationSound('urgent')
+    // if (prefs.sound) playNotificationSound('urgent')
+    // task sound-web S3: tiếng thử chỉ phát khi âm thanh hiệu lực đang bật (công tắc tổng + nơi phát ở thẻ "Âm thanh").
+    if (isSoundEffectivelyEnabled()) void previewCue('service_order')
+  }
+
+  const resetAll = () => {
+    prefs.reset()
+    soundPrefs.reset() // "Khôi phục mặc định" cũng đưa thẻ Âm thanh về mặc định
   }
 
   return (
@@ -173,13 +152,13 @@ export function NotificationSettingsPage() {
       <PageHeader
         eyebrow="Thông báo"
         title="Thiết lập thông báo"
-        description="Chọn loại tin nào được hiện thông báo nổi và phát âm báo. Áp dụng riêng cho trình duyệt này."
+        description="Chọn loại tin nào được hiện thông báo nổi, và cài tiếng báo ở thẻ Âm thanh. Mọi lựa chọn áp dụng riêng cho máy này."
         actions={
           <Button
             type="button"
             variant="ghost"
             icon={<ArrowCounterClockwise size={18} weight="bold" />}
-            onClick={prefs.reset}
+            onClick={resetAll}
           >
             Khôi phục mặc định
           </Button>
@@ -187,9 +166,10 @@ export function NotificationSettingsPage() {
       />
 
       <InlineAlert tone="info">
-        Tắt một loại chỉ ẩn thông báo nổi và âm báo — tin vẫn nằm đủ trong hộp thông báo (biểu tượng
-        chuông) để không bỏ sót. Tin mức <strong>Nghiêm trọng</strong> (mất tiền, đã ghi một phần)
-        luôn hiện, không tắt được.
+        Tắt một loại chỉ ẩn thông báo nổi — tin vẫn nằm đủ trong hộp thông báo (biểu tượng chuông) để
+        không bỏ sót. Tiếng báo được cài riêng ở thẻ <strong>Âm thanh</strong>, không phụ thuộc thông
+        báo nổi. Tin mức <strong>Nghiêm trọng</strong> (mất tiền, đã ghi một phần) luôn hiện, không
+        tắt được.
       </InlineAlert>
 
       <SettingsCard
@@ -207,13 +187,15 @@ export function NotificationSettingsPage() {
         }
       >
         <div className="notif-settings-list">
+          {/* task sound-web S3: Switch "Phát âm báo khi có tin mới" đã chuyển sang thẻ "Âm thanh" bên dưới
+              (store cũ `prefs.sound` giữ nguyên, không còn ghi).
           <Switch
             label="Phát âm báo khi có tin mới"
             description="Từ mức Cần để ý trở lên; tin Thông tin không kêu. Trình duyệt chỉ cho phát sau khi bạn đã bấm vào trang."
             checked={prefs.sound}
             disabled={!prefs.enabled}
             onCheckedChange={prefs.setSound}
-          />
+          /> */}
           <div className="notif-settings-list__test">
             <Button
               type="button"
@@ -226,6 +208,9 @@ export function NotificationSettingsPage() {
           </div>
         </div>
       </SettingsCard>
+
+      {/* task sound-web S3: thẻ "Âm thanh" ngay dưới thẻ "Thông báo". */}
+      <SoundSettingsCard />
 
       {NOTIFICATION_GROUPS.map((group) => (
         <GroupCard key={group.id} group={group} />

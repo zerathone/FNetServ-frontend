@@ -1,0 +1,10 @@
+{
+  "id": "mfc-classic",
+  "version": 1,
+  "cues": {
+    "chat": "new_message.wav",
+    "service_order": "order.wav",
+    "service_debt": "order_exit.wav",
+    "combo_order": "order.wav"
+  }
+}

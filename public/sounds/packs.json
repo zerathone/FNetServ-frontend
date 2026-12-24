@@ -1,0 +1,5 @@
+[
+  { "id": "beep", "label": "Bíp cũ", "kind": "builtin" },
+  { "id": "chime", "label": "Chỉ chuông", "kind": "file" },
+  { "id": "mfc-classic", "label": "Kiểu MFC cũ", "kind": "file" }
+]

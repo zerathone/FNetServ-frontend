@@ -1,0 +1,15 @@
+{
+  "id": "chime",
+  "version": 1,
+  "cues": {
+    "service_debt": "money.wav",
+    "service_order": "order.wav",
+    "combo_order": "order.wav",
+    "booking": "order.wav",
+    "chat": "message.wav",
+    "alert": "alert.wav",
+    "reserved_in_use": "alert.wav",
+    "login": "station.wav",
+    "shutdown": "station.wav"
+  }
+}
