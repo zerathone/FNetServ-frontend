@@ -1,0 +1,822 @@
+/* Trang "Bản đồ nhiệt theo giờ" (task heatmap-FE-A). Dùng token design-system; chỉ dải màu ô (inline style từ model) là riêng. */
+
+.hmap-card {
+  --hmap-col-shift: 3.25rem;
+  --hmap-col-hour: 3.25rem;
+  --hmap-cell-w: 2.875rem;
+  --hmap-cell-h: 1.625rem;
+  --hmap-head-h: 1.625rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  min-width: 0;
+}
+
+.hmap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+}
+
+.hmap-month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.hmap-month-input {
+  width: 9.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmap-metric {
+  flex-wrap: wrap;
+}
+
+.hmap-metric .ds-segmented__item {
+  min-height: 2.25rem; /* mục tiêu bấm đủ lớn cho cảm ứng */
+}
+
+.hmap-note {
+  margin: 0;
+  font-size: var(--font-size-xs);
+}
+
+.hmap-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.hmap-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+}
+
+.hmap-summary strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+}
+
+/* ---------- Bảng ---------- */
+
+.hmap-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 19rem);
+  min-height: 12rem;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-default);
+  /* focus()/cuộn tới ô bằng phím không được nằm dưới cột Ca+Giờ và 2 hàng tiêu đề đang dính */
+  scroll-padding-left: calc(var(--hmap-col-shift) + var(--hmap-col-hour));
+  scroll-padding-top: calc(var(--hmap-head-h) * 2);
+  transition: opacity var(--motion-fast) ease;
+}
+
+/* Đang tải tháng khác: giữ bảng cũ (không mất vị trí cuộn), làm mờ + khoá thao tác */
+.hmap-scroll.is-stale {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.hmap-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.hmap-table th,
+.hmap-table td {
+  box-sizing: border-box;
+  border-right: 1px solid var(--color-surface-default);
+  border-bottom: 1px solid var(--color-surface-default);
+  padding: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Tiêu đề cột dính khi cuộn dọc */
+.hmap-table thead th {
+  position: sticky;
+  z-index: 3;
+  height: var(--hmap-head-h);
+  min-width: var(--hmap-cell-w);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.hmap-table thead tr:first-child th {
+  top: 0;
+}
+
+.hmap-table thead tr:nth-child(2) th {
+  top: var(--hmap-head-h);
+  font-weight: 500;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.hmap-table .is-weekend {
+  color: var(--color-danger-text);
+}
+
+/* Cột trái dính khi cuộn ngang */
+.hmap-table .hmap-corner {
+  left: 0;
+  z-index: 5;
+  min-width: calc(var(--hmap-col-shift) + var(--hmap-col-hour));
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.hmap-table .hmap-shift,
+.hmap-table .hmap-hour,
+.hmap-table .hmap-foot-label {
+  position: sticky;
+  z-index: 2;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.hmap-table .hmap-shift {
+  left: 0;
+  width: var(--hmap-col-shift);
+  min-width: var(--hmap-col-shift);
+  max-width: var(--hmap-col-shift);
+  overflow: hidden;
+  border-right: 1px solid var(--color-border-default);
+}
+
+.hmap-table .hmap-hour {
+  left: var(--hmap-col-shift);
+  width: var(--hmap-col-hour);
+  min-width: var(--hmap-col-hour);
+  font-weight: 500;
+  border-right: 1px solid var(--color-border-default);
+}
+
+.hmap-table .hmap-foot-label {
+  left: 0;
+  text-align: left;
+  padding: 0 0.5rem;
+  min-width: calc(var(--hmap-col-shift) + var(--hmap-col-hour));
+  border-right: 1px solid var(--color-border-default);
+}
+
+/* Nhãn ca: dọc (đọc từ dưới lên như bảng Excel) cho ca dài; ngang cho ca ngắn */
+.hmap-shift__text {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.hmap-shift__text small {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.hmap-shift.is-short .hmap-shift__text,
+.hmap-shift.is-foot .hmap-shift__text {
+  writing-mode: horizontal-tb;
+  transform: none;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.15;
+}
+
+.hmap-shift.is-short,
+.hmap-shift.is-foot {
+  padding: 0 0.125rem;
+  font-size: 0.6875rem;
+}
+
+/* Vạch nhận diện ca ở mép trái: không dựa vào màu nền ô */
+.hmap-shift-0 { box-shadow: inset 3px 0 0 var(--color-warning); }
+.hmap-shift-1 { box-shadow: inset 3px 0 0 var(--color-info); }
+.hmap-shift-2 { box-shadow: inset 3px 0 0 var(--color-workstation-maintenance, #7828c8); }
+.hmap-shift-3 { box-shadow: inset 3px 0 0 var(--color-success); }
+.hmap-shift-4 { box-shadow: inset 3px 0 0 var(--color-text-muted); }
+
+/* Phân cách nhóm ca */
+.hmap-table tr.hmap-shift-start > th,
+.hmap-table tr.hmap-shift-start > td,
+.hmap-table tr.hmap-foot-start > th,
+.hmap-table tr.hmap-foot-start > td {
+  border-top: 2px solid var(--color-border-strong);
+}
+
+/* ---------- Ô ---------- */
+
+.hmap-cell {
+  width: var(--hmap-cell-w);
+  min-width: var(--hmap-cell-w);
+  height: var(--hmap-cell-h);
+  cursor: default;
+  outline: none;
+  transition: box-shadow var(--motion-fast) ease;
+}
+
+.hmap-cell:hover {
+  box-shadow: inset 0 0 0 2px var(--color-text-primary);
+}
+
+.hmap-cell:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-focus), inset 0 0 0 3px var(--color-surface-default);
+}
+
+.hmap-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--color-text-primary), inset 0 0 0 3px var(--color-surface-default);
+  position: relative;
+  z-index: 1;
+}
+
+/* Không có dữ liệu (giờ tương lai): xám trung tính có vân chéo — khác với "số thấp" mà không chỉ dựa vào màu */
+.hmap-cell.is-nodata,
+.hmap-legend__swatch.is-nodata {
+  background-color: var(--color-surface-subtle);
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--color-border-default) 4px 5px);
+  color: var(--color-text-muted);
+}
+
+/* Âm (chỉ có phiếu hoàn): nền hồng nhạt + chữ đỏ + viền đứt */
+.hmap-cell.is-negative,
+.hmap-legend__swatch.is-negative {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-text);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.hmap-cell.is-negative:hover,
+.hmap-cell.is-negative.is-selected {
+  box-shadow: inset 0 0 0 2px var(--color-danger-text);
+}
+
+/* ---------- Chân bảng ---------- */
+
+.hmap-foot-cell {
+  height: 1.5rem;
+  min-width: var(--hmap-cell-w);
+  padding: 0 0.125rem;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.hmap-foot-cell.is-strong {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.hmap-foot-cell.is-muted,
+.hmap-table .hmap-sub.is-muted {
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+}
+
+.hmap-table .hmap-sub {
+  font-size: 0.6875rem;
+  text-align: left;
+  padding: 0 0.375rem;
+}
+
+/* ---------- Legend / ghi chú ---------- */
+
+.hmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.hmap-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hmap-legend__bar {
+  width: 10rem;
+  height: 0.625rem;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+}
+
+.hmap-legend__swatch {
+  width: 1.5rem;
+  height: 1rem;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0.1875rem;
+}
+
+.hmap-footnotes {
+  margin: 0;
+  padding-left: 1.125rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+/* ---------- Tooltip dùng chung ---------- */
+
+.hmap-tooltip {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 1rem));
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-md);
+  background: var(--color-chart-tooltip, #102a38);
+  color: #ffffff;
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.hmap-tooltip.is-pinned {
+  pointer-events: auto;
+}
+
+.hmap-tooltip__title {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.hmap-tooltip__sub {
+  margin-bottom: 0.375rem;
+  opacity: 0.8;
+}
+
+.hmap-tooltip__badge {
+  display: inline-block;
+  margin-bottom: 0.375rem;
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--radius-sm);
+  background: #ffe1ea;
+  color: #8f0a38;
+  font-weight: 700;
+}
+
+.hmap-tooltip__rows {
+  margin: 0;
+  display: grid;
+  gap: 0.125rem;
+}
+
+.hmap-tooltip__rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.hmap-tooltip__rows dt {
+  opacity: 0.8;
+}
+
+.hmap-tooltip__rows dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmap-tooltip__empty,
+.hmap-tooltip__hint {
+  opacity: 0.85;
+}
+
+.hmap-tooltip__hint {
+  margin-top: 0.375rem;
+  font-size: 0.6875rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hmap-tooltip {
+    animation: hmap-tip-in var(--motion-fast) ease-out;
+  }
+}
+
+@keyframes hmap-tip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .hmap-scroll {
+    max-height: calc(100vh - 22rem);
+  }
+  .hmap-card {
+    --hmap-col-shift: 2.75rem;
+    --hmap-col-hour: 2.75rem;
+    --hmap-cell-w: 2.75rem;
+    --hmap-cell-h: 2rem; /* cảm ứng: ô cao hơn */
+  }
+}
+
+/* ======================================================================
+   FE-B: công tắc chế độ + chọn tuần, nút xuất, chế độ TUẦN, hộp "Thiết lập ca", in PDF
+   ====================================================================== */
+
+.hmap-toolbar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin-left: auto;
+}
+
+.hmap-week-label {
+  min-width: 11.5rem;
+  padding: 0 0.5rem;
+  text-align: center;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hmap-day-input {
+  width: 9.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Bảng tuần ---------- */
+
+.hmap-card.is-week {
+  --hmap-cell-w: 3.5rem;
+  --hmap-cell-h: 2.75rem; /* ô to hơn chế độ tháng: số in rõ */
+  --hmap-wk-label-w: 8.75rem;
+  --hmap-band-h: 2.75rem;
+  --hmap-head-h: 1.75rem;
+}
+
+.hmap-scroll.is-week {
+  scroll-padding-left: var(--hmap-wk-label-w);
+  scroll-padding-top: calc(var(--hmap-band-h) + var(--hmap-head-h));
+}
+
+.hmap-week {
+  font-size: var(--font-size-sm);
+}
+
+.hmap-week thead tr:first-child th {
+  top: 0;
+  height: var(--hmap-band-h);
+}
+
+.hmap-week thead tr:nth-child(2) th {
+  top: var(--hmap-band-h);
+  height: var(--hmap-head-h);
+}
+
+.hmap-week .hmap-wk-corner {
+  left: 0;
+  min-width: var(--hmap-wk-label-w);
+  text-align: left;
+  padding: 0 0.5rem;
+}
+
+.hmap-week .hmap-band {
+  padding: 0 0.25rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.hmap-week .hmap-band__name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmap-week .hmap-band small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+/* Vạch nhận diện ca ở mép trên dải ca (cùng màu với vạch mép trái của bảng tháng; không dựa vào màu nền ô) */
+.hmap-band-0 { box-shadow: inset 0 3px 0 var(--color-warning); }
+.hmap-band-1 { box-shadow: inset 0 3px 0 var(--color-info); }
+.hmap-band-2 { box-shadow: inset 0 3px 0 var(--color-workstation-maintenance, #7828c8); }
+.hmap-band-3 { box-shadow: inset 0 3px 0 var(--color-success); }
+.hmap-band-4 { box-shadow: inset 0 3px 0 var(--color-text-muted); }
+
+.hmap-week .hmap-wk-hour {
+  font-weight: 500;
+}
+
+.hmap-week .hmap-wk-head {
+  min-width: 5.5rem;
+  padding: 0 0.375rem;
+  white-space: normal;
+  line-height: 1.15;
+  border-left: 1px solid var(--color-border-default);
+}
+
+.hmap-week .hmap-wk-day {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: var(--hmap-wk-label-w);
+  padding: 0 0.5rem;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-align: left;
+  border-right: 1px solid var(--color-border-default);
+}
+
+.hmap-week .hmap-cell {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.hmap-week .hmap-wk-sum {
+  min-width: 5.5rem;
+  padding: 0 0.375rem;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hmap-week .hmap-wk-sum:first-of-type,
+.hmap-week td.hmap-wk-sum {
+  border-left: 1px solid var(--color-border-default);
+}
+
+.hmap-week .hmap-wk-sum.is-strong {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.hmap-week .hmap-wk-foot-label {
+  min-width: var(--hmap-wk-label-w);
+}
+
+.hmap-week .hmap-wk-hourtotal {
+  height: 2.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmap-week .hmap-wk-hourtotal.is-negative {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-text);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+/* Giờ cao nhất tuần ("giờ vàng"): viền đậm 2 lớp — không chỉ dựa vào màu */
+.hmap-week .hmap-wk-hourtotal.is-peak {
+  box-shadow: inset 0 0 0 2px var(--color-text-primary), inset 0 0 0 3px var(--color-surface-default);
+  position: relative;
+  z-index: 1;
+}
+
+.hmap-week .hmap-foot-cell {
+  height: 1.75rem;
+}
+
+/* ---------- Hộp "Thiết lập ca" ---------- */
+
+.hmap-shifts {
+  display: grid;
+  gap: var(--space-4, 1rem);
+}
+
+.hmap-shifts__list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hmap-shifts__row {
+  display: grid;
+  grid-template-columns: 2rem minmax(10rem, 1fr) 7.5rem 5.5rem auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.hmap-shifts__badge {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-top: 1.625rem; /* ngang hàng ô nhập (chừa chỗ nhãn phía trên) */
+  border-radius: var(--radius-pill, 999px);
+  color: var(--color-text-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmap-shifts__row > .ds-icon-button {
+  margin-top: 1.5rem;
+}
+
+.hmap-shifts__field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.hmap-shifts__end {
+  display: flex;
+  align-items: center;
+  height: var(--control-height-compact, 2.25rem);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hmap-shifts__hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.hmap-shifts__hint .is-error,
+.hmap-shifts__hint.is-error {
+  color: var(--color-danger-text);
+}
+
+.hmap-shifts__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.hmap-shifts__spacer {
+  flex: 1 1 auto;
+}
+
+/* Màu nhận diện ca: nền nhạt + gạch dưới đậm; luôn kèm số giờ/tên ca nên không chỉ dựa vào màu */
+.hmap-swatch-0 { --sw: var(--color-warning); }
+.hmap-swatch-1 { --sw: var(--color-info); }
+.hmap-swatch-2 { --sw: var(--color-workstation-maintenance, #7828c8); }
+.hmap-swatch-3 { --sw: var(--color-success); }
+.hmap-swatch-4 { --sw: var(--color-text-muted); }
+
+.hmap-shifts__badge,
+.hmap-strip__cell,
+.hmap-strip__label {
+  background: color-mix(in srgb, var(--sw) 24%, var(--color-surface-default));
+  box-shadow: inset 0 -3px 0 var(--sw);
+}
+
+.hmap-shifts__preview {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.hmap-strip {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 1px;
+}
+
+.hmap-strip__cell {
+  padding: 0.375rem 0 0.5rem;
+  color: var(--color-text-primary);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.hmap-strip__label {
+  overflow: hidden;
+  padding: 0.125rem 0.25rem 0.375rem;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmap-strip__invalid {
+  padding: 0.75rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 720px) {
+  .hmap-card.is-week {
+    --hmap-cell-w: 3.25rem;
+    --hmap-wk-label-w: 7.5rem;
+  }
+  .hmap-shifts__row {
+    grid-template-columns: 2rem 1fr 1fr auto;
+  }
+  .hmap-shifts__badge {
+    grid-row: 1 / span 2;
+  }
+  .hmap-shifts__field--name {
+    grid-column: 2 / -1;
+  }
+  .hmap-strip__cell {
+    font-size: 0.5625rem;
+  }
+}
+
+/* ---------- In / xuất PDF: in TRỰC TIẾP bảng heatmap (A4 ngang, giữ màu nền) ---------- */
+
+@media print {
+  .hmap-card,
+  .hmap-card.is-week {
+    gap: 2mm;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .hmap-card {
+    --hmap-col-shift: 9mm;
+    --hmap-col-hour: 9mm;
+    --hmap-cell-w: 7.4mm;
+    --hmap-cell-h: 4.4mm;
+    --hmap-head-h: 4.4mm;
+  }
+  .hmap-card.is-week {
+    --hmap-cell-w: 8.2mm;
+    --hmap-cell-h: 7mm;
+    --hmap-wk-label-w: 23mm;
+    --hmap-band-h: 8mm;
+    --hmap-head-h: 5mm;
+  }
+  .hmap-scroll,
+  .hmap-scroll.is-week,
+  .hmap-scroll.is-stale {
+    overflow: visible !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    opacity: 1 !important;
+  }
+  .hmap-card .hmap-table,
+  .hmap-card .hmap-week {
+    font-size: 6.5pt;
+  }
+  /* Bỏ sticky: không có vùng cuộn khi in; tiêu đề bảng tự lặp ở đầu mỗi trang */
+  .hmap-card .hmap-table th,
+  .hmap-card .hmap-table td {
+    position: static !important;
+  }
+  .hmap-card .hmap-table thead {
+    display: table-header-group;
+  }
+  .hmap-card .hmap-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  /* Ô tuần: rule màn hình .hmap-week .hmap-cell (font sm) có cùng độ ưu tiên ⇒ cần chọn cụ thể hơn để thu nhỏ khi in (24 ô + 3 cột tổng vừa 277mm). */
+  .hmap-card .hmap-week .hmap-cell,
+  .hmap-card .hmap-week .hmap-wk-hourtotal,
+  .hmap-card .hmap-week .hmap-wk-sum,
+  .hmap-card .hmap-week .hmap-wk-day {
+    font-size: 6.5pt;
+    padding-inline: 0.5mm;
+  }
+  .hmap-card .hmap-week .hmap-wk-sum {
+    min-width: 12mm;
+  }
+  .hmap-card .hmap-week .hmap-wk-head {
+    min-width: 12mm;
+  }
+  .hmap-card .hmap-foot-cell {
+    height: 4mm;
+  }
+  .hmap-cell:hover,
+  .hmap-cell.is-selected {
+    box-shadow: none;
+  }
+  .hmap-tooltip {
+    display: none !important;
+  }
+  .hmap-footnotes {
+    font-size: 7pt;
+  }
+}

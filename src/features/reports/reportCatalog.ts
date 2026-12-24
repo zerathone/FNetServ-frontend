@@ -187,6 +187,20 @@ export const REPORT_PAGES: readonly ReportPageDef[] = [
     resolve: (i) => ({ type: 43, staffid: i.staffId, extra: {} }),
   },
   {
+    // Bản đồ nhiệt theo giờ (task heatmap-FE-A). Trang tự điều khiển: ReportRoutePage rẽ sang HourlyHeatmapPage,
+    // KHÔNG qua ReportPage nên controls/resolve chỉ để thoả kiểu. viewRight 9310411 = đúng mã server đòi cho type 44
+    // (ServerSide_ai/FNetHttp/ReportRightPolicy.h, case 44) — đổi một bên phải đổi bên kia. Không có allRight.
+    id: 'hourly-heatmap',
+    slug: 'hourly-heatmap',
+    group: 'new',
+    title: 'Bản đồ nhiệt theo giờ',
+    shortLabel: 'Nhiệt',
+    description: 'Doanh thu và độ lấp đầy máy theo từng giờ trong tháng, chia ca.',
+    viewRight: 9310411,
+    controls: [],
+    resolve: simple(44),
+  },
+  {
     id: 'revenue-stats',
     slug: 'revenue-stats',
     group: 'legacy',
