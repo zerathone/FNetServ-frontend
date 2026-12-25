@@ -1,0 +1,564 @@
+/* Trang "Phân tích hội viên" (task member-activity-FE). Chỉ dùng token design-system; màu biểu đồ lấy từ token chart. */
+
+.mact-card {
+  --mact-new: var(--color-chart-2);
+  --mact-current: var(--color-chart-1);
+  --mact-old: color-mix(in srgb, var(--color-workstation-disconnected) 75%, #000);
+  --mact-a7: var(--color-cyan);
+  --mact-a30: var(--color-chart-4);
+  --mact-dau: var(--color-chart-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mact-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mact-range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.mact-range__label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.mact-toolbar__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mact-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.mact-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  transition: opacity var(--motion-fast, 150ms) ease;
+}
+
+/* Đang tải khoảng ngày khác: giữ nội dung cũ (không nháy trống), làm mờ + khoá thao tác. */
+.mact-body.is-stale,
+.mact-table-scroll.is-stale {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.mact-asof {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+}
+
+.mact-asof strong {
+  color: var(--color-text-primary);
+}
+
+.mact-note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- Thẻ KPI ---------- */
+
+.mact-kpis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: var(--space-3);
+}
+
+.mact-kpi {
+  --mact-accent: var(--color-border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-left: 4px solid var(--mact-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-default);
+  min-width: 0;
+}
+
+.mact-kpi--new {
+  --mact-accent: var(--mact-new);
+}
+
+.mact-kpi--current {
+  --mact-accent: var(--mact-current);
+}
+
+.mact-kpi--old {
+  --mact-accent: var(--mact-old);
+}
+
+.mact-kpi--active7 {
+  --mact-accent: var(--mact-a7);
+}
+
+.mact-kpi--active30 {
+  --mact-accent: var(--mact-a30);
+}
+
+.mact-kpi__label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.mact-kpi__value {
+  font-size: var(--font-size-3xl);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mact-kpi__pct {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mact-kpi__note {
+  margin-top: 2px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Biểu đồ ---------- */
+
+.mact-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-default);
+}
+
+.mact-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.mact-chart__title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.mact-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-4);
+}
+
+.mact-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.mact-legend__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.mact-legend__line {
+  flex: 0 0 auto;
+}
+
+.mact-chart__scroll {
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+}
+
+.mact-chart__scroll:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.mact-chart__stage {
+  position: relative;
+  min-width: 640px;
+}
+
+.mact-chart__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mact-seg--new {
+  fill: var(--mact-new);
+  background: var(--mact-new);
+}
+
+.mact-seg--current {
+  fill: var(--mact-current);
+  background: var(--mact-current);
+}
+
+.mact-seg--old {
+  fill: var(--mact-old);
+  background: var(--mact-old);
+}
+
+.mact-seg {
+  opacity: 0.88;
+}
+
+.mact-line {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.mact-line--active7 {
+  stroke: var(--mact-a7);
+}
+
+.mact-line--active30 {
+  stroke: var(--mact-a30);
+  stroke-dasharray: 7 4;
+}
+
+.mact-line--dau {
+  stroke: var(--mact-dau);
+  stroke-dasharray: 2 3;
+}
+
+.mact-dot {
+  stroke: var(--color-surface-default);
+  stroke-width: 1.4;
+}
+
+.mact-dot--active7 {
+  fill: var(--mact-a7);
+}
+
+.mact-dot--active30 {
+  fill: var(--mact-a30);
+}
+
+.mact-dot--dau {
+  fill: var(--mact-dau);
+}
+
+.mact-grid {
+  stroke: var(--color-chart-grid);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.mact-axis {
+  stroke: var(--color-chart-axis);
+  stroke-width: 1.2;
+}
+
+.mact-tick {
+  fill: var(--color-chart-axis);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mact-band {
+  fill: var(--color-surface-hover);
+  opacity: 0.7;
+}
+
+.mact-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.mact-tooltip {
+  position: absolute;
+  top: 8px;
+  z-index: 5;
+  min-width: 12rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-chart-tooltip);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-xs);
+  pointer-events: none;
+}
+
+.mact-tooltip__title {
+  margin-bottom: 4px;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.mact-tooltip__rows {
+  margin: 0;
+}
+
+.mact-tooltip__rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.mact-tooltip__rows dt {
+  opacity: 0.85;
+}
+
+.mact-tooltip__rows dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mact-chart__table summary {
+  cursor: pointer;
+  padding: var(--space-1) 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-brand-primary);
+}
+
+.mact-chart__table .mact-table-scroll {
+  margin-top: var(--space-2);
+  max-height: 20rem;
+}
+
+/* ---------- Tab ---------- */
+
+.mact-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-border-default);
+  margin-top: var(--space-2);
+}
+
+.mact-tab {
+  min-height: 2.75rem; /* mục tiêu bấm đủ lớn cho cảm ứng */
+  padding: 0 var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mact-tab:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.mact-tab.is-active {
+  color: var(--color-brand-primary);
+  border-bottom-color: var(--color-brand-primary);
+}
+
+.mact-tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.mact-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* ---------- Thẻ tóm tắt khách quay lại ---------- */
+
+.mact-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+}
+
+.mact-card-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  min-width: 0;
+}
+
+.mact-card-item__label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.mact-card-item__value {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mact-card-item__sub {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Bộ lọc + bảng ---------- */
+
+.mact-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.mact-filter__field,
+.mact-filter__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-md);
+  color: var(--color-text-secondary);
+}
+
+.mact-filter__check input {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.mact-filter__input {
+  width: 5.5rem;
+  min-height: 2.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mact-filter__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.mact-table-scroll {
+  margin-top: 0;
+  max-height: calc(100vh - 22rem);
+  min-height: 8rem;
+  transition: opacity var(--motion-fast, 150ms) ease;
+}
+
+.mact-table {
+  min-width: 640px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mact-table td.mact-nowrap {
+  white-space: nowrap;
+}
+
+.mact-table .cell-number,
+.mact-chart__table .cell-number {
+  text-align: right;
+}
+
+.mact-never {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.mact-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.mact-footnotes {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 720px) {
+  .mact-kpi__value {
+    font-size: var(--font-size-2xl);
+  }
+
+  .mact-table-scroll {
+    max-height: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mact-body,
+  .mact-table-scroll {
+    transition: none;
+  }
+}
+
+@media print {
+  /* Bảng nhiều trang: không cắt chiều cao/không dính tiêu đề; chỉ in bảng của tab đang xem. */
+  .mact-card .table-card.mact-table-scroll {
+    max-height: none !important;
+    min-height: 0 !important;
+  }
+
+  .mact-card .mact-table {
+    min-width: 0 !important;
+  }
+
+  .mact-card .data-table th .ds-sort-head__icon {
+    display: none;
+  }
+
+  .mact-card .mact-never {
+    color: #475569 !important;
+  }
+}
