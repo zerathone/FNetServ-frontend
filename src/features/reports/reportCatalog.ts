@@ -201,6 +201,20 @@ export const REPORT_PAGES: readonly ReportPageDef[] = [
     resolve: simple(44),
   },
   {
+    // Phân tích hội viên (task member-activity-FE). Trang tự điều khiển: ReportRoutePage rẽ sang MemberActivityPage,
+    // KHÔNG qua ReportPage nên controls/resolve chỉ để thoả kiểu. viewRight 931044 = đúng mã server đòi cho type 45/46
+    // (ServerSide_ai: kFunctionSeeds ở DBUtils.cpp + ReportRightPolicy) — đổi một bên phải đổi bên kia. Không có allRight.
+    id: 'member-activity',
+    slug: 'member-activity',
+    group: 'new',
+    title: 'Phân tích hội viên',
+    shortLabel: 'Hội viên',
+    description: 'Hội viên mới, hiện tại, cũ, Active 7/30 và khách cũ quay lại.',
+    viewRight: 931044,
+    controls: [],
+    resolve: simple(45),
+  },
+  {
     id: 'revenue-stats',
     slug: 'revenue-stats',
     group: 'legacy',
