@@ -53,6 +53,7 @@ import { ChatSettingsSection } from '../features/chat/ChatSettingsSection'
 import { BackupScheduleSection } from '../features/settings/BackupScheduleSection'
 import { ClientDisplaySection } from '../features/settings/ClientDisplaySection'
 import { ClientRuntimeSection } from '../features/settings/ClientRuntimeSection'
+import { DeviceApprovalSection } from '../features/settings/DeviceApprovalSection'
 import { FailsafeSection } from '../features/settings/FailsafeSection'
 import { PaymentMethodsSection } from '../features/settings/PaymentMethodsSection'
 import { QrFlagsSection } from '../features/settings/QrFlagsSection'
@@ -917,6 +918,8 @@ export function SettingsPage() {
               <GatedBlock anchor="remote-control" title="Điều khiển từ xa">
                 <RemoteControlSection isAdmin={isAdmin} />
               </GatedBlock>
+              {/* task device-approval-fe: duyệt / đăng xuất thiết bị web (chỉ admin; mount ⇒ mới bắt đầu polling 10 giây). */}
+              {isAdmin ? <DeviceApprovalSection isAdmin={isAdmin} /> : null}
             </div>
           ) : null}
         </div>

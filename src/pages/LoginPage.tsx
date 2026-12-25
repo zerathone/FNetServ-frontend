@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom'
 import { login } from '../api/auth'
 import { getServerInfo } from '../api/system'
 import { useAuthStore } from '../store/auth'
+import { describeLoginDeviceError, isDevicePendingMessage } from '../features/settings/deviceApprovalModel'
 
 // Chỉ `npm run dev`: bỏ trống mật khẩu thì tự dùng VITE_DEV_PASSWORD (đặt trong .env.development.local,
 // file *.local không commit). Bản build PROD: Vite thay import.meta.env.DEV = false nên nhánh này bị loại,
@@ -41,6 +42,9 @@ export function LoginPage() {
   if (token) {
     return <Navigate to="/workstations" replace />
   }
+
+  const loginErrorMessage = loginMutation.isError ? (loginMutation.error as Error).message : ''
+  const loginDeviceText = loginErrorMessage ? describeLoginDeviceError(loginErrorMessage) : null
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -90,7 +94,18 @@ export function LoginPage() {
         </label>
 
         {loginMutation.isError ? (
-          <p className="status-text error-text">{(loginMutation.error as Error).message}</p>
+          // task device-approval-fe: 5 mã duyệt thiết bị ⇒ câu tiếng Việt riêng; "chờ duyệt" là chờ đợi (không đỏ lỗi).
+          // Form giữ nguyên để bấm "Đăng nhập" lại sau khi được duyệt (không lưu mật khẩu ở đâu ngoài state của form).
+          loginDeviceText ? (
+            <p
+              className={isDevicePendingMessage(loginErrorMessage) ? 'status-text' : 'status-text error-text'}
+              role={isDevicePendingMessage(loginErrorMessage) ? 'status' : 'alert'}
+            >
+              {loginDeviceText}
+            </p>
+          ) : (
+            <p className="status-text error-text">{loginErrorMessage}</p>
+          )
         ) : null}
 
         <div className="login-actions">

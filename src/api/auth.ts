@@ -1,5 +1,6 @@
 import { apiPost } from './client'
 import type { Right } from '../store/auth'
+import { getDeviceId } from '../lib/deviceId'
 
 export type LoginResponse = {
   token: string
@@ -12,9 +13,11 @@ export type LoginResponse = {
 }
 
 export function login(username: string, password: string) {
-  return apiPost<LoginResponse, { username: string; password: string }>('/auth/login', {
+  // task device-approval-fe: gửi kèm mã thiết bị (máy chủ chỉ dùng khi bật "Duyệt thiết bị"; máy chủ cũ bỏ qua field lạ).
+  return apiPost<LoginResponse, { username: string; password: string; deviceId: string }>('/auth/login', {
     username,
     password,
+    deviceId: getDeviceId(),
   })
 }
 

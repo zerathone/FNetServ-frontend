@@ -1,0 +1,122 @@
+/* task device-approval-fe — khối "Duyệt thiết bị" trong Cài đặt → Bảo mật và lưu trữ. Chỉ dùng token design-system. */
+
+.device-approval__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.device-approval__counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.device-approval__counts strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md, 1rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-approval__pending {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.device-approval__table-card {
+  margin-top: 0;
+}
+
+.device-approval__table {
+  min-width: 56rem;
+}
+
+.device-approval__table td {
+  vertical-align: top;
+}
+
+.device-approval__row--current {
+  background: var(--color-surface-subtle);
+}
+
+.device-approval__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.device-approval__name-text {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.device-approval__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.device-approval__sub {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.device-approval__mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.device-approval__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Liên kết "Đổi tên": nút chữ nhưng vùng bấm đủ cao, có viền focus rõ. */
+.device-approval__link {
+  margin-top: var(--space-1);
+  padding: var(--space-1) 0;
+  min-height: 2rem;
+  border: 0;
+  background: none;
+  color: var(--color-action-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.device-approval__link:hover:not(:disabled) {
+  text-decoration-thickness: 2px;
+}
+
+.device-approval__link:focus-visible {
+  outline: 2px solid var(--color-action-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.device-approval__link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.device-approval__rename {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.device-approval__field-error {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+}
