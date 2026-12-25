@@ -2,6 +2,7 @@
 // (đã lọc/sắp xếp như trên màn hình). Hàm thuần, không React/DOM. Điện thoại ghi dạng chuỗi (giữ số 0 đầu).
 
 import {
+  DEFAULT_MIN_GAP_DAYS,
   NEVER_LOGGED_IN_TEXT,
   formatCount,
   formatDate,
@@ -74,7 +75,8 @@ export function buildReturnedExportDoc(input: ReturnedExportInput): ReportExport
     filterSummary: [
       ...snapshotSummary(raw),
       { label: 'Số khách quay lại', value: String(rows.length) },
-      ...(input.minGapDays !== null ? [{ label: 'Lọc', value: `Vắng từ ${input.minGapDays} ngày` }] : []),
+      // Mặc định (31 ngày) = không lọc: mọi sự kiện quay lại đều vắng > 30 ngày ⇒ không ghi dòng "Lọc" gây hiểu nhầm.
+      ...(input.minGapDays !== null && input.minGapDays !== DEFAULT_MIN_GAP_DAYS ? [{ label: 'Lọc', value: `Vắng từ ${input.minGapDays} ngày` }] : []),
       { label: 'Ghi chú', value: `"${NEVER_LOGGED_IN_TEXT}": số ngày vắng tính từ ngày tạo tài khoản.` },
     ],
     exportedAtLabel: formatExportDateTime(input.exportedAt ?? new Date()),

@@ -381,6 +381,16 @@ test('dayDetail + trendTableRows: đủ số liệu của ngày; ngoài phạm v
 })
 
 // ---------- xuất ----------
+test('buildReturnedExportDoc: bộ lọc mặc định (31 ngày) hoặc không lọc ⇒ KHÔNG ghi dòng "Lọc"', () => {
+  const r = raw()
+  const at = new Date(2026, 11, 25, 9, 5)
+  const rows = sortReturned(r.returned, DEFAULT_RETURNED_SORT)
+  for (const minGapDays of [DEFAULT_MIN_GAP_DAYS, null]) {
+    const doc = buildReturnedExportDoc({ raw: r, rows, minGapDays, exportedBy: 'Admin', exportedAt: at })
+    assert.ok(!doc.filterSummary.some((f) => f.label === 'Lọc'), `minGapDays=${minGapDays}`)
+  }
+})
+
 test('buildReturnedExportDoc: đủ 8 cột, "Không có trong nhật ký", điện thoại giữ dạng chuỗi, đúng dòng đã lọc/sắp xếp', () => {
   const r = raw()
   const rows = sortReturned(filterReturnedByGap(r.returned, 50), DEFAULT_RETURNED_SORT)
