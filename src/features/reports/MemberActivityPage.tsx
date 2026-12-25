@@ -9,7 +9,7 @@ import { pushToast } from '../../store/toast'
 import { Button, DateRangePicker, IconButton, InlineAlert, PageHeader, RefreshButton } from '../../design-system/components'
 import { SortHeaderCell } from '../../design-system/components/SortHeaderCell'
 import type { SortState } from '../../lib/tableSort'
-import { localTodayValue, reportQueryStaleTime } from './reportTimeRange'
+import { REPORT_CACHE_STALE_MS, localTodayValue, reportQueryStaleTime } from './reportTimeRange'
 import { reportViewCodes, type ReportPageDef } from './reportCatalog'
 import { ExportSavedPopup, type SavedExportEntry } from './ExportSavedPopup'
 import { addDays } from './hourlyHeatmapModel'
@@ -20,7 +20,6 @@ import {
   LINE_KEYS,
   LINE_LABEL,
   MEMBER_ACTIVITY_MAX_DAYS,
-  MEMBER_DORMANT_TYPE,
   STACK_KEYS,
   STACK_LABEL,
   TREND_TABLE_HEADERS,
@@ -128,7 +127,9 @@ export function MemberActivityPage({ def }: { def: ReportPageDef }) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
-    staleTime: reportQueryStaleTime(applied.to, MEMBER_DORMANT_TYPE),
+    // Danh sách có thể hàng nghìn dòng (kèm họ tên, điện thoại) nên KHÔNG dùng staleTime = 0 của khoảng đến hôm nay:
+    // chuyển tab qua lại trong 5 phút dùng lại dữ liệu đã tải. Nút "Làm mới" gọi refetch() nên vẫn tải lại được.
+    staleTime: REPORT_CACHE_STALE_MS,
   })
   const dormant = dormantQuery.data
 
