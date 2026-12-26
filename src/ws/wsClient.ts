@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../api/client'
+import { useAuthStore } from '../store/auth'
 import { useWsStatusStore } from '../store/wsStatus'
 
 export type WsMessage<T = unknown> = {
@@ -19,6 +20,8 @@ type PendingRequest = {
 
 const REQUEST_TIMEOUT_MS = 7_000
 const RECONNECT_MAX_MS = 30_000
+/** Mã đóng server gửi khi phiên (token) của socket đã bị xóa — `session_revoked` (task ws-kick-close). */
+export const WS_CLOSE_SESSION_REVOKED = 4401
 
 export class WsCommandError extends Error {
   readonly status: string
@@ -163,6 +166,7 @@ class WsClient {
 
     try {
       const socket = new WebSocket(url)
+      const socketToken = this.token
       this.socket = socket
       socket.binaryType = 'arraybuffer'
       socket.onopen = () => {
@@ -174,6 +178,17 @@ class WsClient {
           .getState()
           .setDisconnected(this.intentionalDisconnect ? null : { code: event.code, reason: event.reason })
         this.rejectPending('Kết nối realtime bị gián đoạn.')
+        // task ws-kick-close (F1): server đóng 4401 `session_revoked` = phiên đã bị xóa (đăng xuất ở nơi khác,
+        // bị đá, thiết bị bị thu hồi, hết hạn...). Kết nối lại với CÙNG token chỉ nhận lại 4401 ⇒ dừng
+        // reconnect và đăng xuất như khi REST trả 401. Chỉ làm khi phiên bị đóng vẫn là phiên đang đăng nhập
+        // (tránh đăng xuất nhầm phiên mới nếu socket cũ đóng muộn sau khi đăng nhập lại).
+        if (event.code === WS_CLOSE_SESSION_REVOKED && !this.intentionalDisconnect) {
+          this.clearTimer()
+          if (socketToken && socketToken === useAuthStore.getState().token) {
+            useAuthStore.getState().logout()
+          }
+          return
+        }
         if (!this.intentionalDisconnect) this.scheduleReconnect()
       }
       socket.onerror = () => {
