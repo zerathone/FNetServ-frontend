@@ -41,7 +41,7 @@ import {
   CreditCard, Storefront,
   CurrencyCircleDollar, Coins, Clock, Gauge, HandCoins, Wallet, ChartPie, Timer, Notebook, Heartbeat,
   CalendarPlus, CalendarCheck, BellRinging, Warehouse, ClipboardText, UserGear,
-  Lock,
+  Lock, Tag,
 } from '@phosphor-icons/react'
 import { REPORT_PAGES, reportPath, reportViewCodes } from '../features/reports/reportCatalog'
 
@@ -201,6 +201,7 @@ const workspaces: readonly Workspace[] = [
       { to: '/cards', label: 'Thẻ nạp', shortLabel: 'Thẻ', icon: <CreditCard size={24} weight="duotone" />, group: 'mg-customer' },
       { to: '/anonyms', label: 'Khách vãng lai', shortLabel: 'Khách', icon: <Detective size={24} weight="duotone" />, group: 'mg-customer' },
       { to: '/user-groups', label: 'Nhóm người dùng', shortLabel: 'Nhóm', icon: <UsersThree size={24} weight="duotone" />, group: 'mg-customer' },
+      { to: '/labels', label: 'Nhãn hội viên', shortLabel: 'Nhãn', icon: <Tag size={24} weight="duotone" />, group: 'mg-customer' },
       { to: '/staff-rights', label: 'Phân quyền nhân viên', shortLabel: 'Quyền', icon: <ShieldCheck size={24} weight="duotone" />, group: 'mg-customer' },
       { to: '/staff-roles', label: 'Vai trò nhân viên', shortLabel: 'Vai trò', icon: <UserGear size={24} weight="duotone" />, group: 'mg-customer' },
       // Nhóm 2 — Dịch vụ & bán hàng

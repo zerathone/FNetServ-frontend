@@ -78,6 +78,11 @@ const CombosPage = lazy(() =>
     default: module.ComboWorkspace,
   })),
 )
+const LabelsPage = lazy(() =>
+  import('../features/labels/LabelsWorkspace').then((module) => ({
+    default: module.LabelsWorkspace,
+  })),
+)
 const ReportsPage = lazy(() =>
   import('../pages/ReportsPage').then((module) => ({ default: module.ReportsPage })),
 )
@@ -214,6 +219,8 @@ function ProtectedRoutes() {
             {/* OB-5: trang Thiết lập đặt máy trước — CHỈ admin (design §12.6, không có quyền riêng). */}
             <Route path="/online-booking/settings" element={<OnlineBookingSettingsPage />} />
             <Route path="/user-groups" element={<UserGroupsPage />} />
+            {/* task labels-3: Nhãn hội viên (Nguồn khách) — CHỈ admin (Q9; server cũng chặn). */}
+            <Route path="/labels" element={<LabelsPage />} />
             <Route path="/users/legacy" element={<LegacyUsersPage />} />
             <Route path="/orders/legacy" element={<LegacyOrderQueuePage />} />
             <Route path="/staff-rights" element={<StaffRightsPage />} />

@@ -35,6 +35,11 @@ import {
 import { getUserGroups } from '../../api/user-groups'
 import { Button, Dialog, Select, StateView } from '../../design-system/components'
 import { pushToast } from '../../store/toast'
+import { useAuthStore } from '../../store/auth'
+import { setMemberLabels } from '../../api/labels'
+import { MemberSourceField } from '../labels/MemberSourceField'
+import { canSetMemberLabel, currentMemberLabelId, isSystemAssigned, memberSetBody } from '../labels/labelsModel'
+import { useMemberLabels, useMemberSourceGroup } from '../labels/useLabels'
 import { CustomerCameraDialog } from './CustomerCameraDialog'
 import { DateInput, Field } from './CustomerFormFields'
 import { blobToDataUrl } from './CustomerInspector'
@@ -103,7 +108,24 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
     Pick<UserDetail, 'id' | 'version' | 'usageTimeId' | 'isVat'> | null
   >(null)
   const portraitInputRef = useRef<HTMLInputElement>(null)
-  const patch = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
+  // task labels-3: "Nguồn khách" (chỉ hội viên). KHÔNG nằm trong `draft` (draft được trải thẳng vào createUser) — ghi riêng
+  // qua /label/member/set sau khi tạo/lưu hồ sơ thành công.
+  const hasRight = useAuthStore((state) => state.hasRight)
+  const canSetSource = canSetMemberLabel(hasRight)
+  const [sourceLabelId, setSourceLabelId] = useState(0)
+  const sourceSyncedFor = useRef<number | null>(null)
+  const sourceCatalog = useMemberSourceGroup(open && kind === 'member')
+  const sourceGroup = kind === 'member' ? sourceCatalog.group : null
+  const memberLabelsQuery = useMemberLabels(registered?.id ?? 0, Boolean(registered && sourceGroup))
+  const savedSourceLabelId = registered && sourceGroup ? currentMemberLabelId(memberLabelsQuery.data, sourceGroup.labelId) : 0
+  useEffect(() => {
+    // Hội viên đăng ký từ mobile: server đã tự gán FZONE ⇒ nạp giá trị đó một lần cho mỗi tài khoản, cho đổi.
+    if (!registered || !sourceGroup || !memberLabelsQuery.data) return
+    if (sourceSyncedFor.current === registered.id) return
+    sourceSyncedFor.current = registered.id
+    setSourceLabelId(currentMemberLabelId(memberLabelsQuery.data, sourceGroup.labelId))
+  }, [registered, sourceGroup, memberLabelsQuery.data])
+  const patch =(changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
   const touch = (name: FieldName) => setTouched((current) => ({ ...current, [name]: true }))
 
   useEffect(() => {
@@ -171,6 +193,8 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
     setPortrait(null)
     setRegistered(null)
     setAgreed(true)
+    setSourceLabelId(0)
+    sourceSyncedFor.current = null
   }
 
   const trimmedProfile = () => ({
@@ -218,6 +242,18 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
           await updateUserPortrait(result.id, await blobToDataUrl(portrait))
         } catch (error) {
           pushToast(`Đã lưu tài khoản nhưng chưa lưu được ảnh: ${(error as Error).message}`, 'error')
+        }
+      }
+      // Nguồn khách: ghi riêng, lỗi bước này KHÔNG coi là tạo thất bại. Tạo mới: chỉ ghi khi có chọn; đã đăng ký mobile: chỉ khi đổi.
+      if (result?.id && sourceGroup && canSetSource) {
+        const shouldSave = registered ? sourceLabelId !== savedSourceLabelId : sourceLabelId > 0
+        if (shouldSave) {
+          try {
+            await setMemberLabels(memberSetBody(result.id, sourceGroup.labelId, sourceLabelId))
+            void queryClient.invalidateQueries({ queryKey: ['labels', 'member', result.id] })
+          } catch {
+            pushToast('Đã tạo hội viên nhưng chưa lưu được nguồn khách. Mở hồ sơ để chọn lại.', 'error')
+          }
         }
       }
       void queryClient.invalidateQueries({ queryKey: ['users'] })
@@ -492,6 +528,22 @@ export function CreateUserDialog({ open, kind, onClose, onCreated }: Props) {
                 Hoạt động
               </label>
               </div>
+              {sourceGroup ? (
+                <MemberSourceField
+                  id="create-user-source"
+                  group={sourceGroup}
+                  value={sourceLabelId}
+                  disabled={!canSetSource || mutation.isPending}
+                  onChange={setSourceLabelId}
+                  hint={
+                    !canSetSource
+                      ? 'Cần quyền Thêm hoặc Sửa hội viên để chọn nguồn khách.'
+                      : registered && isSystemAssigned(memberLabelsQuery.data, sourceGroup.labelId)
+                        ? 'Đã tự gán khi hội viên đăng ký qua mobile, có thể đổi.'
+                        : undefined
+                  }
+                />
+              ) : null}
               <Field id="create-user-expiry" label="Ngày hết hạn (để trống nếu không giới hạn)" icon={<CalendarX size={18} weight="bold" aria-hidden="true" />}>
                 <DateInput id="create-user-expiry" placeholder="Ngày hết hạn" value={draft.expiryDate} onChange={(expiryDate) => patch({ expiryDate })} />
               </Field>

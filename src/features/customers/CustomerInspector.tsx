@@ -43,6 +43,17 @@ import {
   StatusBadge,
 } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
+import { setMemberLabels } from '../../api/labels'
+import { MemberSourceField } from '../labels/MemberSourceField'
+import {
+  canSetMemberLabel,
+  currentMemberLabelId,
+  describeLabelError,
+  isSystemAssigned,
+  memberSetBody,
+  memberSourceName,
+} from '../labels/labelsModel'
+import { useMemberLabels, useMemberSourceGroup } from '../labels/useLabels'
 import { pushToast } from '../../store/toast'
 import { CustomerAccountDialog } from './CustomerAccountDialog'
 import { CustomerCameraDialog } from './CustomerCameraDialog'
@@ -239,6 +250,17 @@ export function CustomerInspector({
     setVerificationFlow(null)
   }, [user.userId, userType])
 
+  // task labels-3: Nguồn khách (chỉ hội viên) — ghi riêng qua /label/member/set, độc lập `PUT /user` + `expectedVersion`.
+  const canSetSource = canSetMemberLabel(hasRight)
+  const [sourceLabelId, setSourceLabelId] = useState(0)
+  const sourceCatalog = useMemberSourceGroup(userType === 'member' && activeTab === 'profile')
+  const sourceGroup = userType === 'member' ? sourceCatalog.group : null
+  const memberLabelsQuery = useMemberLabels(user.userId, Boolean(sourceGroup))
+  const savedSourceLabelId = sourceGroup ? currentMemberLabelId(memberLabelsQuery.data, sourceGroup.labelId) : 0
+  useEffect(() => {
+    setSourceLabelId(savedSourceLabelId)
+  }, [savedSourceLabelId, user.userId])
+
   const detailQuery = useQuery({
     queryKey: ['user-detail', user.userId],
     queryFn: () => getUserDetail(user.userId),
@@ -332,6 +354,18 @@ export function CustomerInspector({
     onError: (error) => pushToast(error.message, 'error'),
   })
 
+  const sourceMutation = useMutation({
+    mutationFn: () => {
+      if (!sourceGroup) throw new Error('Chưa có nhóm nguồn khách.')
+      return setMemberLabels(memberSetBody(user.userId, sourceGroup.labelId, sourceLabelId))
+    },
+    onSuccess: () => {
+      setEditing(false)
+      void queryClient.invalidateQueries({ queryKey: ['labels', 'member', user.userId] })
+    },
+    onError: (error) => pushToast(`Chưa lưu được nguồn khách: ${describeLabelError(error)}`, 'error'),
+  })
+
   const toggleActiveMutation = useMutation({
     mutationFn: () => {
       const detail = detailQuery.data
@@ -359,8 +393,16 @@ export function CustomerInspector({
       pushToast('Hãy xác nhận ngắt kết nối mobile trước khi đổi số điện thoại.', 'info')
       return
     }
+    const sourceChanged = Boolean(sourceGroup) && canSetSource && sourceLabelId !== savedSourceLabelId
+    const profileChanged = JSON.stringify(draft) !== JSON.stringify(toDraft(detail))
+    if (sourceChanged && !profileChanged) {
+      // Chỉ đổi nguồn khách: không gọi PUT /user (không đụng version hồ sơ).
+      sourceMutation.mutate()
+      return
+    }
     updateMutation.mutate(
       toUpdateBody(detail, draft, phoneChanged && detail.mobile.paired),
+      { onSuccess: () => { if (sourceChanged) sourceMutation.mutate() } },
     )
   }
 
@@ -856,6 +898,17 @@ export function CustomerInspector({
                   <div><dt>Nhóm</dt><dd>{user.groupName || detailGroupName || `#${detailQuery.data?.userGroupId ?? '—'}`}</dd></div>
                   <div><dt>Điện thoại</dt><dd>{detailQuery.data?.canViewContact ? detailQuery.data.phone || '—' : 'Cần quyền xem liên hệ'}</dd></div>
                   <div><dt>Email</dt><dd>{detailQuery.data?.canViewContact ? detailQuery.data.email || '—' : 'Cần quyền xem liên hệ'}</dd></div>
+                  {sourceGroup ? (
+                    <div>
+                      <dt>Nguồn khách</dt>
+                      <dd>
+                        {memberSourceName(sourceGroup, savedSourceLabelId)}
+                        {isSystemAssigned(memberLabelsQuery.data, sourceGroup.labelId) ? (
+                          <small className="ds-field__hint"> Hệ thống tự gán</small>
+                        ) : null}
+                      </dd>
+                    </div>
+                  ) : null}
                   <div className="customer-detail-list__cccd">
                     <dt>CCCD</dt>
                     <dd>
@@ -1066,6 +1119,17 @@ export function CustomerInspector({
                         onChange={(event) => setDraft({ ...draft, district: event.target.value })}
                       />
                     </Field>
+                    {sourceGroup ? (
+                      <MemberSourceField
+                        id="profile-source"
+                        group={sourceGroup}
+                        value={sourceLabelId}
+                        savedValue={savedSourceLabelId}
+                        disabled={!canSetSource || sourceMutation.isPending}
+                        onChange={setSourceLabelId}
+                        hint={canSetSource ? undefined : 'Cần quyền Thêm hoặc Sửa hội viên để đổi nguồn khách.'}
+                      />
+                    ) : null}
                     {/* Không có ô nhập "Giới tính": `gender` vẫn nằm trong draft và được gửi lại NGUYÊN GIÁ TRỊ cũ; chỉ đổi khi
                         quét CCCD (applyCccdDraft điền giới tính từ giấy tờ). */}
                     {/* Không có ô "Đồng bộ thông tin VAT": không dùng khi sửa hồ sơ. `isVat` vẫn nằm trong draft và được gửi
@@ -1110,6 +1174,7 @@ export function CustomerInspector({
                       disabled={updateMutation.isPending}
                       onClick={() => {
                         setEditing(false)
+                        setSourceLabelId(savedSourceLabelId)
                         setDraft(detailQuery.data ? toDraft(detailQuery.data) : null)
                       }}
                     >
@@ -1118,7 +1183,7 @@ export function CustomerInspector({
                     <Button
                       type="submit"
                       variant="primary"
-                      loading={updateMutation.isPending}
+                      loading={updateMutation.isPending || sourceMutation.isPending}
                       disabled={phoneChanged && detailQuery.data.mobile.paired && !confirmMobileUnpair}
                     >
                       Lưu hồ sơ
