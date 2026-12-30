@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   DEFAULT_SHIFTS,
+  HEAT_ALPHA_MAX,
+  HEAT_ALPHA_MIN,
   addDays,
   aggregate,
   checkHeatmapRange,
@@ -10,7 +12,6 @@ import {
   cellState,
   cellValue,
   colorLevel,
-  contrastRatio,
   formatHours,
   hasAnyData,
   formatMoneyCompact,
@@ -278,16 +279,20 @@ test('scaleValues bỏ ô noData và ô âm', () => {
   assert.equal(scaleValues(zeroFuture, 'all', now).length, 13)
 })
 
-test('heatColors: dải đơn sắc, chữ đủ tương phản AA ở mọi mức và mọi metric', () => {
+test('heatColors: mức 0 trong suốt; mức > 0 trộn màu nhấn của metric, độ phủ tăng dần và không vượt trần', () => {
   for (const metric of METRICS_ALL) {
-    for (let i = 0; i <= 64; i += 1) {
-      const c = heatColors(i / 64, metric)
-      const fg: [number, number, number] = c.fg === '#ffffff' ? [255, 255, 255] : [0, 0, 0]
-      assert.ok(contrastRatio(c.bgRgb, fg) >= 4.5, `${metric} ${i}: ${contrastRatio(c.bgRgb, fg)}`)
-    }
     const lo = heatColors(0, metric)
-    const hi = heatColors(1, metric)
-    assert.ok(lo.bgRgb[0] + lo.bgRgb[1] + lo.bgRgb[2] > hi.bgRgb[0] + hi.bgRgb[1] + hi.bgRgb[2]) // đậm = nhiều
+    assert.equal(lo.bg, 'transparent')
+    assert.equal(lo.alpha, 0)
+    let prev = 0
+    for (let i = 1; i <= 64; i += 1) {
+      const c = heatColors(i / 64, metric)
+      assert.ok(c.bg.includes(`var(--hmap-hi-${metric})`), `${metric} ${i}: ${c.bg}`)
+      assert.ok(c.alpha >= prev, `${metric} ${i}: alpha không giảm`)
+      assert.ok(c.alpha >= HEAT_ALPHA_MIN && c.alpha <= HEAT_ALPHA_MAX, `${metric} ${i}: alpha ${c.alpha}`)
+      prev = c.alpha
+    }
+    assert.equal(heatColors(1, metric).alpha, HEAT_ALPHA_MAX)
   }
 })
 

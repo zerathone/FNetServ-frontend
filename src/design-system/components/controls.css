@@ -2262,6 +2262,39 @@ input[type="radio"]:disabled {
   color: var(--color-action-primary);
 }
 
+/* MonthPicker: ô điều khiển là nút (không gõ tay) + tiêu đề năm tĩnh. */
+.ds-date-picker__control--button {
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.ds-date-picker__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ds-date-picker__value.is-placeholder {
+  color: var(--color-text-muted, var(--color-text-secondary));
+}
+
+.ds-date-picker__title--static {
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+
+.ds-date-picker__title--static:hover {
+  color: var(--color-text-primary);
+}
+
+.ds-date-picker__nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .ds-date-picker__weekdays,
 .ds-date-picker__days {
   display: grid;

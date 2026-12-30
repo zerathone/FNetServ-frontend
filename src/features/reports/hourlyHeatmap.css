@@ -1,6 +1,12 @@
 /* Trang "Bản đồ nhiệt theo giờ" (task heatmap-FE-A). Dùng token design-system; chỉ dải màu ô (inline style từ model) là riêng. */
 
 .hmap-card {
+  /* Màu nhấn của thang nhiệt: ô là màu này trộn với trong suốt (xem heatColors) ⇒ nền theo theme.
+     Sáng/Ấm: sắc đậm; Tối: sắc sáng hơn để nổi trên nền tối. Chữ ô luôn là màu chữ chính của theme. */
+  --hmap-hi-all: rgb(14 74 110);
+  --hmap-hi-topup: rgb(18 100 66);
+  --hmap-hi-svc: rgb(92 48 148);
+  --hmap-hi-occupancy: rgb(150 62 8);
   --hmap-col-shift: 3.25rem;
   --hmap-col-hour: 3.25rem;
   --hmap-cell-w: 2.875rem;
@@ -10,6 +16,13 @@
   flex-direction: column;
   gap: var(--space-3, 0.75rem);
   min-width: 0;
+}
+
+:root[data-theme="dark"] .hmap-card {
+  --hmap-hi-all: rgb(56 189 248);
+  --hmap-hi-topup: rgb(52 211 153);
+  --hmap-hi-svc: rgb(167 139 250);
+  --hmap-hi-occupancy: rgb(251 146 60);
 }
 
 .hmap-toolbar {
@@ -26,8 +39,8 @@
 }
 
 .hmap-month-input {
-  width: 9.5rem;
-  font-variant-numeric: tabular-nums;
+  width: 10.5rem; /* "Tháng 12/2026" + biểu tượng lịch */
+  flex: 0 0 auto;
 }
 
 .hmap-metric {
@@ -125,6 +138,16 @@
 }
 
 .hmap-table .is-weekend {
+  color: var(--color-danger-text);
+}
+
+/* Rê/focus một ô: sáng nhẹ tiêu đề hàng + cột tương ứng (ngày, thứ, giờ, ca) — gắn/gỡ bằng DOM trong setCrosshair */
+.hmap-table th.is-hl {
+  background: color-mix(in srgb, var(--color-action-primary) 20%, var(--color-surface-subtle));
+  color: var(--color-text-primary);
+}
+
+.hmap-table th.is-hl.is-weekend {
   color: var(--color-danger-text);
 }
 
@@ -227,6 +250,21 @@
   cursor: default;
   outline: none;
   transition: box-shadow var(--motion-fast) ease;
+}
+
+/* Ô có số > 0 (không phải "chưa có dữ liệu", không phải số âm): bo góc nhẹ */
+.hmap-cell.is-filled {
+  border-radius: 4px;
+}
+
+/* Ô bằng 0: không tô màu — nền trong suốt nên theo nền bảng của theme sáng/tối/ấm */
+.hmap-cell {
+  color: var(--color-text-primary);
+}
+
+.hmap-cell.is-zero {
+  background: transparent;
+  color: var(--color-text-secondary);
 }
 
 .hmap-cell:hover {
@@ -341,7 +379,7 @@
   padding: 0.5rem 0.625rem;
   border-radius: var(--radius-md);
   background: var(--color-chart-tooltip, #102a38);
-  color: #ffffff;
+  color: var(--color-chart-tooltip-text, #ffffff);
   box-shadow: var(--shadow-md);
   font-size: var(--font-size-xs);
   line-height: 1.35;
@@ -452,8 +490,8 @@
 }
 
 .hmap-day-input {
-  width: 9.5rem;
-  font-variant-numeric: tabular-nums;
+  width: 10rem;
+  flex: 0 0 auto;
 }
 
 /* ---------- Bảng tuần ---------- */

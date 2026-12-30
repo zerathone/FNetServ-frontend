@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Lock } from '@phosphor-icons/react'
 import { unlockSession } from '../../api/session'
+import { PasswordInput } from '../../components/PasswordInput'
 import { Button, InlineAlert } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
@@ -177,10 +178,9 @@ export function LockScreen() {
 
         <label className="field">
           <span>Mật khẩu</span>
-          <input
+          <PasswordInput
             ref={inputRef}
             className="text-input"
-            type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoFocus

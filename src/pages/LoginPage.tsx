@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { login } from '../api/auth'
 import { getServerInfo } from '../api/system'
+import { PasswordInput } from '../components/PasswordInput'
 import { useAuthStore } from '../store/auth'
 import { describeLoginDeviceError, isDevicePendingMessage } from '../features/settings/deviceApprovalModel'
 
@@ -84,9 +85,8 @@ export function LoginPage() {
 
         <label className="field">
           <span>Mật khẩu</span>
-          <input
+          <PasswordInput
             className="text-input"
-            type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"

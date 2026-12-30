@@ -13,10 +13,12 @@ import { useLicenseInfo } from '../../features/license/useLicenseInfo'
 import { getShiftCurrent } from '../../api/shift'
 import { getShopCounterSettings } from '../../api/settings'
 import { IconButton } from '../../design-system/components'
-import { reportPath } from '../../features/reports/reportCatalog'
+import { REPORT_PAGES, reportPath } from '../../features/reports/reportCatalog'
 import { SHOP_COUNTER_QUERY_KEY } from '../../features/inventory/useMaterialFeature'
 import { buildNavSearchEntries, type NavSearchEntry, type NavSearchSource } from '../../layouts/navSearchIndex'
+import { MenuScopeSwitch } from '../../layouts/MenuScopeSwitch'
 import { NavItemBadges } from '../../layouts/NavItemBadges'
+import { useMenuScope } from '../../layouts/useMenuScope'
 import { NavSearchBox, NavSearchResults } from '../../layouts/NavSearch'
 import { SidebarClock } from '../../layouts/SidebarClock'
 import { useNavSearch } from '../../layouts/useNavSearch'
@@ -48,6 +50,9 @@ const DEFAULT_REPORT_ICON = <ChartPie size={24} weight="duotone" />
 
 const REPORT_GROUP_LABELS: Record<string, string> = { new: 'Báo cáo V2', legacy: 'Thống kê' }
 const REPORT_GROUP_BADGES: Record<string, string> = { new: 'V2', legacy: 'Cũ' }
+
+/** Mọi báo cáo thường (không dashboard) — chế độ "Tất cả" hiện đủ, trang chưa đủ quyền xem thì mờ + khiên. */
+const ALL_ANALYSIS_PAGES = REPORT_PAGES.filter((page) => !page.dashboard && (page.group === 'new' || page.group === 'legacy'))
 
 type MenuItem = { to: ManagePath } & ManagePageDef & { locked: boolean }
 
@@ -211,12 +216,23 @@ export function ManageNav({
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   const [hintPath, setHintPath] = useState<string | null>(null)
 
-  const analysisPages = useAnalysisPages()
+  const permittedAnalysisPages = useAnalysisPages()
   // [control-panel 2026-12-17] thu ngân cũng thấy menu Quản lý (cu: chỉ admin). Quyền từng trang do trang tự kiểm + server chặn thật.
   const { shiftEnabled, materialEnabled } = useNavFlags(flagsEnabled)
-  const menuItems = useMemo(
+  const allMenuItems = useMemo(
     () => manageMenuItems(shiftEnabled, materialEnabled),
     [shiftEnabled, materialEnabled],
+  )
+
+  // Bộ lọc menu (dùng chung với bản web đầy đủ): "Tất cả" = hiện cả mục khóa / chưa đủ quyền (mờ, không bấm được);
+  // "Thu gọn" (mặc định) = chỉ mục dùng được ngay. Mục `hidden` của manifest luôn không hiện ở cửa sổ này.
+  const [menuScope, setMenuScope] = useMenuScope()
+  const showAll = menuScope === 'all'
+  const permittedAnalysisIds = useMemo(() => new Set(permittedAnalysisPages.map((page) => page.id)), [permittedAnalysisPages])
+  const analysisPages = showAll ? ALL_ANALYSIS_PAGES : permittedAnalysisPages
+  const menuItems = useMemo(
+    () => (showAll ? allMenuItems : allMenuItems.filter((item) => !item.locked && (isAdmin || !isAdminOnlyRoute(item.to)))),
+    [showAll, allMenuItems, isAdmin],
   )
 
   // Chọn mục xong thì đóng ngăn kéo (cửa sổ hẹp) và bỏ chú thích khóa.
@@ -325,6 +341,7 @@ export function ManageNav({
             />
           </div>
           <RoleSwitcher role={role} roles={roles} collapsed={collapsed} onChange={onRoleChange} />
+          <MenuScopeSwitch scope={menuScope} onChange={setMenuScope} />
         </div>
 
         {showSearch ? (
@@ -353,7 +370,23 @@ export function ManageNav({
                   {page.group !== prev?.group
                     ? groupHeader(page.group, REPORT_GROUP_LABELS[page.group] ?? page.group, REPORT_GROUP_BADGES[page.group] ?? '')
                     : null}
-                  {!collapsedGroups.has(page.group) ? (
+                  {collapsedGroups.has(page.group) ? null : !permittedAnalysisIds.has(page.id) ? (
+                    // Chỉ xảy ra ở chế độ "Tất cả": báo cáo tài khoản chưa đủ quyền xem ⇒ mờ + khiên, không điều hướng.
+                    <button
+                      type="button"
+                      className="workspace-nav__link workspace-nav__link--locked workspace-nav__link--no-right"
+                      aria-disabled="true"
+                      aria-label={`${page.title} (${NO_RIGHT_HINT})`}
+                      title={`${page.title} - ${NO_RIGHT_HINT}`}
+                    >
+                      <span className="workspace-nav__icon" aria-hidden="true">
+                        {REPORT_ICONS[page.id] ?? DEFAULT_REPORT_ICON}
+                      </span>
+                      <span className="workspace-nav__label">{page.title}</span>
+                      <span className="workspace-nav__short">{page.shortLabel}</span>
+                      <NoRightBadge size={18} />
+                    </button>
+                  ) : (
                     <NavLink to={reportPath(page)} title={collapsed ? page.title : undefined} className={navLinkClass}>
                       <span className="workspace-nav__icon" aria-hidden="true">
                         {REPORT_ICONS[page.id] ?? DEFAULT_REPORT_ICON}
@@ -361,7 +394,7 @@ export function ManageNav({
                       <span className="workspace-nav__label">{page.title}</span>
                       <span className="workspace-nav__short">{page.shortLabel}</span>
                     </NavLink>
-                  ) : null}
+                  )}
                 </Fragment>
               )
             })

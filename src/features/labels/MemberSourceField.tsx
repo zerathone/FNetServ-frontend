@@ -4,6 +4,22 @@ import { Select } from '../../design-system/components'
 import { Field } from '../customers/CustomerFormFields'
 import { memberSourceOptions } from './labelsModel'
 
+import './labels.css'
+
+/** Một lựa chọn kèm chấm màu như ở phần thiết lập nhãn; nhãn chưa có màu thì chấm nét đứt để các dòng vẫn thẳng hàng. */
+function SourceOption({ name, color }: { name: string; color: string }) {
+  return (
+    <span className="label-option">
+      <span
+        className={color ? 'label-swatch' : 'label-swatch label-swatch--none'}
+        style={color ? { background: color } : undefined}
+        aria-hidden="true"
+      />
+      {name}
+    </span>
+  )
+}
+
 type Props = {
   id: string
   group: LabelGroup
@@ -31,10 +47,12 @@ export function MemberSourceField({ id, group, value, onChange, disabled, savedV
         aria-label="Nguồn khách"
         onChange={(event) => onChange(Number(event.target.value))}
       >
-        <option value={0}>Chưa rõ</option>
+        <option value={0}>
+          <SourceOption name="Chưa rõ" color="" />
+        </option>
         {options.map((label) => (
           <option key={label.labelId} value={label.labelId}>
-            {label.name}
+            <SourceOption name={label.name} color={label.color} />
           </option>
         ))}
       </Select>

@@ -1869,6 +1869,42 @@ button.workspace-nav__link--no-right:focus-visible {
   color: var(--text-primary);
 }
 
+/* Ô mật khẩu + nút con mắt hiện/ẩn (PasswordInput) — dùng trong form đăng nhập / mở khóa. */
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field > input {
+  padding-right: 2.5rem;
+}
+
+.password-field__toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.password-field__toggle:hover {
+  color: var(--text-primary);
+}
+
+.password-field__toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
 .inline-field {
   margin-top: 20px;
   max-width: 360px;

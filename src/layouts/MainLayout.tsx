@@ -27,8 +27,10 @@ import { useMaterialFeature } from '../features/inventory/useMaterialFeature'
 import { SHIFT_RIGHTS } from '../features/shifts/shiftManageModel'
 import type { ShiftInfo } from '../api/shift'
 import { NavItemBadges } from './NavItemBadges'
+import { MenuScopeSwitch } from './MenuScopeSwitch'
 import { NavSearchBox, NavSearchResults } from './NavSearch'
 import { SidebarClock } from './SidebarClock'
+import { useMenuScope } from './useMenuScope'
 import { useNavSearch } from './useNavSearch'
 import { buildNavSearchEntries, type NavSearchEntry, type NavSearchSource } from './navSearchIndex'
 import {
@@ -41,7 +43,7 @@ import {
   CreditCard, Storefront,
   CurrencyCircleDollar, Coins, Clock, Gauge, HandCoins, Wallet, ChartPie, Timer, Notebook, Heartbeat,
   CalendarPlus, CalendarCheck, BellRinging, Warehouse, ClipboardText, UserGear,
-  Lock, Asterisk, ListChecks,
+  Lock,
 } from '@phosphor-icons/react'
 import { NO_RIGHT_HINT, NoRightBadge } from '../components/NoRight'
 import { REPORT_PAGES, reportPath, reportViewCodes } from '../features/reports/reportCatalog'
@@ -176,17 +178,7 @@ function isItemVisible(
  *  - `available`: chỉ mục tài khoản có quyền VÀ cửa sổ hiển thị (DisplayShell, chế độ manage) không ẩn/khóa
  *    — tức đúng tập mục mà bản hiển thị rút gọn đưa cho người dùng.
  */
-type MenuScope = 'all' | 'available'
-const MENU_SCOPE_KEY = 'fnet.menuScope'
-
-function readMenuScope(): MenuScope {
-  try {
-    // Mặc định "Thu gọn"; chỉ khi người dùng đã chọn "Tất cả" mới giữ lại.
-    return window.localStorage.getItem(MENU_SCOPE_KEY) === 'all' ? 'all' : 'available'
-  } catch {
-    return 'available'
-  }
-}
+// (kiểu MenuScope + hook useMenuScope + 2 nút MenuScopeSwitch dùng chung với cửa sổ hiển thị — xem useMenuScope.ts)
 
 /** Mục có mở được trong cửa sổ hiển thị (manage) không: tra manifest khóa/ẩn + allowlist route, bỏ qua việc đang ở mode nào. */
 function isOpenInDisplayShell(item: NavigationItem) {
@@ -354,15 +346,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
   )
   const workspace = getWorkspace(workspaceId)
   // Bộ lọc menu (chỉ Quản lý / Phân tích): nhớ lựa chọn giữa các lần mở.
-  const [menuScope, setMenuScopeState] = useState<MenuScope>(readMenuScope)
-  const setMenuScope = (next: MenuScope) => {
-    setMenuScopeState(next)
-    try {
-      window.localStorage.setItem(MENU_SCOPE_KEY, next)
-    } catch {
-      /* localStorage bị chặn: chỉ mất việc ghi nhớ */
-    }
-  }
+  const [menuScope, setMenuScope] = useMenuScope()
   const scopable = workspaceId !== 'pos'
   const showAllItems = scopable && menuScope === 'all'
   const navigationItems = workspace.items.filter((item) => {
@@ -784,38 +768,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
           {/* Quản lý / Phân tích: 2 nút vuông chỉ icon dưới ô chọn vai trò — Tất cả (mọi mục) | Thu gọn (chỉ mục có quyền và không bị ẩn). */}
-          {scopable ? (
-            <div className="workspace-scope" role="group" aria-label="Hiển thị menu">
-              {(
-                [
-                  {
-                    id: 'all',
-                    label: 'Tất cả',
-                    icon: <Asterisk size={13} weight="bold" />,
-                    hint: 'Tất cả: hiện mọi mục; mục tài khoản chưa đủ quyền hiện mờ, không bấm được',
-                  },
-                  {
-                    id: 'available',
-                    label: 'Thu gọn',
-                    icon: <ListChecks size={13} weight="bold" />,
-                    hint: 'Thu gọn: chỉ hiện mục tài khoản có quyền và không bị ẩn hay khóa ở cửa sổ hiển thị',
-                  },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={menuScope === option.id}
-                  aria-label={option.label}
-                  title={option.hint}
-                  className={menuScope === option.id ? 'workspace-scope__btn workspace-scope__btn--active' : 'workspace-scope__btn'}
-                  onClick={() => setMenuScope(option.id)}
-                >
-                  <span aria-hidden="true">{option.icon}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {scopable ? <MenuScopeSwitch scope={menuScope} onChange={setMenuScope} /> : null}
           {/* Chỉ ở vai trò Thu ngân (pos); sang Quản lý / Phân tích thì widget không hiện. */}
           {workspaceId === 'pos' ? <ShiftIncomeWidget /> : null}
           {/* task work-shift S2: widget ca (tự ẩn khi INT_SHIFT_MODE = 0). */}

@@ -395,65 +395,36 @@ export function scaleValues(raw: HeatmapRaw, metric: Metric, now: Date): number[
   return out
 }
 
-type Rgb = [number, number, number]
-const LOW: Rgb = [237, 244, 248]
-const HIGH: Record<Metric, Rgb> = {
-  all: [14, 74, 110],
-  topup: [18, 100, 66],
-  svc: [92, 48, 148],
-  occupancy: [150, 62, 8],
-}
+/**
+ * Màu ô: KHÔNG tô màu đặc mà trộn màu nhấn của metric (biến CSS `--hmap-hi-<metric>`, mỗi theme một sắc độ) với `transparent`
+ * ⇒ nền ô trong suốt theo nền bảng của theme sáng/tối/ấm; càng nhiều càng đậm (độ phủ tăng dần).
+ * Chữ KHÔNG đặt ở đây: luôn là màu chữ chính của theme. Độ phủ tối đa HEAT_ALPHA_MAX giữ tương phản chữ >= AA ở cả 3 theme
+ * (đã tính trên nền sáng/tối), nên không cần đổi màu chữ theo độ đậm.
+ */
+export const HEAT_ALPHA_MIN = 0.08
+export const HEAT_ALPHA_MAX = 0.55
 
-function lerp(a: Rgb, b: Rgb, t: number): Rgb {
-  return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]
-}
-
-function luminance(c: Rgb): number {
-  const f = (x: number) => {
-    const s = x / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
-}
-
-/** Tỉ lệ tương phản WCAG giữa hai màu. */
-export function contrastRatio(a: Rgb, b: Rgb): number {
-  const la = luminance(a)
-  const lb = luminance(b)
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
-}
-
-const WHITE: Rgb = [255, 255, 255]
-const INK: Rgb = [0, 0, 0]
-
-/** Chữ trắng/đen theo độ sáng nền: chọn bên có tương phản cao hơn (luôn >= ~4.58:1 nhờ chữ đen/trắng thuần). */
-export function textTone(bg: Rgb): 'light' | 'dark' {
-  return contrastRatio(bg, WHITE) >= contrastRatio(bg, INK) ? 'light' : 'dark'
-}
-
-export type HeatColors = { bg: string; fg: string; bgRgb: Rgb }
+export type HeatColors = { bg: string; alpha: number }
 const colorCache = new Map<string, HeatColors>()
 
-/** Màu nền + chữ cho một mức đậm (lượng tử hoá 1/64 để cache). */
+/** Màu nền cho một mức đậm (lượng tử hoá 1/64 để cache). Mức 0 ⇒ trong suốt hoàn toàn. */
 export function heatColors(level: number, metric: Metric): HeatColors {
   const q = Math.round(Math.min(1, Math.max(0, level)) * 64)
   const key = `${metric}:${q}`
   const hit = colorCache.get(key)
   if (hit) return hit
-  const rgb = lerp(LOW, HIGH[metric], q / 64)
+  const alpha = q === 0 ? 0 : HEAT_ALPHA_MIN + (HEAT_ALPHA_MAX - HEAT_ALPHA_MIN) * (q / 64)
   const out: HeatColors = {
-    bg: `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`,
-    fg: textTone(rgb) === 'light' ? '#ffffff' : '#000000',
-    bgRgb: rgb,
+    bg: q === 0 ? 'transparent' : `color-mix(in srgb, var(--hmap-hi-${metric}) ${(alpha * 100).toFixed(1)}%, transparent)`,
+    alpha,
   }
   colorCache.set(key, out)
   return out
 }
 
-/** Hai đầu dải màu cho legend. */
+/** Dải màu legend: từ trong suốt đến độ phủ tối đa của màu nhấn (cùng công thức với ô). */
 export function heatGradient(metric: Metric): string {
-  const hi = HIGH[metric]
-  return `linear-gradient(to right, rgb(${LOW.join(' ')}), rgb(${hi.join(' ')}))`
+  return `linear-gradient(to right, transparent, color-mix(in srgb, var(--hmap-hi-${metric}) ${HEAT_ALPHA_MAX * 100}%, transparent))`
 }
 
 // ===================== Định dạng =====================

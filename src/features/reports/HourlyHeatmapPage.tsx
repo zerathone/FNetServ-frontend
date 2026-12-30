@@ -6,7 +6,7 @@ import { fetchHourlyHeatmap, getReportShifts, REPORT_SHIFTS_QUERY_KEY } from '..
 import { getFnetShell } from '../../shell/fnetShell'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
-import { Button, IconButton, InlineAlert, PageHeader, RefreshButton } from '../../design-system/components'
+import { Button, DatePicker, IconButton, InlineAlert, MonthPicker, PageHeader, RefreshButton } from '../../design-system/components'
 import { localTodayValue, reportQueryStaleTime } from './reportTimeRange'
 import { reportViewCodes, type ReportPageDef } from './reportCatalog'
 import { ExportSavedPopup, type SavedExportEntry } from './ExportSavedPopup'
@@ -34,7 +34,6 @@ import {
   heatGradient,
   hasAnyData,
   hourOrder,
-  isValidYmd,
   hourRangeLabel,
   isWeekend,
   formatWeekLabel,
@@ -351,14 +350,13 @@ export function HourlyHeatmapPage({ def }: { def: ReportPageDef }) {
                 disabled={monthInput <= MIN_MONTH}
                 onClick={() => goMonth(-1)}
               />
-              <input
-                type="month"
-                className="ds-input hmap-month-input"
+              <MonthPicker
+                className="hmap-month-input"
                 aria-label="Tháng xem"
                 value={monthInput}
                 min={MIN_MONTH}
                 max={todayYm}
-                onChange={(event) => onMonthPicked(event.target.value)}
+                onChange={onMonthPicked}
               />
               <IconButton
                 label="Tháng sau"
@@ -387,7 +385,16 @@ export function HourlyHeatmapPage({ def }: { def: ReportPageDef }) {
                 disabled={weekInput >= todayWeekStart}
                 onClick={() => goWeek(1)}
               />
-              <WeekDayInput value={weekInput} min={MIN_DAY} max={todayYmd} onCommit={onWeekDayPicked} />
+              <DatePicker
+                className="hmap-day-input"
+                aria-label="Chọn ngày để nhảy tới tuần chứa ngày đó"
+                value={weekInput}
+                min={MIN_DAY}
+                max={todayYmd}
+                allowClear={false}
+                presets={[]}
+                onChange={onWeekDayPicked}
+              />
             </div>
           )}
           {isAdmin ? (
@@ -568,6 +575,23 @@ type TableProps = {
   onTip: (e: TipEvent) => void
 }
 
+/**
+ * "Đường ngắm" khi rê/focus một ô: làm sáng nhẹ tiêu đề hàng + cột tương ứng (ngày, thứ, giờ và ca của giờ đó).
+ * Làm bằng DOM (class `is-hl`) chứ không qua state để rê chuột không phải render lại hàng trăm ô. Trả về danh sách phần tử đang sáng
+ * (lần sau truyền lại để gỡ). `cell` = null ⇒ chỉ gỡ.
+ */
+function setCrosshair(table: HTMLElement, prev: HTMLElement[], cell: HTMLElement | null): HTMLElement[] {
+  for (const el of prev) el.classList.remove('is-hl')
+  if (!cell) return []
+  const { d, h } = cell.dataset
+  if (d === undefined || h === undefined) return []
+  const out = Array.from(table.querySelectorAll<HTMLElement>(`th[data-hl-d="${d}"], th[data-hl-h="${h}"]`))
+  const si = table.querySelector<HTMLElement>(`th[data-hl-h="${h}"]`)?.dataset.hlSi
+  if (si !== undefined) out.push(...table.querySelectorAll<HTMLElement>(`th.hmap-shift[data-hl-si="${si}"], th.hmap-band[data-hl-si="${si}"]`))
+  for (const el of out) el.classList.add('is-hl')
+  return out
+}
+
 function cellFromEvent(target: EventTarget | null): HTMLElement | null {
   return target instanceof Element ? target.closest<HTMLElement>('td[data-d]') : null
 }
@@ -578,6 +602,12 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
   const agg = useMemo(() => aggregate(raw, cfg, metric), [raw, cfg, metric])
   const shiftOf = useMemo(() => Array.from({ length: 24 }, (_, h) => shiftIndexOfHour(cfg, h)), [cfg])
   const bodyRef = useRef<HTMLTableSectionElement>(null)
+  // Làm sáng tiêu đề hàng/cột của ô đang rê/focus (xem setCrosshair).
+  const hlRef = useRef<HTMLElement[]>([])
+  const crosshair = (cell: HTMLElement | null) => {
+    const table = bodyRef.current?.closest('table')
+    if (table) hlRef.current = setCrosshair(table, hlRef.current, cell)
+  }
   const money = metric !== 'occupancy'
   const dayCount = raw.dates.length
 
@@ -625,7 +655,7 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
       case 'PageDown': focusCell(d, 23); break
       case 'Enter':
       case ' ':
-        onTip({ kind: 'click', d, h: order[r], rect: toRect(cell) })
+        onTip(cell.classList.contains('is-zero') ? { kind: 'dismiss' } : { kind: 'click', d, h: order[r], rect: toRect(cell) })
         break
       case 'Escape':
         onTip({ kind: 'dismiss' })
@@ -639,6 +669,11 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
   const onPointer = (kind: 'hover' | 'focus' | 'click', target: EventTarget | null) => {
     const cell = cellFromEvent(target)
     if (!cell) return
+    // Ô bằng 0 (để trống): không hiện tooltip; rê/focus từ ô khác sang thì đóng tooltip cũ.
+    if (cell.classList.contains('is-zero')) {
+      onTip({ kind: kind === 'click' ? 'dismiss' : 'leave' })
+      return
+    }
     onTip({ kind, d: Number(cell.dataset.d), h: order[Number(cell.dataset.r)], rect: toRect(cell) })
   }
 
@@ -654,21 +689,21 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
     return (
       <tr key={h} className={first ? 'hmap-shift-start' : undefined}>
         {first ? (
-          <th scope="rowgroup" rowSpan={len} className={`hmap-shift hmap-shift-${si % 5}${short ? ' is-short' : ''}`} title={`${cfg.n[si]} (${shiftRangeLabel(cfg, si)})`}>
+          <th scope="rowgroup" rowSpan={len} data-hl-si={si} className={`hmap-shift hmap-shift-${si % 5}${short ? ' is-short' : ''}`} title={`${cfg.n[si]} (${shiftRangeLabel(cfg, si)})`}>
             <span className="hmap-shift__text">
               {cfg.n[si]}
               <small>{shiftRangeLabel(cfg, si)}</small>
             </span>
           </th>
         ) : null}
-        <th scope="row" className="hmap-hour">
+        <th scope="row" className="hmap-hour" data-hl-h={h} data-hl-si={si}>
           {h}h
         </th>
         {raw.dates.map((date, d) => {
           const st = cellState(raw, metric, d, h, now)
           const isSel = selected !== null && selected.d === d && selected.h === h
           let className = 'hmap-cell'
-          let style: { background: string; color: string } | undefined
+          let style: { background: string } | undefined
           let text: string
           let label: string
           if (st.noData) {
@@ -680,9 +715,13 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
             text = valueText(st.value)
             label = `${valueFull(st.value)} (hoàn tiền, số âm)`
           } else {
-            const c = heatColors(colorLevel(p95, st.value), metric)
-            style = { background: c.bg, color: c.fg }
-            text = valueText(st.value)
+            if (st.value > 0) {
+              style = { background: heatColors(colorLevel(p95, st.value), metric).bg }
+              className += ' is-filled'
+            } else {
+              className += ' is-zero' // bằng 0: nền trong suốt, theo theme sáng/tối
+            }
+            text = st.value > 0 ? valueText(st.value) : '' // bằng 0: để trống (aria-label vẫn đọc giá trị)
             label = valueFull(st.value)
           }
           if (isSel) className += ' is-selected'
@@ -784,15 +823,15 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
         <thead>
           <tr>
             <th colSpan={2} rowSpan={2} scope="col" className="hmap-corner">Ca / Giờ</th>
-            {raw.dates.map((date) => (
-              <th key={date} scope="col" className={`hmap-day${isWeekend(date) ? ' is-weekend' : ''}`}>
+            {raw.dates.map((date, d) => (
+              <th key={date} scope="col" data-hl-d={d} className={`hmap-day${isWeekend(date) ? ' is-weekend' : ''}`}>
                 {dayOfMonth(date)}
               </th>
             ))}
           </tr>
           <tr>
-            {raw.dates.map((date) => (
-              <th key={date} scope="col" className={`hmap-wd${isWeekend(date) ? ' is-weekend' : ''}`}>
+            {raw.dates.map((date, d) => (
+              <th key={date} scope="col" data-hl-d={d} className={`hmap-wd${isWeekend(date) ? ' is-weekend' : ''}`}>
                 {weekdayShort(date)}
               </th>
             ))}
@@ -800,13 +839,23 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
         </thead>
         <tbody
           ref={bodyRef}
-          onMouseOver={(e) => onPointer('hover', e.target)}
-          onMouseLeave={() => onTip({ kind: 'leave' })}
+          onMouseOver={(e) => {
+            crosshair(cellFromEvent(e.target))
+            onPointer('hover', e.target)
+          }}
+          onMouseLeave={() => {
+            crosshair(null)
+            onTip({ kind: 'leave' })
+          }}
           onFocus={(e) => {
             moveTabStop(cellFromEvent(e.target))
+            crosshair(cellFromEvent(e.target))
             onPointer('focus', e.target)
           }}
-          onBlur={() => onTip({ kind: 'leave' })}
+          onBlur={() => {
+            crosshair(null)
+            onTip({ kind: 'leave' })
+          }}
           onClick={(e) => onPointer('click', e.target)}
           onKeyDown={onKeyDown}
         >
@@ -817,31 +866,6 @@ export const HourlyHeatmapMonthTable = memo(function HourlyHeatmapMonthTable({ r
     </div>
   )
 })
-
-/** Ô chọn ngày của chế độ tuần: cho gõ tay — giữ giá trị trung gian ở state cục bộ, chỉ áp khi hợp lệ (ngày thật, trong [min, max]); rời ô thì trả về giá trị đang áp. */
-function WeekDayInput({ value, min, max, onCommit }: { value: string; min: string; max: string; onCommit: (v: string) => void }) {
-  const [text, setText] = useState(value)
-  useEffect(() => {
-    setText(value)
-  }, [value])
-  return (
-    <input
-      type="date"
-      className="ds-input hmap-day-input"
-      aria-label="Chọn ngày để nhảy tới tuần chứa ngày đó"
-      title="Chọn hoặc gõ một ngày bất kỳ để nhảy tới tuần chứa ngày đó"
-      value={text}
-      min={min}
-      max={max}
-      onChange={(event) => {
-        const v = event.target.value
-        setText(v)
-        if (isValidYmd(v) && v >= min && v <= max) onCommit(v)
-      }}
-      onBlur={() => setText(value)}
-    />
-  )
-}
 
 // ===================== Bảng tuần (FE-B) =====================
 
@@ -880,6 +904,12 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
     return best
   }, [byHour, order])
   const bodyRef = useRef<HTMLTableSectionElement>(null)
+  // Làm sáng tiêu đề hàng/cột của ô đang rê/focus (xem setCrosshair).
+  const hlRef = useRef<HTMLElement[]>([])
+  const crosshair = (cell: HTMLElement | null) => {
+    const table = bodyRef.current?.closest('table')
+    if (table) hlRef.current = setCrosshair(table, hlRef.current, cell)
+  }
   const occupancy = metric === 'occupancy'
   const money = !occupancy
   const dayCount = raw.dates.length
@@ -926,7 +956,7 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
       case 'PageDown': focusCell(dayCount - 1, r); break
       case 'Enter':
       case ' ':
-        onTip({ kind: 'click', d, h: order[r], rect: toRect(cell) })
+        onTip(cell.classList.contains('is-zero') ? { kind: 'dismiss' } : { kind: 'click', d, h: order[r], rect: toRect(cell) })
         break
       case 'Escape':
         onTip({ kind: 'dismiss' })
@@ -940,6 +970,11 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
   const onPointer = (kind: 'hover' | 'focus' | 'click', target: EventTarget | null) => {
     const cell = cellFromEvent(target)
     if (!cell) return
+    // Ô bằng 0 (để trống): không hiện tooltip; rê/focus từ ô khác sang thì đóng tooltip cũ.
+    if (cell.classList.contains('is-zero')) {
+      onTip({ kind: kind === 'click' ? 'dismiss' : 'leave' })
+      return
+    }
     onTip({ kind, d: Number(cell.dataset.d), h: order[Number(cell.dataset.r)], rect: toRect(cell) })
   }
 
@@ -961,6 +996,7 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
                 key={i}
                 colSpan={b.len}
                 scope="colgroup"
+                data-hl-si={b.si}
                 className={`hmap-band hmap-band-${b.si % 5}`}
                 title={`${cfg.n[b.si]} (${shiftRangeLabel(cfg, b.si)})`}
               >
@@ -974,19 +1010,29 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
           </tr>
           <tr>
             {order.map((h) => (
-              <th key={h} scope="col" className="hmap-wk-hour">{h}h</th>
+              <th key={h} scope="col" className="hmap-wk-hour" data-hl-h={h} data-hl-si={shiftOf[h]}>{h}h</th>
             ))}
           </tr>
         </thead>
         <tbody
           ref={bodyRef}
-          onMouseOver={(e) => onPointer('hover', e.target)}
-          onMouseLeave={() => onTip({ kind: 'leave' })}
+          onMouseOver={(e) => {
+            crosshair(cellFromEvent(e.target))
+            onPointer('hover', e.target)
+          }}
+          onMouseLeave={() => {
+            crosshair(null)
+            onTip({ kind: 'leave' })
+          }}
           onFocus={(e) => {
             moveTabStop(cellFromEvent(e.target))
+            crosshair(cellFromEvent(e.target))
             onPointer('focus', e.target)
           }}
-          onBlur={() => onTip({ kind: 'leave' })}
+          onBlur={() => {
+            crosshair(null)
+            onTip({ kind: 'leave' })
+          }}
           onClick={(e) => onPointer('click', e.target)}
           onKeyDown={onKeyDown}
         >
@@ -994,12 +1040,12 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
             const day = agg.days[d]
             return (
               <tr key={date}>
-                <th scope="row" className={`hmap-wk-day${isWeekend(date) ? ' is-weekend' : ''}`}>{weekRowLabel(date)}</th>
+                <th scope="row" data-hl-d={d} className={`hmap-wk-day${isWeekend(date) ? ' is-weekend' : ''}`}>{weekRowLabel(date)}</th>
                 {order.map((h, r) => {
                   const st = cellState(raw, metric, d, h, now)
                   const isSel = selected !== null && selected.d === d && selected.h === h
                   let className = 'hmap-cell'
-                  let style: { background: string; color: string } | undefined
+                  let style: { background: string } | undefined
                   let label: string
                   if (st.noData) {
                     className += ' is-nodata'
@@ -1008,8 +1054,12 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
                     className += ' is-negative'
                     label = `${valueFull(st.value)} (hoàn tiền, số âm)`
                   } else {
-                    const c = heatColors(colorLevel(p95, st.value), metric)
-                    style = { background: c.bg, color: c.fg }
+                    if (st.value > 0) {
+                      style = { background: heatColors(colorLevel(p95, st.value), metric).bg }
+                      className += ' is-filled'
+                    } else {
+                      className += ' is-zero'
+                    }
                     label = valueFull(st.value)
                   }
                   if (isSel) className += ' is-selected'
@@ -1024,7 +1074,7 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
                       style={style}
                       aria-label={`${weekdayLong(date)} ${formatDayMonth(date)}, ${hourRangeLabel(h)}: ${label}`}
                     >
-                      {st.noData ? '—' : valueText(st.value)}
+                      {st.noData ? '—' : st.negative || st.value > 0 ? valueText(st.value) : ''}
                     </td>
                   )
                 })}
@@ -1048,7 +1098,7 @@ export const HourlyHeatmapWeekTable = memo(function HourlyHeatmapWeekTable({ raw
                 <td
                   key={h}
                   className={`hmap-wk-hourtotal${peak ? ' is-peak' : ''}${v < 0 ? ' is-negative' : ''}`}
-                  style={v < 0 ? undefined : { background: c.bg, color: c.fg }}
+                  style={v < 0 ? undefined : { background: c.bg }}
                   title={`${hourRangeLabel(h)}: ${valueFull(v)}${peak ? ' (giờ cao nhất tuần)' : ''}`}
                   aria-label={`Tổng cả tuần ${hourRangeLabel(h)}: ${valueFull(v)}${peak ? ', giờ cao nhất tuần' : ''}`}
                 >
