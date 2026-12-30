@@ -30,7 +30,6 @@
   color: #1f1300;
 }
 
-:root[data-theme='classic'] .chat-trigger .notification-trigger__count,
 :root[data-theme='warm'] .chat-trigger .notification-trigger__count {
   color: #fff;
 }

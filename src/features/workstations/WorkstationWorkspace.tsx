@@ -491,14 +491,16 @@ function getInitialGroupChartOrientation(): 'donut' | 'row' {
   }
 }
 
-// Khối thống kê đầu trang: false = 3 thẻ đầy đủ (mặc định), true = thanh thu gọn 1 hàng (WorkstationSummaryCompact).
-const SUMMARY_COMPACT_STORAGE_KEY = 'fnet.workstations.summary-compact.v1'
+// Khối thống kê đầu trang: true = thanh thu gọn 1 hàng (mặc định, WorkstationSummaryCompact), false = 3 thẻ đầy đủ.
+// v2 (2026-12-29): đổi mặc định từ "đầy đủ" sang "thu gọn". Phải nâng khóa vì bản v1 đã ghi '0' (mặc định cũ) vào mọi trình duyệt
+// từng mở trang — giữ v1 thì không ai thấy mặc định mới. Sau lần đầu, lựa chọn của người dùng vẫn được nhớ như cũ.
+const SUMMARY_COMPACT_STORAGE_KEY = 'fnet.workstations.summary-compact.v2'
 
 function getInitialSummaryCompact(): boolean {
   try {
-    return window.localStorage.getItem(SUMMARY_COMPACT_STORAGE_KEY) === '1'
+    return window.localStorage.getItem(SUMMARY_COMPACT_STORAGE_KEY) !== '0'
   } catch {
-    return false
+    return true
   }
 }
 

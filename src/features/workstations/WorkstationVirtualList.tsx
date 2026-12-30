@@ -55,7 +55,7 @@ const STATUS_FILTER_OPTIONS: FilterMenuOption<WorkstationFilter>[] = [
 // (cờ dịch vụ/nợ/tạm dừng… xếp dưới badge) mới dùng chiều cao STACKED (24 + 4 gap + 24 + lề).
 const ROW_HEIGHTS = {
   default: { compact: 34, stacked: 60 },
-  classic: { compact: 30, stacked: 56 },
+  horizontal: { compact: 30, stacked: 56 }, // bố cục Ngang (mật độ gọn kiểu MFC)
 } as const
 const OVERSCAN = 6
 export const COLUMN_STORAGE_KEY = 'fnet.workstations.visible-columns.v1'
@@ -185,8 +185,8 @@ export function WorkstationVirtualList({
   getIconContext,
   emptyState,
 }: WorkstationVirtualListProps) {
-  const { theme } = useTheme()
-  const heights = theme === 'classic' ? ROW_HEIGHTS.classic : ROW_HEIGHTS.default
+  const { layout } = useTheme()
+  const heights = layout === 'horizontal' ? ROW_HEIGHTS.horizontal : ROW_HEIGHTS.default
   const showStatusColumn = visibleColumns.some((column) => column.id === 'status')
   // tops[i] = vị trí đỉnh dòng i; tops[n] = tổng chiều cao. Dòng cao/thấp tuỳ có hàng cờ thứ 2 hay không.
   const { tops, totalHeight } = useMemo(() => {

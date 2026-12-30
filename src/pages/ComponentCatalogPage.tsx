@@ -11,7 +11,7 @@ import {
 import { useTheme } from '../design-system/theme/themeContext'
 
 export function ComponentCatalogPage() {
-  const { theme, setTheme, themes } = useTheme()
+  const { theme, setTheme, themes, layout, setLayout, layouts } = useTheme()
   const [money, setMoney] = useState<number | null>(100_000)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -21,7 +21,7 @@ export function ComponentCatalogPage() {
       <PageHeader
         eyebrow="Design system"
         title="Danh mục giao diện"
-        description="Kiểm tra control, trạng thái và token trên bốn theme chính thức."
+        description="Kiểm tra control, trạng thái và token trên ba theme × hai bố cục."
       />
 
       <div className="catalog-section">
@@ -32,6 +32,21 @@ export function ComponentCatalogPage() {
               key={item.id}
               variant={theme === item.id ? 'primary' : 'secondary'}
               onClick={() => setTheme(item.id)}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      <div className="catalog-section">
+        <h2>Bố cục</h2>
+        <div className="catalog-row">
+          {layouts.map((item) => (
+            <Button
+              key={item.id}
+              variant={layout === item.id ? 'primary' : 'secondary'}
+              onClick={() => setLayout(item.id)}
             >
               {item.label}
             </Button>

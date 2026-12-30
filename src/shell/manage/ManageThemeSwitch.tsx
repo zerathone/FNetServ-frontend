@@ -1,15 +1,15 @@
-// task manage-shell — nút đổi giao diện ở góc phải topbar, giống `.theme-switcher` của MainLayout nhưng KHÔNG có giao diện Classic.
-// Không dùng ThemeProvider (nó mặc định về `classic` và không có trong cây manage). Lưu lựa chọn qua cùng kho preferences của web;
-// đã lưu `classic` / chưa lưu gì ⇒ dùng `light` (giá trị bootstrapShell đặt sẵn).
+// task manage-shell — nút đổi giao diện ở góc phải topbar, giống `.theme-switcher` của MainLayout nhưng CHỈ đổi màu (không có chọn bố cục:
+// vỏ này không gắn `data-layout` ⇒ luôn là bố cục Dọc). Không dùng ThemeProvider (không có trong cây manage). Lưu lựa chọn qua cùng
+// kho preferences của web; chưa lưu gì ⇒ dùng `light` (giá trị bootstrapShell đặt sẵn).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Flame, MoonStars, Sun } from '@phosphor-icons/react'
 import { getBrowserPreferences, updateBrowserPreferences } from '../../preferences/preferenceStore'
 import { themes, type ThemeId } from '../../design-system/theme/themeRegistry'
 
-type ManageThemeId = Exclude<ThemeId, 'classic'>
+type ManageThemeId = ThemeId
 
-const MANAGE_THEMES = themes.filter((item) => item.id !== 'classic') as readonly (typeof themes[number] & { id: ManageThemeId })[]
+const MANAGE_THEMES = themes
 
 const THEME_ICONS: Record<ManageThemeId, ReactNode> = {
   light: <Sun size={20} weight="duotone" />,

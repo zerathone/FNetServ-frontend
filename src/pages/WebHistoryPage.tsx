@@ -34,7 +34,7 @@ export function WebHistoryPage() {
 
   return (
     <div className="page-fill">
-      <PageHeader eyebrow="Vận hành" title="Nhật ký duyệt web" />
+      <PageHeader eyebrow="Vận hành" title="Nhật ký website" />
       <section className="page-card">
 
         <div className="log-toolbar">

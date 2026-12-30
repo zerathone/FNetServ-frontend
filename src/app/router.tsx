@@ -78,11 +78,6 @@ const CombosPage = lazy(() =>
     default: module.ComboWorkspace,
   })),
 )
-const LabelsPage = lazy(() =>
-  import('../features/labels/LabelsWorkspace').then((module) => ({
-    default: module.LabelsWorkspace,
-  })),
-)
 const ReportsPage = lazy(() =>
   import('../pages/ReportsPage').then((module) => ({ default: module.ReportsPage })),
 )
@@ -196,6 +191,9 @@ function ProtectedRoutes() {
           <Route path="/users" element={<UsersPage />} />
           <Route path="/logs/voucher" element={<VoucherLogPage />} />
           <Route path="/logs/system" element={<SystemLogPage />} />
+          {/* Nhật ký website: có trong menu Thu ngân như Nhật ký hệ thống → NGOÀI AdminRoute (GET /logs/webhistory
+              server không chặn riêng admin, cùng cơ chế /logs/system; xoá nhật ký vẫn chỉ admin ở server). */}
+          <Route path="/logs/webhistory" element={<WebHistoryPage />} />
           {/* Báo cáo gộp (task web-report-params): NGOÀI AdminRoute — nhân viên có quyền vẫn vào được;
               trang tự kiểm quyền (ReportPage), server là lớp chặn dự phòng. */}
           <Route path="/analysis/:slug" element={<ReportRoutePage />} />
@@ -214,13 +212,12 @@ function ProtectedRoutes() {
             <Route path="/printers" element={<PrinterSettingsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/logs/server" element={<ServerLogPage />} />
-            <Route path="/logs/webhistory" element={<WebHistoryPage />} />
             <Route path="/machine-groups" element={<MachineGroupsPage />} />
             {/* OB-5: trang Thiết lập đặt máy trước — CHỈ admin (design §12.6, không có quyền riêng). */}
             <Route path="/online-booking/settings" element={<OnlineBookingSettingsPage />} />
             <Route path="/user-groups" element={<UserGroupsPage />} />
-            {/* task labels-3: Nhãn hội viên (Nguồn khách) — CHỈ admin (Q9; server cũng chặn). */}
-            <Route path="/labels" element={<LabelsPage />} />
+            {/* Nhãn hội viên (Nguồn khách, task labels-3) đã gộp thành tab của trang Nhóm người dùng; giữ đường dẫn cũ cho liên kết/đánh dấu cũ. */}
+            <Route path="/labels" element={<Navigate to="/user-groups?tab=labels" replace />} />
             <Route path="/users/legacy" element={<LegacyUsersPage />} />
             <Route path="/orders/legacy" element={<LegacyOrderQueuePage />} />
             <Route path="/staff-rights" element={<StaffRightsPage />} />

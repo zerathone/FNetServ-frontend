@@ -124,7 +124,8 @@ type NavSearchResultsProps = {
 export function NavSearchResults({ search, getIcon, onSelect }: NavSearchResultsProps) {
   const activeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: 'nearest' })
+    // inline: bố cục Ngang xếp kết quả thành hàng cuộn ngang ⇒ kết quả đang chọn (↑↓/←→) phải được cuộn vào vùng nhìn.
+    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [search.activeIndex, search.results])
 
   if (search.results.length === 0) {

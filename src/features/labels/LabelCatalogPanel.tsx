@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CaretDown, CaretUp } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CaretDown, CaretUp, PencilSimple, Plus, Prohibit } from '@phosphor-icons/react'
 import { saveLabel, setLabelActive, type LabelGroup, type LabelItem } from '../../api/labels'
 import {
   Button,
@@ -38,7 +38,7 @@ import './labels.css'
 type Props = {
   /** 1 = nhãn hội viên (đợt này chỉ dùng 1); 2 = nhóm lựa chọn món (chưa dựng UI). */
   appliesTo: number
-  /** Quyền quản trị danh mục (trang `/labels` nằm trong AdminRoute). */
+  /** Quyền quản trị danh mục (tab Nhãn hội viên của trang Nhóm người dùng chỉ hiện cho admin). */
   canEdit: boolean
   /** Cho thêm nhóm mới. Nhãn hội viên chỉ có nhóm "Nguồn khách" nên mặc định tắt. */
   allowAddGroup?: boolean
@@ -148,41 +148,45 @@ export function LabelCatalogPanel({ appliesTo, canEdit, allowAddGroup = false }:
 
   const busy = moveMutation.isPending
 
+  // Nút icon (có tooltip + aria-label) cho gọn hàng; nội dung nhãn vẫn đủ chữ trong tooltip.
   const renderToggle = (entry: LabelGroup | LabelItem, isGroup: boolean) => {
     if (labelFlag(entry.isSystem)) return null
     return labelFlag(entry.active) ? (
-      <Button
+      <IconButton
         type="button"
+        label={`Ngừng dùng ${isGroup ? 'nhóm' : 'nhãn'} ${entry.name}`}
+        icon={<Prohibit size={16} weight="bold" aria-hidden="true" />}
         variant="danger-outline"
         noRight={!canEdit}
         onClick={() => setToggling({ labelId: entry.labelId, name: entry.name, isGroup })}
-      >
-        Ngừng dùng
-      </Button>
+      />
     ) : (
-      <Button
+      <IconButton
         type="button"
+        label={`Dùng lại ${isGroup ? 'nhóm' : 'nhãn'} ${entry.name}`}
+        icon={<ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" />}
         variant="outline"
         noRight={!canEdit}
         loading={activeMutation.isPending && activeMutation.variables?.labelId === entry.labelId}
         onClick={() => activeMutation.mutate({ labelId: entry.labelId, active: 1 })}
-      >
-        Dùng lại
-      </Button>
+      />
     )
   }
 
   return (
     <div className="label-panel">
       <div className="label-panel__toolbar">
-        <Switch
-          checked={showInactive}
-          onCheckedChange={setShowInactive}
-          label="Hiện mục đã tắt"
-          description="Mục ngừng dùng vẫn giữ nguyên dữ liệu cũ, chỉ không còn để chọn mới."
-        />
+        <span title="Nhãn đã ngừng dùng vẫn giữ nguyên dữ liệu cũ của hội viên, chỉ không còn để chọn mới. Bật để xem và dùng lại.">
+          <Switch checked={showInactive} onCheckedChange={setShowInactive} label="Hiện cả nhãn đã ngừng dùng" />
+        </span>
         {allowAddGroup ? (
-          <Button type="button" variant="primary" noRight={!canEdit} onClick={() => startGroup(null)}>
+          <Button
+            type="button"
+            variant="primary"
+            icon={<Plus size={16} weight="bold" aria-hidden="true" />}
+            noRight={!canEdit}
+            onClick={() => startGroup(null)}
+          >
             Thêm nhóm
           </Button>
         ) : null}
@@ -219,7 +223,6 @@ export function LabelCatalogPanel({ appliesTo, canEdit, allowAddGroup = false }:
                 {labelFlag(group.isSystem) ? <StatusBadge tone="neutral" dot={false}>Hệ thống</StatusBadge> : null}
                 {!labelFlag(group.active) ? <StatusBadge tone="neutral" dot={false}>Đã tắt</StatusBadge> : null}
               </div>
-              {group.description ? <p className="label-group__desc">{group.description}</p> : null}
               <div className="label-actions">
                 {groups.length > 1 ? (
                   <>
@@ -243,13 +246,19 @@ export function LabelCatalogPanel({ appliesTo, canEdit, allowAddGroup = false }:
                     />
                   </>
                 ) : null}
-                <Button type="button" variant="outline" noRight={!canEdit} onClick={() => startGroup(group)}>
-                  Sửa nhóm
-                </Button>
+                <IconButton
+                  type="button"
+                  label={`Sửa nhóm ${group.name}`}
+                  icon={<PencilSimple size={16} weight="bold" aria-hidden="true" />}
+                  variant="outline"
+                  noRight={!canEdit}
+                  onClick={() => startGroup(group)}
+                />
                 {renderToggle(group, true)}
                 <Button
                   type="button"
                   variant="primary"
+                  icon={<Plus size={16} weight="bold" aria-hidden="true" />}
                   disabled={!labelFlag(group.active)}
                   noRight={!canEdit}
                   onClick={() => startItem(group, null)}
@@ -257,6 +266,7 @@ export function LabelCatalogPanel({ appliesTo, canEdit, allowAddGroup = false }:
                   Thêm nhãn
                 </Button>
               </div>
+              {group.description ? <p className="label-group__desc">{group.description}</p> : null}
             </header>
 
             {group.labels.length === 0 ? (
@@ -267,9 +277,7 @@ export function LabelCatalogPanel({ appliesTo, canEdit, allowAddGroup = false }:
                   <thead>
                     <tr>
                       <th>Nhãn</th>
-                      <th>Mã</th>
                       <th>Mô tả</th>
-                      <th>Trạng thái</th>
                       <th aria-label="Thao tác" />
                     </tr>
                   </thead>
@@ -280,21 +288,16 @@ export function LabelCatalogPanel({ appliesTo, canEdit, allowAddGroup = false }:
                         className={`${labelFlag(item.active) ? '' : 'is-off '}${item.labelId === movedId ? 'is-moved' : ''}`.trim()}
                       >
                         <td>
+                          {/* Mã + trạng thái gộp vào ô tên: chỉ hiện huy hiệu khi khác mặc định (đã tắt / hệ thống). */}
                           <span className="label-name">
                             <ColorSwatch color={item.color} />
                             <strong>{item.name}</strong>
-                          </span>
-                        </td>
-                        <td><code className="label-code">{item.code}</code></td>
-                        <td className="label-table__desc">{item.description || '—'}</td>
-                        <td>
-                          <span className="label-badges">
-                            <StatusBadge tone={labelFlag(item.active) ? 'success' : 'neutral'}>
-                              {labelFlag(item.active) ? 'Đang dùng' : 'Đã tắt'}
-                            </StatusBadge>
+                            <code className="label-code">{item.code}</code>
+                            {!labelFlag(item.active) ? <StatusBadge tone="neutral" dot={false}>Đã tắt</StatusBadge> : null}
                             {labelFlag(item.isSystem) ? <StatusBadge tone="neutral" dot={false}>Hệ thống</StatusBadge> : null}
                           </span>
                         </td>
+                        <td className="label-table__desc">{item.description || '—'}</td>
                         <td className="label-table__actions">
                           <IconButton
                             type="button"
@@ -314,9 +317,14 @@ export function LabelCatalogPanel({ appliesTo, canEdit, allowAddGroup = false }:
                             noRight={!canEdit}
                             onClick={() => moveMutation.mutate({ kind: 'item', parent: group, id: item.labelId, direction: 1 })}
                           />
-                          <Button type="button" variant="outline" noRight={!canEdit} onClick={() => startItem(group, item)}>
-                            Sửa
-                          </Button>
+                          <IconButton
+                            type="button"
+                            label={`Sửa nhãn ${item.name}`}
+                            icon={<PencilSimple size={16} weight="bold" aria-hidden="true" />}
+                            variant="outline"
+                            noRight={!canEdit}
+                            onClick={() => startItem(group, item)}
+                          />
                           {renderToggle(item, false)}
                         </td>
                       </tr>

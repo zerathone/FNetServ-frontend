@@ -15,6 +15,11 @@
   flex: none;
 }
 
+/* Flex dọc mặc định kéo con ra hết chiều ngang (justify-self của .ds-segmented chỉ có tác dụng trong grid) ⇒ cho co theo nội dung. */
+.service-workspace.page-fill > .ds-segmented {
+  align-self: flex-start;
+}
+
 .service-workspace.page-fill > .page-card {
   flex: 1 1 0;
   min-height: 0;

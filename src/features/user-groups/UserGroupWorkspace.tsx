@@ -1,7 +1,7 @@
 import {  Fragment, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
-import { MagnifyingGlass, PencilSimple, Percent, X } from '@phosphor-icons/react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { MagnifyingGlass, PencilSimple, Percent, Trash } from '@phosphor-icons/react'
 import { getMachineGroups } from '../../api/machine-groups'
 import {
   createUserGroup,
@@ -11,20 +11,26 @@ import {
   type UserGroup,
   type UserGroupWriteBody,
 } from '../../api/user-groups'
-import { Select,
+import {
   Button,
   ConfirmAction,
   Dialog,
+  IconButton,
   InlineAlert,
   ListToolbar,
   MoneyInput,
   PageHeader,
   RefreshButton,
+  Segmented,
+  Select,
   StateView,
   StatusBadge,
+  type SegmentedOption,
 } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
 import { pushToast } from '../../store/toast'
+import { APPLIES_TO_MEMBER } from '../labels/labelsModel'
+import { LabelCatalogPanel } from '../labels/LabelCatalogPanel'
 import {
   canManageUserGroup,
   canRequestUserGroupDelete,
@@ -44,6 +50,13 @@ const RIGHT_PROMOTION = 54
 
 type FormMode = 'create' | 'edit' | null
 
+// Hai tab của trang (giữ trên URL `?tab=`): bảng giá theo nhóm | nhãn hội viên (nguồn khách; trước đây là trang /labels riêng).
+type Tab = 'prices' | 'labels'
+const TAB_OPTIONS: readonly SegmentedOption<Tab>[] = [
+  { value: 'prices', label: 'Nhóm & bảng giá' },
+  { value: 'labels', label: 'Nhãn hội viên' },
+]
+
 function formatMoney(value: number) {
   return `${new Intl.NumberFormat('vi-VN').format(value)} đ`
 }
@@ -52,6 +65,10 @@ export function UserGroupWorkspace() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const hasRight = useAuthStore((state) => state.hasRight)
+  const isAdmin = useAuthStore((state) => state.isAdmin)
+  const [params, setParams] = useSearchParams()
+  // Nhãn hội viên chỉ dành cho admin (server cũng chặn): người khác luôn thấy tab bảng giá, không có thanh tab.
+  const tab: Tab = isAdmin && params.get('tab') === 'labels' ? 'labels' : 'prices'
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [formMode, setFormMode] = useState<FormMode>(null)
@@ -191,9 +208,10 @@ export function UserGroupWorkspace() {
   return (
     <div className="page-fill user-group-workspace">
       <PageHeader
-        eyebrow="Thiết lập giá"
-        title="Nhóm khách hàng & bảng giá"
+        eyebrow="Khách hàng"
+        title="Nhóm người dùng"
         actions={
+          tab === 'labels' ? undefined : (
           <>
             <Button
               type="button"
@@ -222,10 +240,28 @@ export function UserGroupWorkspace() {
               Thêm nhóm
             </Button>
           </>
+          )
         }
       />
 
-      {/* Một khung duy nhất (cùng chuẩn Nhật ký hệ thống): bộ lọc + bảng giá; chỉ vùng bảng cuộn. */}
+      {isAdmin ? (
+        <Segmented<Tab>
+          ariaLabel="Nội dung trang"
+          value={tab}
+          options={TAB_OPTIONS}
+          onChange={(next) => setParams(next === 'prices' ? {} : { tab: next }, { replace: true })}
+        />
+      ) : null}
+
+      {tab === 'labels' ? (
+        <section className="page-card label-workspace__body" aria-label="Nhãn hội viên">
+          <p className="label-muted label-intro">
+            Nguồn khách (FZone, Facebook, bạn bè giới thiệu…) để lọc và báo cáo hội viên. Thu ngân gán nhãn ở màn Tài khoản.
+          </p>
+          <LabelCatalogPanel appliesTo={APPLIES_TO_MEMBER} canEdit={isAdmin} />
+        </section>
+      ) : (
+      /* Một khung duy nhất (cùng chuẩn Nhật ký hệ thống): bộ lọc + bảng giá; chỉ vùng bảng cuộn. */
       <section className="page-card user-group-page">
       <div className="log-toolbar user-group-filters" role="search">
         <div className="ds-input-group ds-input-group--search user-group-search">
@@ -368,35 +404,31 @@ export function UserGroupWorkspace() {
                           <td className="user-group-table__action-column">
                             {manageable ? (
                               <div className="user-group-row-actions">
-                                <Button
+                                <IconButton
                                   type="button"
                                   variant="secondary"
+                                  label={`Sửa nhóm ${group.name}`}
                                   icon={<PencilSimple size={16} weight="bold" aria-hidden="true" />}
                                   noRight={!canEdit}
-                                  title={canEdit ? undefined : 'Cần quyền Sửa bảng giá.'}
                                   onClick={() => openEdit(group)}
-                                >
-                                  Sửa
-                                </Button>
-                                <Button
+                                />
+                                <IconButton
                                   type="button"
                                   variant="secondary"
                                   className="user-group-row-actions__delete"
-                                  icon={<X size={16} weight="bold" aria-hidden="true" />}
+                                  label={
+                                    !canDelete
+                                      ? 'Xóa — cần quyền Xóa bảng giá'
+                                      : !group.active
+                                        ? 'Nhóm hệ thống mặc định, không thể xóa'
+                                        : `Xóa nhóm ${group.name} (máy chủ từ chối nếu nhóm còn người dùng hoạt động)`
+                                  }
+                                  icon={<Trash size={16} weight="bold" aria-hidden="true" />}
                                   disabled={
                                     !canDelete || !canRequestUserGroupDelete(group)
                                   }
-                                  title={
-                                    !canDelete
-                                      ? 'Cần quyền Xóa bảng giá.'
-                                      : !group.active
-                                        ? 'Nhóm hệ thống mặc định, không thể xóa.'
-                                        : 'Máy chủ sẽ từ chối nếu nhóm còn người dùng hoạt động.'
-                                  }
                                   onClick={() => setDeleting(group)}
-                                >
-                                  Xóa
-                                </Button>
+                                />
                               </div>
                             ) : (
                               <StatusBadge tone="neutral">Chỉ đọc</StatusBadge>
@@ -429,6 +461,7 @@ export function UserGroupWorkspace() {
         </div>
       </div>
       </section>
+      )}
 
       <Dialog
         open={Boolean(formMode)}

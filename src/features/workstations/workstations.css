@@ -729,8 +729,8 @@ button.ws-fleet__seg.is-active { box-shadow: inset 0 0 0 2px color-mix(in srgb, 
   flex-direction: column;
 }
 
-:root[data-theme="classic"] .ws-workspace--fill {
-  height: calc(100vh - 7.9rem);
+:root[data-layout="horizontal"] .ws-workspace--fill {
+  height: calc(100vh - 7.9rem - var(--hx-nav-extra, 0rem));
 }
 
 .ws-workspace--fill > * {

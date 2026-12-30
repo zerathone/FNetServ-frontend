@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { getMachineGroups } from '../../api/machine-groups'
 import { getUserGroups } from '../../api/user-groups'
 import { NoRightNotice } from '../../components/NoRight'
-import { Button, ConfirmAction, PageHeader, Segmented, Select, StateView } from '../../design-system/components'
+import { UsersThree } from '@phosphor-icons/react'
+import { Button, ConfirmAction, InlineField, PageHeader, Segmented, Select, StateView } from '../../design-system/components'
 import { useAuthStore } from '../../store/auth'
 import { supportsUserGroupPricingAndPromotion } from '../user-groups/userGroupModel'
 import { DiscountPanel } from './DiscountPanel'
@@ -41,7 +42,10 @@ export function PromotionWorkspace() {
   const userGroupsQuery = useQuery({ queryKey: ['user-groups'], queryFn: getUserGroups })
   const machineGroupsQuery = useQuery({ queryKey: ['machine-groups'], queryFn: getMachineGroups })
 
-  const groups = (userGroupsQuery.data ?? []).filter(supportsUserGroupPricingAndPromotion)
+  // Hội viên đứng đầu (và là nhóm được chọn sẵn); khách vãng lai xếp cuối. sort() ổn định nên thứ tự cũ trong mỗi loại giữ nguyên.
+  const groups = (userGroupsQuery.data ?? [])
+    .filter(supportsUserGroupPricingAndPromotion)
+    .sort((a, b) => Number(a.typeCode === 1) - Number(b.typeCode === 1))
   const group = groups.find((item) => item.id === pickedGroupId) ?? groups[0]
   const isAnonymous = group?.typeCode === 1
   // Nạp tiền chỉ có nghĩa với hội viên: nhóm khách vãng lai không có tab này.
@@ -78,23 +82,25 @@ export function PromotionWorkspace() {
       ) : (
         <>
           <div className="promo-toolbar">
-            <label className="ds-field promo-toolbar__group">
-              <span className="ds-field__label">Nhóm người dùng</span>
-              <Select
-                className="ds-select"
-                value={group.id}
-                aria-label="Nhóm người dùng"
-                onChange={(event) => requestGroup(Number(event.target.value))}
-              >
-                {/* Tên nhóm canh trái, loại (khách vãng lai / hội viên) canh phải — cùng kiểu combo mặt hàng + nhóm ở phiếu kho. */}
-                {groups.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    <span className="ds-option-name">{item.name}</span>
-                    <strong className="ds-option-tag">{item.typeCode === 1 ? 'Khách vãng lai' : 'Hội viên'}</strong>
-                  </option>
-                ))}
-              </Select>
-            </label>
+            {/* Nhãn + combo gom chung một khung (input-group), cùng kiểu "Nhóm máy" ở các tab bên dưới. */}
+            <div className="promo-toolbar__group">
+              <InlineField label="Nhóm người dùng" icon={<UsersThree size={18} weight="bold" aria-hidden="true" />}>
+                <Select
+                  className="ds-select"
+                  value={group.id}
+                  aria-label="Nhóm người dùng"
+                  onChange={(event) => requestGroup(Number(event.target.value))}
+                >
+                  {/* Tên nhóm canh trái, loại (khách vãng lai / hội viên) canh phải — cùng kiểu combo mặt hàng + nhóm ở phiếu kho. */}
+                  {groups.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      <span className="ds-option-name">{item.name}</span>
+                      <strong className="ds-option-tag">{item.typeCode === 1 ? 'Khách vãng lai' : 'Hội viên'}</strong>
+                    </option>
+                  ))}
+                </Select>
+              </InlineField>
+            </div>
             <div className="promo-toolbar__tabs">
               <Segmented
                 ariaLabel="Loại khuyến mãi"

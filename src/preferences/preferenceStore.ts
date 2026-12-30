@@ -1,4 +1,11 @@
-import { normalizeTheme, type ThemeId } from '../design-system/theme/themeRegistry'
+import {
+  DEFAULT_LAYOUT,
+  DEFAULT_THEME,
+  normalizeLayout,
+  normalizeTheme,
+  type LayoutId,
+  type ThemeId,
+} from '../design-system/theme/themeRegistry'
 
 const PREFERENCE_VERSION = 1
 const BROWSER_KEY = `fnet-web:preferences:v${PREFERENCE_VERSION}:browser`
@@ -8,13 +15,16 @@ const LEGACY_COLUMNS_KEY = 'fnet_workstation_columns'
 export type BrowserPreferences = {
   version: number
   theme: ThemeId
+  /** Bố cục điều hướng (Ngang / Dọc). Chưa có / không hợp lệ ⇒ mặc định Dọc (normalizeLayout). */
+  layout: LayoutId
   workstationColumns?: string[]
   customerColumns?: string[]
 }
 
 const defaults: BrowserPreferences = {
   version: PREFERENCE_VERSION,
-  theme: 'classic',
+  theme: DEFAULT_THEME,
+  layout: DEFAULT_LAYOUT,
 }
 
 function readJson(key: string): unknown {
@@ -33,6 +43,7 @@ function migrateLegacyPreferences(): BrowserPreferences {
   const migrated: BrowserPreferences = {
     ...defaults,
     theme: normalizeTheme(legacyTheme),
+    layout: DEFAULT_LAYOUT,
     workstationColumns: Array.isArray(legacyColumns)
       ? legacyColumns.filter((item): item is string => typeof item === 'string')
       : undefined,
@@ -54,6 +65,7 @@ export function getBrowserPreferences(): BrowserPreferences {
     ...record,
     version: PREFERENCE_VERSION,
     theme: normalizeTheme(record.theme),
+    layout: normalizeLayout(record.layout), // chưa có (bản lưu cũ) ⇒ Dọc
     workstationColumns: Array.isArray(record.workstationColumns)
       ? record.workstationColumns.filter((item): item is string => typeof item === 'string')
       : undefined,

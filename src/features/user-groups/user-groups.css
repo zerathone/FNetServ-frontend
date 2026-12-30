@@ -7,6 +7,16 @@
   min-width: 0;
 }
 
+/* Flex dọc kéo con ra hết chiều ngang ⇒ thanh tab co theo nội dung. */
+.user-group-workspace > .ds-segmented {
+  align-self: flex-start;
+  flex: none;
+}
+
+.user-group-workspace .label-intro {
+  margin: 0 0 var(--space-2);
+}
+
 .user-group-page > .user-group-filters {
   flex: none;
 }
@@ -68,19 +78,20 @@
   position: sticky;
   z-index: 2;
   left: 0;
-  width: 15rem;
-  min-width: 15rem !important;
-  max-width: 15rem;
+  width: 13rem;
+  min-width: 13rem !important;
+  max-width: 13rem;
   background: var(--color-surface-default);
 }
 
+/* Hai nút icon (Sửa / Xóa) nên cột thao tác chỉ cần ~6rem. */
 .user-group-table__action-column {
   position: sticky;
   z-index: 2;
-  left: 15rem;
-  width: 12rem;
-  min-width: 12rem !important;
-  max-width: 12rem;
+  left: 13rem;
+  width: 6.5rem;
+  min-width: 6.5rem !important;
+  max-width: 6.5rem;
   background: var(--color-surface-default);
   box-shadow: 0.5rem 0 0.75rem -0.75rem var(--color-text-muted);
 }
@@ -150,9 +161,10 @@
 
 .user-group-tree-item__copy {
   min-width: 0;
-  display: grid;
+  display: flex;
+  align-items: baseline;
   flex: 1;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .user-group-tree-item__copy strong {
@@ -163,6 +175,7 @@
 }
 
 .user-group-tree-item__copy > span {
+  flex: none;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
@@ -183,11 +196,6 @@
 .user-group-row-actions {
   display: flex;
   gap: var(--space-2);
-}
-
-.user-group-row-actions .ds-button {
-  min-width: 5rem;
-  padding: 0 var(--space-2);
 }
 
 .user-group-row-actions__delete:not(:disabled) {
@@ -265,23 +273,16 @@
   }
 
   .user-group-table__identity-column {
-    width: 12rem;
-    min-width: 12rem !important;
-    max-width: 12rem;
+    width: 10rem;
+    min-width: 10rem !important;
+    max-width: 10rem;
   }
 
   .user-group-table__action-column {
-    left: 12rem;
-    width: 10.5rem;
-    min-width: 10.5rem !important;
-    max-width: 10.5rem;
+    left: 10rem;
   }
 
   .user-group-row-actions {
     gap: var(--space-1);
-  }
-
-  .user-group-row-actions .ds-button {
-    min-width: 4.5rem;
   }
 }

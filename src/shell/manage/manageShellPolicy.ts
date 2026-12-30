@@ -76,9 +76,13 @@ function routeGate(path: string): Gate {
   return 'open'
 }
 
-/** Trạng thái của một đích. Ngoài mode `manage` luôn `open`. `route` nhận đường dẫn thường hoặc có `?query`. */
-export function gateOf(kind: GateKind, id: string): Gate {
-  if (!isManageMode()) return 'open'
+/**
+ * Trạng thái của một đích. Ngoài mode `manage` luôn `open`. `route` nhận đường dẫn thường hoặc có `?query`.
+ * `ignoreMode` = true: tra bảng như thể đang ở mode `manage` — CHỈ để bản web đầy đủ (MainLayout) xem trước "cửa sổ hiển thị
+ * sẽ ẩn/khóa mục nào" (bộ lọc menu "Chỉ mục dùng được"); KHÔNG dùng để khóa tính năng thật.
+ */
+export function gateOf(kind: GateKind, id: string, ignoreMode = false): Gate {
+  if (!ignoreMode && !isManageMode()) return 'open'
   switch (kind) {
     case 'route': {
       const path = id.split(/[?#]/, 1)[0].toLowerCase()

@@ -354,6 +354,20 @@
   cursor: pointer;
 }
 
+/* Nút giao diện của MainLayout: icon màu sắc + icon bố cục hiện tại đặt cạnh nhau. */
+.theme-switcher__trigger--pair {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0 0.6rem;
+}
+
+.theme-switcher__trigger--pair > span {
+  display: inline-flex;
+}
+
 .theme-switcher__trigger:hover,
 .theme-switcher__trigger:focus-visible,
 .theme-switcher__trigger[aria-expanded="true"] {
@@ -374,6 +388,54 @@
   border-radius: var(--radius-md);
   background: var(--color-surface-default);
   box-shadow: var(--shadow-overlay);
+}
+
+/* Menu có nhóm (MainLayout): 2 cột cạnh nhau — Màu sắc | Bố cục. Menu không có nhóm (manage-shell) giữ 1 cột như cũ. */
+.theme-switcher__menu:has(.theme-switcher__group) {
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  gap: var(--space-2);
+  max-width: calc(100vw - 2 * var(--space-3));
+}
+
+.theme-switcher__group {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.theme-switcher__group + .theme-switcher__group {
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-border-default);
+}
+
+.theme-switcher__menu:has(.theme-switcher__group) .theme-switcher__option {
+  white-space: nowrap;
+}
+
+/* Màn rất hẹp: không đủ chỗ cho 2 cột ⇒ xếp lại 1 cột (2 nhóm chồng lên nhau). */
+@media (max-width: 480px) {
+  .theme-switcher__menu:has(.theme-switcher__group) {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
+
+  .theme-switcher__group + .theme-switcher__group {
+    margin-top: var(--space-1);
+    padding-top: var(--space-1);
+    padding-left: 0;
+    border-top: 1px solid var(--color-border-default);
+    border-left: 0;
+  }
+}
+
+.theme-switcher__group-label {
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .theme-switcher__option {
@@ -519,6 +581,57 @@
   font-size: 1rem;
 }
 
+/* "Hiển thị menu" (Quản lý / Phân tích): 2 nút vuông chỉ icon ngay dưới ô chọn vai trò — Tất cả | Thu gọn. */
+/* Dạng segmented: 2 nút dính liền, chung một viền; chỉ 2 đầu ngoài bo góc, viền giữa dùng chung (margin -1px). */
+.workspace-scope {
+  display: flex;
+  justify-content: flex-end; /* cả cụm canh phải, thẳng mép phải ô chọn vai trò */
+  gap: 0;
+}
+
+.workspace-scope__btn {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-default);
+  cursor: pointer;
+}
+
+.workspace-scope__btn:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.workspace-scope__btn:last-child {
+  margin-left: -1px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.workspace-scope__btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.workspace-scope__btn--active,
+.workspace-scope__btn--active:hover {
+  z-index: 1; /* viền nút đang chọn đè lên viền chung */
+  color: var(--color-action-primary);
+  border-color: color-mix(in srgb, var(--color-action-primary) 56%, var(--color-border-default));
+  background: var(--color-info-surface);
+}
+
+.workspace-scope__btn:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
 .staff-summary {
   min-width: 0;
   display: grid;
@@ -624,6 +737,15 @@
   padding: var(--space-3) var(--space-2);
 }
 
+/* Wrapper chỉ có tác dụng ở bố cục Ngang (xem khối data-layout="horizontal"); còn lại "trong suốt" để nav vẫn là con trực tiếp của sidebar. */
+.workspace-nav-wrap {
+  display: contents;
+}
+
+.workspace-nav-scroll {
+  display: none;
+}
+
 .workspace-nav__link {
   min-height: 2.5rem;
   display: grid;
@@ -658,6 +780,61 @@
 
 .workspace-nav__short {
   display: none;
+}
+
+/* Mục thiếu quyền ở bộ lọc menu "Tất cả menu" (MainLayout): nút aria-disabled mờ + khiên cảnh báo, không điều hướng.
+   Cùng kiểu với mục "không đủ quyền" của DisplayShell (manageShell.css, chỉ nạp ở cửa sổ hiển thị nên khai báo lại ở đây). */
+button.workspace-nav__link--no-right {
+  width: 100%;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: not-allowed;
+}
+
+button.workspace-nav__link--no-right .workspace-nav__icon,
+button.workspace-nav__link--no-right .workspace-nav__label,
+button.workspace-nav__link--no-right .workspace-nav__short {
+  opacity: 0.45;
+}
+
+button.workspace-nav__link--no-right:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* Sidebar Dọc thu gọn chỉ còn icon + nhãn ngắn: khiên gắn vào góc phải trên của nút. */
+.app-shell--collapsed button.workspace-nav__link--no-right {
+  grid-template-columns: 1fr;
+  position: relative;
+}
+
+.app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.2rem;
+}
+
+.app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Ngăn kéo (<= 900px) luôn bung đủ chữ: trả lại 3 cột, khiên nằm trong dòng. */
+@media (max-width: 900px) {
+  .app-shell--collapsed button.workspace-nav__link--no-right {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  }
+
+  .app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge {
+    position: static;
+  }
+
+  .app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 /* Số / badge cạnh nhãn mục menu (Máy trạm, Đơn dịch vụ, Đặt máy, Combo, Giao dịch, Theo dõi): cụm "chấm tròn nhỏ
@@ -844,10 +1021,17 @@
   flex-shrink: 0;
 }
 
-.nav-search__input {
+/* Chọn kèm .nav-search__field để THẮNG luật chung `input[type="search"]` (+ :hover / :focus) của design-system (viền, nền, width 100%,
+   padding, min-height) — nếu không, ô nhập tự vẽ thêm một khung riêng bên trong khung nhóm và tràn ra ngoài. Viền/focus do .nav-search__field lo. */
+.nav-search__field .nav-search__input,
+.nav-search__field .nav-search__input:hover,
+.nav-search__field .nav-search__input:focus {
+  width: auto;
   min-width: 0;
+  min-height: 0;
   flex: 1;
   border: 0;
+  border-radius: 0;
   outline: 0;
   padding: 0;
   background: transparent;
@@ -857,7 +1041,7 @@
   appearance: none;
 }
 
-.nav-search__input::-webkit-search-cancel-button {
+.nav-search__field .nav-search__input::-webkit-search-cancel-button {
   display: none;
 }
 
@@ -986,12 +1170,43 @@
   line-height: 1.5;
 }
 
+/* Tạm khóa / Đăng xuất nằm ngang trên 1 dòng, chia đều bề rộng; sidebar thu gọn (chỉ icon, hẹp) mới xếp dọc. */
 .app-sidebar__footer {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: var(--space-2);
   padding: var(--space-2);
   border-top: 1px solid var(--color-border-default);
+}
+
+.app-sidebar__footer .ds-button {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* Thu gọn (sidebar 4.5rem, chỉ icon): vẫn 1 dòng, siết lề + gap để 2 icon vừa. */
+.app-shell--collapsed .app-sidebar__footer {
+  gap: 0.15rem;
+  padding: var(--space-2) 0.25rem;
+}
+
+.app-shell--collapsed .app-sidebar__footer .ds-button {
+  padding-inline: 0;
+  justify-content: center;
+}
+
+/* Icon nút Tạm khóa (cảnh báo) / Đăng xuất (nguy hiểm) — màu theo theme, ở cả 2 bố cục. */
+.app-sidebar__footer-icon {
+  display: inline-flex;
+}
+
+.app-sidebar__footer-icon--warning {
+  color: var(--color-warning);
+}
+
+.app-sidebar__footer-icon--danger {
+  color: var(--color-danger);
 }
 
 .app-sidebar__version {
@@ -1266,16 +1481,16 @@
    trên của nút (kiểu badge thông báo; offset âm nhỏ hơn padding ngang của .workspace-nav nên không bị cắt). Chớp
    (.is-pulsing) vẫn là animation opacity chung ở trên. */
 @media (min-width: 901px) {
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__link {
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__link {
     position: relative;
   }
 
   /* 3 chấm xếp dọc (máy trạm) cao hơn nút mặc định -> nới nút ra cho khỏi tràn sang mục bên dưới. */
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__link:has(.workspace-nav__counts > :nth-child(3)) {
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__link:has(.workspace-nav__counts > :nth-child(3)) {
     min-height: 3.5rem;
   }
 
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__counts {
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__counts {
     position: absolute;
     top: -0.4rem;
     right: -0.4rem;
@@ -1287,8 +1502,8 @@
     pointer-events: none;
   }
 
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__count,
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__alert {
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__count,
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__alert {
     justify-content: center;
     box-sizing: border-box;
     min-width: 1rem;
@@ -1301,19 +1516,19 @@
     font-size: 0.625rem;
   }
 
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__count-dot,
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__alert svg {
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__count-dot,
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__alert svg {
     display: none;
   }
 
   /* Giao dịch tự thanh toán: chấm chỉ còn icon loại giao dịch (số tiền nằm ở tooltip, không nhét vừa chấm tròn). */
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__alert--flash svg {
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__alert--flash svg {
     display: block;
     width: 0.7rem;
     height: 0.7rem;
   }
 
-  :root:not([data-theme="classic"]) .app-shell--collapsed .workspace-nav__alert--flash .workspace-nav__alert-text {
+  :root:not([data-layout="horizontal"]) .app-shell--collapsed .workspace-nav__alert--flash .workspace-nav__alert-text {
     display: none;
   }
 }
@@ -1395,8 +1610,8 @@
   flex-direction: column;
 }
 
-:root[data-theme="classic"] .page-fill {
-  height: calc(100vh - 7.9rem);
+:root[data-layout="horizontal"] .page-fill {
+  height: calc(100vh - 7.9rem - var(--hx-nav-extra, 0rem));
 }
 
 .login-shell {
@@ -1921,10 +2136,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Classic MFC: familiar desktop toolbar, crisp grid and compact information density. */
+/* Bố cục NGANG (data-layout="horizontal", trước là theme Classic): familiar desktop toolbar, crisp grid and compact information density. */
 @media (min-width: 901px) {
-  :root[data-theme="classic"] .app-shell,
-  :root[data-theme="classic"] .app-shell--collapsed {
+  :root[data-layout="horizontal"] .app-shell,
+  :root[data-layout="horizontal"] .app-shell--collapsed {
     grid-template:
       "topbar" 3.5rem
       "sidebar" 3.4rem
@@ -1932,7 +2147,7 @@
       / minmax(0, 1fr);
   }
 
-  :root[data-theme="classic"] .app-topbar {
+  :root[data-layout="horizontal"] .app-topbar {
     grid-template-columns: minmax(13rem, auto) minmax(22rem, 44rem) minmax(18rem, auto);
     gap: var(--space-3);
     padding: 0 var(--space-2);
@@ -1942,7 +2157,7 @@
     box-shadow: none;
   }
 
-  :root[data-theme="classic"] .app-sidebar {
+  :root[data-layout="horizontal"] .app-sidebar {
     position: sticky;
     top: 3.5rem;
     height: 3.4rem;
@@ -1952,11 +2167,79 @@
     background: var(--color-surface-subtle);
   }
 
-  :root[data-theme="classic"] .app-sidebar__header {
+  /* Header sidebar (đồng hồ, tên phòng, widget ca/nguồn thu) không dùng ở bố cục Ngang — đã có ở topbar. Chỉ giữ lại ô
+     "Vai trò" (Thu ngân / Quản lý / Phân tích) thành MỘT NÚT đứng đầu hàng tab, bên trái tab "Máy trạm". Header chuyển
+     `display: contents` để ô Vai trò thành phần tử con trực tiếp của hàng flex; mọi phần tử con khác bị ẩn. */
+  :root[data-layout="horizontal"] .app-sidebar__header {
+    display: contents;
+  }
+
+  :root[data-layout="horizontal"] .app-sidebar__header > :not(.workspace-switcher):not(.workspace-scope) {
     display: none;
   }
 
-  :root[data-theme="classic"] .workspace-nav {
+  /* 2 nút Tất cả / Thu gọn: đứng cạnh nút Vai trò (thanh 1 hàng) hoặc ngay dưới nó (thanh 2 hàng, xem .app-shell--grouped). */
+  :root[data-layout="horizontal"] .workspace-scope,
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-scope {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-self: center;
+    margin: 0 0 0 0.4rem;
+  }
+
+  :root[data-layout="horizontal"] .workspace-switcher,
+  :root[data-layout="horizontal"] .workspace-switcher:has(+ .shift-income) {
+    flex: 0 0 auto;
+    align-self: center;
+    height: 2.75rem; /* đúng chiều cao các tab bên cạnh */
+    margin: 0 0 0 0.4rem;
+    border-radius: var(--radius-md);
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-default);
+    box-shadow: inset 0 1px 0 var(--layout-bevel-highlight);
+  }
+
+  /* Nhãn "Vai trò" thừa ở dạng nút (đã có tooltip + aria-label), bỏ để nút gọn. */
+  :root[data-layout="horizontal"] .workspace-switcher__role-label {
+    display: none;
+  }
+
+  :root[data-layout="horizontal"] .workspace-switcher__control {
+    height: 100%;
+  }
+
+  :root[data-layout="horizontal"] .workspace-switcher__trigger,
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-switcher__trigger {
+    height: 100%;
+    justify-content: flex-start;
+    padding: 0 var(--space-3);
+  }
+
+  /* Icon đứng trước chữ cho dễ nhận ra vai trò; chữ + mũi tên luôn hiện (kể cả khi sidebar đang "thu gọn"). */
+  :root[data-layout="horizontal"] .workspace-switcher__trigger > .workspace-switcher__icon {
+    order: -1;
+    color: var(--color-action-primary);
+  }
+
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-switcher__label {
+    display: block;
+  }
+
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-switcher__caret {
+    display: block;
+  }
+
+  /* Menu xổ xuống ngay dưới nút, rộng bằng nút hoặc vừa đủ chữ dài nhất. */
+  :root[data-layout="horizontal"] .workspace-switcher__menu,
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-switcher__menu {
+    top: calc(100% + 0.3rem);
+    left: 0;
+    right: auto;
+    min-width: 100%;
+    margin-left: 0;
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav {
     min-width: 0;
     flex-direction: row;
     gap: 0.1875rem;
@@ -1965,8 +2248,56 @@
     padding: 0.3rem 0.4rem;
   }
 
-  :root[data-theme="classic"] .workspace-nav__link,
-  :root[data-theme="classic"] .app-shell--collapsed .workspace-nav__link {
+  /* Hàng tab quá dài: ẩn thanh cuộn, thay bằng nút tròn nổi < / > ở 2 đầu (MainLayout: .workspace-nav-scroll). */
+  :root[data-layout="horizontal"] .workspace-nav-wrap {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav {
+    scrollbar-width: none;
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav-scroll {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    width: 2rem;
+    height: 2rem;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    color: var(--color-action-primary);
+    background: var(--color-surface-default);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-50%);
+    cursor: pointer;
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav-scroll:hover,
+  :root[data-layout="horizontal"] .workspace-nav-scroll:focus-visible {
+    border-color: var(--color-action-primary);
+    background: var(--color-surface-hover);
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav-scroll--left {
+    left: 0.4rem;
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav-scroll--right {
+    right: 0.4rem;
+  }
+
+  :root[data-layout="horizontal"] .workspace-nav__link,
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-nav__link {
     min-width: max-content;
     min-height: 2.75rem;
     grid-template-columns: 1.65rem auto;
@@ -1976,94 +2307,283 @@
     padding: 0 0.65rem;
     color: var(--color-text-primary);
     background: var(--color-surface-default);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9);
+    box-shadow: inset 0 1px 0 var(--layout-bevel-highlight);
   }
 
-  :root[data-theme="classic"] .workspace-nav__link:hover {
+  :root[data-layout="horizontal"] .workspace-nav__link:hover {
     border-color: var(--color-border-strong);
     background: var(--color-surface-hover);
   }
 
-  :root[data-theme="classic"] .workspace-nav__link--active {
+  :root[data-layout="horizontal"] .workspace-nav__link--active {
     color: var(--color-action-primary);
     border-color: color-mix(in srgb, var(--color-action-primary) 56%, var(--color-border-default));
     background: var(--color-info-surface);
     box-shadow:
       inset 0 -3px 0 var(--color-brand-accent),
-      inset 0 1px 0 rgb(255 255 255 / 0.9);
+      inset 0 1px 0 var(--layout-bevel-highlight);
   }
 
-  :root[data-theme="classic"] .workspace-nav__icon {
+  :root[data-layout="horizontal"] .workspace-nav__icon {
     color: var(--color-action-primary);
   }
 
-  :root[data-theme="classic"] .app-shell--collapsed .workspace-nav__label {
+  /* Mục thiếu quyền (bộ lọc "Tất cả menu") dạng tab: giữ 3 cột icon | nhãn | khiên, khiên nằm trong dòng như tab thường. */
+  :root[data-layout="horizontal"] button.workspace-nav__link--no-right,
+  :root[data-layout="horizontal"] .app-shell--collapsed button.workspace-nav__link--no-right {
+    width: auto;
+    grid-template-columns: 1.65rem auto auto;
+    position: static;
+  }
+
+  :root[data-layout="horizontal"] .app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge {
+    position: static;
+  }
+
+  :root[data-layout="horizontal"] .app-shell--collapsed button.workspace-nav__link--no-right .no-right-badge svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-nav__label {
     display: inline;
   }
 
-  :root[data-theme="classic"] .app-shell--collapsed .workspace-nav__short {
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-nav__short {
     display: none;
   }
 
-  :root[data-theme="classic"] .workspace-nav__link:has(.workspace-nav__counts),
-  :root[data-theme="classic"] .app-shell--collapsed .workspace-nav__link:has(.workspace-nav__counts) {
+  :root[data-layout="horizontal"] .workspace-nav__link:has(.workspace-nav__counts),
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-nav__link:has(.workspace-nav__counts) {
     grid-template-columns: 1.65rem auto auto;
   }
 
-  :root[data-theme="classic"] .app-shell--collapsed .workspace-nav__counts {
+  :root[data-layout="horizontal"] .app-shell--collapsed .workspace-nav__counts {
     display: inline-flex;
   }
 
-  :root[data-theme="classic"] .app-sidebar__footer {
+  :root[data-layout="horizontal"] .app-sidebar__footer {
     flex: 0 0 auto;
     display: flex;
-    align-items: stretch;
+    flex-direction: row; /* luật gốc là column (sidebar dọc) — ở bố cục Ngang Tạm khóa / Đăng xuất phải nằm chung 1 dòng */
+    align-items: center;
+    gap: 0.3rem;
     padding: 0.3rem 0.4rem;
     border-top: 0;
     border-left: 1px solid var(--color-border-default);
   }
 
-  :root[data-theme="classic"] .app-sidebar__footer .ds-button {
+  :root[data-layout="horizontal"] .app-sidebar__footer .ds-button {
+    flex: 0 0 auto;
+    width: auto; /* bỏ `block` (100% chiều rộng) để 2 nút không chiếm hết hàng */
+    white-space: nowrap;
     min-height: 2.75rem;
     border-color: var(--color-border-default);
     background: var(--color-surface-default);
   }
 
-  :root[data-theme="classic"] .app-content {
-    min-height: calc(100vh - 6.9rem);
+  /* Kết quả tìm chức năng (NavSearchResults nằm trong .workspace-nav) xếp NGANG thành hàng nút như các tab: "N kết quả" rồi từng
+     kết quả (icon + tên + đường dẫn nhỏ bên dưới). Hàng dài thì cuộn ngang bằng nút < / > sẵn có. */
+  :root[data-layout="horizontal"] .nav-search__results {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.1875rem;
+  }
+
+  :root[data-layout="horizontal"] .nav-search__count {
+    flex: none;
+    padding: 0 var(--space-2);
+    white-space: nowrap;
+  }
+
+  :root[data-layout="horizontal"] .nav-search__result {
+    flex: none;
+    width: auto;
+    min-width: max-content;
+    min-height: 2.75rem;
+    grid-template-columns: 1.5rem auto auto;
+    border-color: var(--color-border-default);
+    padding: 0 0.65rem;
+    background: var(--color-surface-default);
+    box-shadow: inset 0 1px 0 var(--layout-bevel-highlight);
+  }
+
+  :root[data-layout="horizontal"] .nav-search__result:hover,
+  :root[data-layout="horizontal"] .nav-search__result--active {
+    border-color: color-mix(in srgb, var(--color-action-primary) 56%, var(--color-border-default));
+    background: var(--color-info-surface);
+  }
+
+  :root[data-layout="horizontal"] .nav-search__result-text em {
+    display: none; /* dòng "khớp: …" làm nút cao thêm; vẫn tìm được, chỉ không hiện lý do khớp */
+  }
+
+  :root[data-layout="horizontal"] .nav-search__empty {
+    flex: none;
+    align-self: center;
+    padding: 0 var(--space-3);
+    white-space: nowrap;
+  }
+
+  /* ---- Thanh menu 2 HÀNG (Quản lý, Phân tích; MainLayout thêm class .app-shell--grouped) ----
+     Hàng 1: [Vai trò] [tên các nhóm …] [tìm kiếm]      Hàng 2: các nút của nhóm đang chọn      Cột phải: Tạm khóa / Đăng xuất
+     Thu ngân không có nhóm ⇒ không có class này ⇒ vẫn 1 hàng như cũ.
+     --hx-nav-extra = phần cao thêm so với thanh 1 hàng (6rem − 3.4rem); các trang tính chiều cao theo 100vh trừ biến này. */
+  :root[data-layout="horizontal"] .app-shell--grouped {
+    --hx-nav-extra: 2.6rem;
+    grid-template:
+      "topbar" 3.5rem
+      "sidebar" 6rem
+      "content" minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
+
+  :root[data-layout="horizontal"] .app-shell--grouped .app-sidebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: 2.6rem 3.4rem;
+    height: 6rem;
+  }
+
+  :root[data-layout="horizontal"] .app-shell--grouped .workspace-switcher {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    height: 2rem;
+  }
+
+  :root[data-layout="horizontal"] .app-shell--grouped .workspace-switcher__trigger {
+    padding: 0 var(--space-3);
+  }
+
+  :root[data-layout="horizontal"] .workspace-groups {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 0.15rem;
+    padding: 0 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :root[data-layout="horizontal"] .workspace-groups::-webkit-scrollbar {
+    display: none;
+  }
+
+  :root[data-layout="horizontal"] .workspace-groups__tab {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    padding: 0 0.85rem;
+    color: var(--color-text-secondary);
+    background: transparent;
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  :root[data-layout="horizontal"] .workspace-groups__tab:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-hover);
+  }
+
+  :root[data-layout="horizontal"] .workspace-groups__tab--active,
+  :root[data-layout="horizontal"] .workspace-groups__tab--active:hover {
+    color: var(--color-action-primary);
+    border-bottom-color: var(--color-brand-accent);
+    background: var(--color-info-surface);
+  }
+
+  :root[data-layout="horizontal"] .workspace-groups__tab:focus-visible {
+    outline: 2px solid var(--color-action-primary);
+    outline-offset: -2px;
+  }
+
+  /* Chấm: nhóm chứa trang đang mở nhưng đang xem nhóm khác. */
+  :root[data-layout="horizontal"] .workspace-groups__dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: var(--color-brand-accent);
+  }
+
+  :root[data-layout="horizontal"] .app-shell--grouped .nav-search {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    width: 15rem;
+    padding: 0 0.5rem;
+  }
+
+  :root[data-layout="horizontal"] .app-shell--grouped .nav-search--collapsed {
+    width: auto;
+  }
+
+  /* Hàng 2: [Tất cả | Thu gọn] dưới nút Vai trò, rồi các nút của nhóm. */
+  :root[data-layout="horizontal"] .app-shell--grouped .workspace-scope {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: stretch; /* ô cột 1 full bề rộng để đường viền trên liền với hàng nút; cụm nút canh phải nhờ justify-content */
+    justify-content: flex-end;
+    align-self: stretch;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  :root[data-layout="horizontal"] .app-shell--grouped .workspace-nav-wrap {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  :root[data-layout="horizontal"] .app-shell--grouped .app-sidebar__footer {
+    grid-column: 4;
+    grid-row: 1 / 3;
+  }
+
+  :root[data-layout="horizontal"] .app-content {
+    min-height: calc(100vh - 6.9rem - var(--hx-nav-extra, 0rem));
     padding: var(--space-2);
   }
 
-  :root[data-theme="classic"] .page-card {
+  :root[data-layout="horizontal"] .page-card {
     border-color: var(--color-border-strong);
   }
 
-  :root[data-theme="classic"] .customer-table__header {
+  :root[data-layout="horizontal"] .customer-table__header {
     color: var(--color-text-primary);
   }
 
-  :root[data-theme="classic"] .customer-table__header > button {
+  :root[data-layout="horizontal"] .customer-table__header > button {
     padding: 0 var(--space-2);
   }
 
-  :root[data-theme="classic"] .customer-table__row {
+  :root[data-layout="horizontal"] .customer-table__row {
     min-height: calc(var(--table-row-min-height) + 0.25rem);
   }
 
-  :root[data-theme="classic"] .customer-table__row > div {
+  :root[data-layout="horizontal"] .customer-table__row > div {
     padding: var(--table-cell-padding-y) var(--table-cell-padding-x);
   }
 
-  :root[data-theme="classic"] .ws-table {
-    grid-template-rows: auto var(--table-header-height) minmax(0, 1fr);
-  }
-
-  :root[data-theme="classic"] .ws-table__grid {
+  :root[data-layout="horizontal"] .ws-table__grid {
     gap: 0;
     padding: 0;
   }
 
-  :root[data-theme="classic"] .ws-table__grid > * {
+  :root[data-layout="horizontal"] .ws-table__grid > * {
     height: 100%;
     display: flex;
     align-items: center;
@@ -2071,7 +2591,7 @@
     padding: 0 var(--space-2);
   }
 
-  :root[data-theme="classic"] .ws-table__header {
+  :root[data-layout="horizontal"] .ws-table__header {
     color: var(--color-text-primary);
     text-transform: none;
   }
@@ -2182,6 +2702,11 @@
   .app-shell--collapsed .workspace-switcher__role-label,
   .app-shell--collapsed .workspace-nav__label {
     display: block;
+  }
+
+  .app-shell--collapsed .app-sidebar__footer {
+    gap: var(--space-2); /* menu trượt mobile luôn đủ rộng, nhãn đã hiện lại */
+    padding: var(--space-2);
   }
 
   .app-shell--collapsed .workspace-switcher__trigger {

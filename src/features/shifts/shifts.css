@@ -93,7 +93,7 @@
 }
 
 @media (min-width: 901px) {
-  :root[data-theme="classic"] .ds-button.shift-chip {
+  :root[data-layout="horizontal"] .ds-button.shift-chip {
     display: inline-flex;
   }
 }

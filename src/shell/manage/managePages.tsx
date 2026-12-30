@@ -110,7 +110,7 @@ export const MANAGE_PAGES: Readonly<Record<ManagePath, ManagePageDef>> = {
   '/logs/voucher': { label: 'Nhật ký giao dịch', shortLabel: 'GD', icon: <FileText size={I} weight={d} />, group: 'mg-log', Component: VoucherLogPage },
   '/logs/system': { label: 'Nhật ký hệ thống', shortLabel: 'HT', icon: <TerminalWindow size={I} weight={d} />, group: 'mg-log', Component: SystemLogPage },
   '/logs/server': { label: 'Nhật ký máy chủ', shortLabel: 'SV', icon: <TerminalWindow size={I} weight={d} />, group: 'mg-log', Component: ServerLogPage },
-  '/logs/webhistory': { label: 'Nhật ký duyệt web', shortLabel: 'Web', icon: <Globe size={I} weight={d} />, group: 'mg-log', Component: WebHistoryPage },
+  '/logs/webhistory': { label: 'Nhật ký website', shortLabel: 'Web', icon: <Globe size={I} weight={d} />, group: 'mg-log', Component: WebHistoryPage },
   '/settings': { label: 'Cài đặt', shortLabel: 'Đặt', icon: <Gear size={I} weight={d} />, group: 'mg-config', Component: SettingsPage },
   '/printers': { label: 'Máy in', shortLabel: 'In', icon: <Printer size={I} weight={d} />, group: 'mg-config', Component: PrinterSettingsPage },
   '/notification-settings': { label: 'Thiết lập thông báo', shortLabel: 'TB', icon: <BellRinging size={I} weight={d} />, group: 'mg-config', Component: NotificationSettingsPage },

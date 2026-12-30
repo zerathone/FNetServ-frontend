@@ -56,10 +56,10 @@ export type ManageRouteResult = {
 const PROBE_ORIGIN = 'https://fnet-display.invalid'
 
 /**
- * Chuẩn hoá + phân loại. Chỉ nhận đường dẫn tương đối cùng origin (`//host`, `https://…`, `\`, > 512 ký tự ⇒ unknown).
+ * Chuẩn hoá + phân loại. `ignoreMode` = true: phân loại như thể đang ở mode `manage` (xem `gateOf`). Chỉ nhận đường dẫn tương đối cùng origin (`//host`, `https://…`, `\`, > 512 ký tự ⇒ unknown).
  * `/` và `/index.html` ⇒ `unknown` (nơi gọi tự quyết đích). `hidden` trả `path: ''` để không ai điều hướng tới được.
  */
-export function resolveManageRoute(raw: unknown): ManageRouteResult {
+export function resolveManageRoute(raw: unknown, ignoreMode = false): ManageRouteResult {
   const unknown: ManageRouteResult = { kind: 'unknown', path: '' }
   if (typeof raw !== 'string' || raw === '' || raw.length > 512) return unknown
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return unknown
@@ -82,7 +82,7 @@ export function resolveManageRoute(raw: unknown): ManageRouteResult {
 
   // Quản lý: so khớp không phân biệt hoa/thường (BrowserRouter cũng vậy) để không có đường vòng qua `/Logs/System`.
   const lower = pathname.toLowerCase()
-  const gate = gateOf('route', lower)
+  const gate = gateOf('route', lower, ignoreMode)
   if (gate === 'hidden') return { kind: 'hidden', path: '' }
   if (MANAGE_PATH_SET.has(lower)) return { kind: gate, path: full, role: 'management' }
   return unknown

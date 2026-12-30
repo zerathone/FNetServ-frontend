@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { GameController } from '@phosphor-icons/react'
 import {
   startWorkstationRemote,
   type RemoteEngine,
@@ -7,12 +8,18 @@ import {
   type RemoteStartResult,
 } from '../../api/workstationRealtime'
 import { Button, Dialog, InlineAlert, RadioCards } from '../../design-system/components'
+import { getElectronShell, isFullShell } from '../../shell/fnetShell'
 import { useWsStatusStore } from '../../store/wsStatus'
 
-// task 2.22r-C/D: hộp thoại "Điều khiển từ xa" — TÍNH NĂNG THỬ NGHIỆM, cho user chọn engine để
-// SO SÁNH TRỰC TIẾP (quyết định #3): VNC legacy (viewer mở trên máy quầy) vs noVNC (ngay trong
-// trình duyệt), mỗi engine 2 chế độ Chỉ xem / Điều khiển. Mọi lệnh đi qua server (WS), quyền
-// R_REMOTE_MACHINE kiểm ở server.
+// task 2.22r-C/D: hộp thoại "Điều khiển từ xa" — cho user chọn engine: VNC legacy (viewer mở trên máy chạy
+// Server.exe; nhãn UI "Ứng dụng") vs noVNC (ngay trong cửa sổ web này; nhãn UI "Cửa sổ này"), mỗi engine 2 chế độ
+// Chỉ xem / Điều khiển. Mọi lệnh đi qua server (WS), quyền R_REMOTE_MACHINE kiểm ở server.
+//
+// "Ứng dụng" (legacy) mở cửa sổ trên máy chạy Server.exe nên chỉ có nghĩa khi người dùng đang NGỒI ở chính máy đó:
+//   - Bản web (trình duyệt): chỉ có "Cửa sổ này".
+//   - fnet-desktop (vỏ Electron `full`): có thêm "Ứng dụng", chọn được khi địa chỉ máy chủ của vỏ là localhost / 127.0.0.1 / ::1
+//     (⇒ cùng máy với Server.exe); khác máy thì mờ. Server không báo được "cùng máy" nên suy từ backendUrl — trỏ bằng IP LAN của
+//     chính máy server vẫn bị coi là khác máy.
 //
 // Parent chỉ MOUNT khi mở. Kết quả noVNC (vé + mật khẩu) trả lên qua `onNoVncReady` để parent mở
 // trình xem toàn màn hình — vé/mật khẩu chỉ nằm trong bộ nhớ, không vào URL trang/lịch sử.
@@ -23,9 +30,24 @@ type Props = {
   onNoVncReady: (result: RemoteStartResult & { startedAt: number }) => void
 }
 
+/** fnet-desktop (vỏ Electron) đang trỏ tới Server.exe ở CHÍNH máy này (địa chỉ máy chủ là localhost / 127.0.0.1 / ::1). */
+function isDesktopOnServerMachine() {
+  const shell = getElectronShell()
+  if (!shell) return false
+  try {
+    const host = new URL(shell.backendUrl).hostname.toLowerCase()
+    return host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]' || host === '::1'
+  } catch {
+    return false
+  }
+}
+
 export function RemoteDesktopDialog({ hostName, onClose, onNoVncReady }: Props) {
   const capabilities = useWsStatusStore((state) => state.capabilities)
-  const legacyAvailable = capabilities?.remoteLegacyViewer === true
+  // Bản web (trình duyệt) chỉ có "Cửa sổ này". fnet-desktop mới có thêm "Ứng dụng", và chỉ chọn được khi cùng máy với Server.exe.
+  const isDesktop = isFullShell()
+  const sameMachine = isDesktopOnServerMachine()
+  const legacyAvailable = capabilities?.remoteLegacyViewer === true && sameMachine
   const noVncAvailable = capabilities?.remoteNoVnc === true
   const [engine, setEngine] = useState<RemoteEngine>(noVncAvailable || !legacyAvailable ? 'novnc' : 'legacy')
   const [mode, setMode] = useState<RemoteMode>('view')
@@ -52,7 +74,7 @@ export function RemoteDesktopDialog({ hostName, onClose, onNoVncReady }: Props) 
   return (
     <Dialog
       open
-      title="Điều khiển từ xa (thử nghiệm)"
+      title="Điều khiển từ xa"
       description={hostName}
       size="md"
       onClose={() => {
@@ -64,6 +86,7 @@ export function RemoteDesktopDialog({ hostName, onClose, onNoVncReady }: Props) 
           variant="primary"
           loading={start.isPending}
           disabled={!engineAvailable}
+          icon={<GameController size={18} weight="bold" aria-hidden="true" />}
           onClick={() => {
             setLegacyResult(null)
             start.mutate({ engine, mode, startedAt: performance.now() })
@@ -82,26 +105,34 @@ export function RemoteDesktopDialog({ hostName, onClose, onNoVncReady }: Props) 
             onChange={setEngine}
             disabled={start.isPending}
             options={[
+              // Chỉ fnet-desktop mới thấy "Ứng dụng" (bản web chỉ có 1 lựa chọn "Cửa sổ này"); mờ khi không cùng máy với Server.exe.
+              ...(isDesktop
+                ? [
+                    {
+                      value: 'legacy' as const,
+                      label: 'Ứng dụng',
+                      disabled: !legacyAvailable,
+                      title: legacyAvailable
+                        ? undefined
+                        : !sameMachine
+                          ? 'Chỉ chọn được khi fnet-desktop chạy cùng máy với Server.exe'
+                          : 'Máy chủ không có màn hình để mở ứng dụng',
+                    },
+                  ]
+                : []),
               {
-                value: 'legacy',
-                label: 'Máy quầy',
-                disabled: !legacyAvailable,
-                title: legacyAvailable ? undefined : 'Máy chủ không có màn hình quầy',
-              },
-              {
-                value: 'novnc',
-                label: 'Trình duyệt này',
+                value: 'novnc' as const,
+                label: 'Cửa sổ này',
                 disabled: !noVncAvailable,
-                title: noVncAvailable ? undefined : 'Chức năng xem trong trình duyệt đang tắt trên máy chủ',
+                title: noVncAvailable ? undefined : 'Chức năng xem trong cửa sổ này đang tắt trên máy chủ',
               },
             ]}
           />
         </div>
-        <p className="ws-remote__hint">
-          {engine === 'legacy'
-            ? 'Cửa sổ mở trên máy quầy (máy chạy phần mềm quản lý), không mở trên thiết bị này.'
-            : 'Xem và điều khiển ngay trong trình duyệt này; đổi Chỉ xem / Điều khiển được ngay khi đang xem.'}
-        </p>
+        {/* "Cửa sổ này" không cần chú thích; lý do "Ứng dụng" bị mờ nằm ở tooltip của lựa chọn đó. */}
+        {engine === 'legacy' ? (
+          <p className="ws-remote__hint">Mở bằng ứng dụng trên máy cài Server.exe, không mở trong cửa sổ này.</p>
+        ) : null}
         <div className="ws-remote__row">
           <span className="ws-remote__label">Chế độ</span>
           <RadioCards<RemoteMode>
@@ -126,7 +157,7 @@ export function RemoteDesktopDialog({ hostName, onClose, onNoVncReady }: Props) 
         {errorMessage ? <InlineAlert tone="warning">{errorMessage}</InlineAlert> : null}
         {legacyResult ? (
           <InlineAlert tone="success">
-            Đã mở cửa sổ trên máy quầy ({legacyResult.mode === 'view' ? 'chỉ xem' : 'điều khiển'}) sau{' '}
+            Đã mở ứng dụng trên máy chạy Server.exe ({legacyResult.mode === 'view' ? 'chỉ xem' : 'điều khiển'}) sau{' '}
             {legacyResult.elapsedMs} ms.
           </InlineAlert>
         ) : null}

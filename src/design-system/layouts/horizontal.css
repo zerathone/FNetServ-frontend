@@ -1,0 +1,22 @@
+/* Bố cục NGANG (truyền thống, quen thuộc với MFC): menu dạng tab phía trên, bảng gọn.
+   Đây là phần "mật độ" của Classic cũ — KHÔNG chứa màu (màu do theme Sáng/Tối/Ấm quyết định)
+   và KHÔNG đổi bo góc/đổ bóng: control giữ nét chung của giao diện (--button-radius… ở semantic.css).
+   Phần bố cục lưới (topbar + hàng tab) nằm ở App.css, chọn bằng :root[data-layout="horizontal"]. */
+:root[data-layout="horizontal"] {
+  --table-cell-padding-x: 0.5rem;
+  --table-cell-padding-y: 0.25rem;
+  --table-row-min-height: 2rem;
+  --table-header-padding-y: 0.3125rem;
+  --table-header-height: 2rem;
+  --control-height-compact: 2.125rem;
+  --control-height-default: 2.375rem;
+  --motion-fast: 100ms;
+  --motion-normal: 150ms;
+
+  /* Vệt sáng mép trên của nút tab (kiểu nút 3D của MFC): sáng ở theme sáng/ấm, gần như tắt ở theme tối. */
+  --layout-bevel-highlight: rgb(255 255 255 / 0.9);
+}
+
+:root[data-layout="horizontal"][data-theme="dark"] {
+  --layout-bevel-highlight: rgb(255 255 255 / 0.06);
+}

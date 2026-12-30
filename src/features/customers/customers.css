@@ -9,8 +9,8 @@
   gap: var(--page-gap);
 }
 
-:root[data-theme="classic"] .customer-workspace {
-  height: calc(100vh - 7.9rem);
+:root[data-layout="horizontal"] .customer-workspace {
+  height: calc(100vh - 7.9rem - var(--hx-nav-extra, 0rem));
 }
 
 .customer-workspace > * {

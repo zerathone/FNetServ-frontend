@@ -17,6 +17,11 @@
   flex: none;
 }
 
+/* Flex dọc kéo con ra hết chiều ngang ⇒ thanh chọn tab co theo nội dung. */
+.inv-workspace.page-fill > .ds-segmented {
+  align-self: flex-start;
+}
+
 .inv-workspace.page-fill > .page-card {
   flex: 1 1 0;
   min-height: 0;
